@@ -535,3 +535,76 @@ test("pictures dragged in or pasted become picture layers, uploaded as a type Ho
   assert.deepEqual(await page.evaluate(() => window.errors), []);
   await page.close();
 });
+
+test("remove background: solid colour and the AI cut-out make a transparent PNG and swap the picture", async () => {
+  // A white picture with a red square: made in the page, as a data URL.
+  const page = await mount({ layers: [{ name: "Logo", picture: { url: "" }, x: 10, y: 10, width: 50, height: 50 }] }, []);
+  await page.evaluate(async () => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 60;
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, 60, 60);
+    g.fillStyle = "#d22";
+    g.fillRect(20, 20, 20, 20);
+    const cfg = JSON.parse(window.card.configJson);
+    cfg.layers[0].picture.url = c.toDataURL("image/png");
+    window.card.setConfig(cfg);
+    const h = window.card._hass ?? window.card.hass;
+    window.uploads = [];
+    const served = await new Promise((r) => c.toBlob(r, "image/png"));
+    h.fetchWithAuth = async (path, init) => {
+      // Reading a picture back from Home Assistant.
+      if (!init) return new Response(served, { status: 200, headers: { "content-type": "image/png" } });
+      const f = init.body.get("file");
+      const bmp = await createImageBitmap(f);
+      const cv = new OffscreenCanvas(bmp.width, bmp.height);
+      const cx = cv.getContext("2d");
+      cx.drawImage(bmp, 0, 0);
+      window.uploads.push({ type: f.type, corner: cx.getImageData(1, 1, 1, 1).data[3], middle: cx.getImageData(30, 30, 1, 1).data[3] });
+      return new Response(JSON.stringify({ id: `cut${window.uploads.length}` }), { status: 200 });
+    };
+    // A stand-in for Transformers.js: "cuts out" by returning a fixed transparent PNG.
+    const fake = `export async function pipeline(task, model, o) {
+      window.bgModel = { task, model, dtype: o.dtype };
+      o.progress_callback?.({ status: "progress_total", progress: 50 });
+      return async () => ({ toBlob: async () => { const c = new OffscreenCanvas(60, 60); c.getContext("2d"); return c.convertToBlob({ type: "image/png" }); } });
+    }`;
+    window.__layerCardBgLib = `data:text/javascript,${encodeURIComponent(fake)}`;
+    localStorage.removeItem("layer-card-bg-method");
+    const ed = await customElements.get("layer-card").getConfigElement();
+    ed.hass = h;
+    ed.setConfig(cfg);
+    document.body.appendChild(ed);
+  });
+  await page.locator("layer-card-editor").locator("button.edit-btn").click();
+  const ws = page.locator("dialog.lc-ws layer-card-editor");
+  await ws.getByText("Logo", { exact: true }).first().click();
+  await ws.locator(".tabs button", { hasText: "Picture" }).first().click();
+  await ws.locator("button.bg-remove-btn").click();
+  const modal = ws.locator(".modal.bg-remove");
+  await modal.waitFor();
+
+  // Solid colour: instant; the white goes, the red square stays.
+  await modal.locator(".choice", { hasText: "Solid colour" }).click();
+  await modal.locator(".bgr-img.checker img").waitFor();
+  await modal.locator("button", { hasText: "Use this" }).click();
+  await modal.waitFor({ state: "detached" });
+  const up = await page.evaluate(() => window.uploads);
+  assert.deepEqual(up[0], { type: "image/png", corner: 0, middle: 255 });
+  const url = () => page.evaluate(() => window.card.shadowRoot ? document.querySelector("layer-card-editor").shadowRoot.querySelector("dialog.lc-ws layer-card-editor")._config.layers[0].picture.url : "");
+  assert.equal(await url(), "/api/image/serve/cut1/original");
+
+  // The AI cut-out (with the stand-in library), remembered as the last method used.
+  await ws.locator("button.bg-remove-btn").click();
+  await modal.waitFor();
+  await modal.locator(".choice", { hasText: "Auto: anything" }).click();
+  await modal.locator("button", { hasText: "Cut out" }).click();
+  await modal.locator(".bgr-img.checker img").waitFor();
+  assert.deepEqual(await page.evaluate(() => window.bgModel), { task: "background-removal", model: "onnx-community/BiRefNet_lite-ONNX", dtype: "fp16" });
+  await modal.locator("button", { hasText: "Use this" }).click();
+  await modal.waitFor({ state: "detached" });
+  assert.equal(await url(), "/api/image/serve/cut2/original");
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});

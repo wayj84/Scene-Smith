@@ -22,9 +22,10 @@ import { prefs, savePrefs, loadPrefs, onPrefs, textStyles, type NewLayerLook, ty
 import { toYaml } from "./yamlish";
 import { deconstruct } from "./deconstruct";
 import { readPsdFile, readSvgFile, type ImportResult } from "./importfile";
+import { BG_MODELS, cutAuto, cutColour, fitPng, type BgMethod } from "./bgremove";
 import { fetchPicture, isLocal, localPath, mayHoldPicture, nameFrom, pictureSize, placePicture, prepareForUpload, readTransfer, type Dropped } from "./dropimport";
 import { aiEntities, aiPrompt, aiTaskEntities, cleanAiDesign, runAiTask } from "./ai";
-import { areaOf, assetFile, designConfig, designFileName, entitiesIn, exportDesign, parseDesign, renameIds, replaceEntities, slotsFor, suggestEntities, type DesignFile } from "./design";
+import { areaOf, assetFile, fetchLocal, designConfig, designFileName, entitiesIn, exportDesign, parseDesign, renameIds, replaceEntities, slotsFor, suggestEntities, type DesignFile } from "./design";
 import { BUILTIN_TEMPLATES, mergeTemplates, remoteTemplates } from "./templates";
 import { BLENDABLE, BLEND_MODES, OUTER_FX, EFFECTS, layerEffects, newEffect, overlayGradient, param, type Effect, type EffectType, type ParamDef } from "./effects";
 
@@ -212,7 +213,7 @@ export class LayerCardEditor extends LitElement {
   };
   /** Photoshop / Figma import. */
   private _imp?: { file: File; result?: ImportResult; busy?: string; error?: string; canvas: boolean; folder: boolean; text: boolean };
-  private _modal?: { kind: "new" | "ai" | "import-layers" | "card" | "add" | "change" | "share" | "designs" | "design" | "export" | "view" | "perf" | "tips" | "yaml" | "save-design" | "swap" | "repeat"; index: number };
+  private _modal?: { kind: "new" | "ai" | "import-layers" | "card" | "add" | "change" | "share" | "designs" | "design" | "export" | "view" | "perf" | "tips" | "yaml" | "save-design" | "swap" | "repeat" | "bg-remove"; index: number };
   /** The design being opened (starter design or file), with the entities and pictures picked for it. */
   private _design?: { file: DesignFile; map: Record<string, string>; pics: Record<string, File>; busy?: string; error?: string };
   private _templates: DesignFile[] = BUILTIN_TEMPLATES;
@@ -3371,6 +3372,9 @@ export class LayerCardEditor extends LitElement {
     const set = (patch: Partial<typeof pc>) => this._patchLayer(i, { picture: { ...pc, ...patch } });
     return html`<div class="section">
       ${this._pictureField("Picture", pc.url, "/local/logo.png or https://…", (url) => set({ url }))}
+      ${pc.url && !pc.url.includes("{{")
+        ? html`<button class="upload-btn bg-remove-btn" title="Cut the picture out of its background" @click=${() => this._openBgRemove(i)}>✂ Remove background</button>`
+        : nothing}
       <div class="muted">Transparent PNGs, SVGs and GIFs keep their see-through parts, so shadows, glows and strokes follow the picture's outline.</div>
       ${this._entityField("Fade in with", pc.fade_with, (id) => set({ fade_with: id || undefined }),
         ["light", "switch", "fan", "cover", "media_player", "input_boolean", "binary_sensor"], "always shown (or pick a light)")}
@@ -4544,6 +4548,9 @@ export class LayerCardEditor extends LitElement {
     } else if (m.kind === "swap") {
       title = "Swap entities";
       body = this._renderSwap();
+    } else if (m.kind === "bg-remove" && this._bgr && l?.picture) {
+      title = `Remove background: ${l.name ?? "Picture"}`;
+      body = this._renderBgRemove();
     } else if (m.kind === "save-design") {
       title = "Save as my design";
       body = this._renderSaveDesign();
@@ -4841,6 +4848,150 @@ export class LayerCardEditor extends LitElement {
         </div>
         ${this._layers.length ? html`<div class="muted">This card's ${this._layers.length} layers go. Undo brings them back.</div>` : nothing}
         <div class="actions"><button class="primary-btn" @click=${() => create()}>Create</button></div>
+      </div>
+    </div>`;
+  }
+
+  // ---------- remove background ----------
+
+  private _bgr?: {
+    index: number;
+    method: BgMethod;
+    tolerance: number;
+    edgesOnly: boolean;
+    src?: Blob;
+    srcUrl?: string;
+    out?: Blob;
+    outUrl?: string;
+    busy?: string;
+    percent?: number;
+    error?: string;
+  };
+
+  private _openBgRemove(i: number): void {
+    const url = this._layers[i]?.picture?.url;
+    if (!url) return;
+    let prev: BgMethod = "best";
+    try {
+      prev = (localStorage.getItem("layer-card-bg-method") as BgMethod) || "best";
+    } catch {
+      /* private mode */
+    }
+    this._bgr = { index: i, method: prev in BG_MODELS || prev === "colour" ? prev : "best", tolerance: 12, edgesOnly: true, busy: "Opening the picture…" };
+    this._openModal({ kind: "bg-remove", index: i });
+    fetchLocal(url, this._hass as never)
+      .then((src) => {
+        if (this._bgr?.index !== i) return;
+        this._setBgr({ src, srcUrl: URL.createObjectURL(src), busy: undefined });
+        // Solid colour is instant, so show it straight away.
+        if (this._bgr?.method === "colour") void this._runBgRemove();
+      })
+      .catch(() => {
+        if (this._bgr?.index !== i) return;
+        this._setBgr({
+          busy: undefined,
+          error: "Couldn't open this picture: its site doesn't let other pages edit it. Upload a copy (drag it in, or ⤒ Upload) and try again.",
+        });
+      });
+  }
+
+  private _setBgr(patch: Partial<NonNullable<LayerCardEditor["_bgr"]>>): void {
+    if (!this._bgr) return;
+    this._bgr = { ...this._bgr, ...patch };
+    this.requestUpdate();
+  }
+
+  private async _runBgRemove(): Promise<void> {
+    const b = this._bgr;
+    if (!b?.src) return;
+    try {
+      localStorage.setItem("layer-card-bg-method", b.method);
+    } catch {
+      /* private mode */
+    }
+    this._setBgr({ busy: b.method === "colour" ? "Working…" : "Starting…", percent: undefined, error: undefined });
+    try {
+      const out =
+        b.method === "colour"
+          ? await cutColour(b.src, { tolerance: b.tolerance, edgesOnly: b.edgesOnly })
+          : await cutAuto(b.src, b.method, (p) => this._bgr?.index === b.index && this._setBgr({ busy: p.text, percent: p.percent }));
+      if (this._bgr?.index !== b.index) return;
+      if (this._bgr.outUrl) URL.revokeObjectURL(this._bgr.outUrl);
+      this._setBgr({ out, outUrl: URL.createObjectURL(out), busy: undefined, percent: undefined });
+    } catch (e) {
+      this._setBgr({ busy: undefined, percent: undefined, error: (e as Error).message });
+    }
+  }
+
+  private async _applyBgRemove(): Promise<void> {
+    const b = this._bgr;
+    const l = b && this._layers[b.index];
+    if (!b?.out || !l?.picture) return;
+    this._setBgr({ busy: "Saving…" });
+    try {
+      const png = await fitPng(b.out);
+      const base = (l.name ?? "picture").replace(/[^\w -]+/g, "").trim() || "picture";
+      const url = await this._keepPicture(new File([png], `${base} cut out.png`, { type: "image/png" }));
+      this._patchLayer(b.index, { picture: { ...l.picture, url } });
+      this._closeBgRemove();
+      this._note = "Background removed. Undo (Ctrl+Z) brings it back.";
+    } catch (e) {
+      this._setBgr({ busy: undefined, error: (e as Error).message });
+    }
+  }
+
+  private _closeBgRemove(): void {
+    if (this._bgr?.srcUrl) URL.revokeObjectURL(this._bgr.srcUrl);
+    if (this._bgr?.outUrl) URL.revokeObjectURL(this._bgr.outUrl);
+    this._bgr = undefined;
+    this._openModal(undefined);
+  }
+
+  private _renderBgRemove(): TemplateResult {
+    const b = this._bgr!;
+    const methods: [BgMethod, string, string][] = [
+      ["best", BG_MODELS.best.label, BG_MODELS.best.note],
+      ["people", BG_MODELS.people.label, BG_MODELS.people.note],
+      ["colour", "Solid colour", "Takes out the colour around the edge, for plain backgrounds. Instant, works offline."],
+    ];
+    const pick = (method: BgMethod) => {
+      this._setBgr({ method, out: undefined, error: undefined });
+      if (method === "colour") void this._runBgRemove();
+    };
+    const colourSet = (patch: { tolerance?: number; edgesOnly?: boolean }) => {
+      this._setBgr(patch);
+      void this._runBgRemove();
+    };
+    return html`<div class="bgr">
+      <div class="bgr-methods">
+        ${methods.map(([v, t, note]) => html`<button class="choice ${b.method === v ? "on" : ""}" ?disabled=${!!b.busy && !!b.src} @click=${() => pick(v)}>
+          <b>${t}</b><span class="muted">${note}</span></button>`)}
+      </div>
+      ${b.method === "colour"
+        ? html`<div class="bgr-opts">
+            <label>Tolerance <input type="range" min="0" max="60" .value=${String(b.tolerance)}
+              @change=${(e: Event) => colourSet({ tolerance: Number((e.target as HTMLInputElement).value) })} /> ${b.tolerance}</label>
+            <label class="check"><input type="checkbox" .checked=${b.edgesOnly} @change=${(e: Event) => colourSet({ edgesOnly: (e.target as HTMLInputElement).checked })} />
+              Only background touching the edges (keeps the same colour inside the subject)</label>
+          </div>`
+        : nothing}
+      <div class="bgr-view">
+        <figure><figcaption>Before</figcaption><div class="bgr-img">${b.srcUrl ? html`<img src=${b.srcUrl} alt="" />` : nothing}</div></figure>
+        <figure><figcaption>After</figcaption><div class="bgr-img checker">
+          ${b.outUrl && b.out ? html`<img src=${b.outUrl} alt="" />` : nothing}
+          ${b.busy
+            ? html`<div class="bgr-busy">${b.busy}${b.percent !== undefined ? html`<progress max="100" .value=${b.percent}></progress>` : nothing}</div>`
+            : nothing}
+        </div></figure>
+      </div>
+      ${b.error ? html`<div class="upload-error">${b.error}</div>` : nothing}
+      ${b.method !== "colour" ? html`<div class="muted">Runs on this device: the picture never leaves your browser. The tool comes from cdn.jsdelivr.net and the model from huggingface.co; your browser keeps them after the first time.</div>` : nothing}
+      <div class="actions">
+        ${b.method !== "colour"
+          ? html`<button class="primary-btn" ?disabled=${!b.src || !!b.busy} @click=${() => this._runBgRemove()}>${b.out ? "Run again" : "✂ Cut out"}</button>`
+          : nothing}
+        <button class="primary-btn" ?disabled=${!b.out || !!b.busy} @click=${() => this._applyBgRemove()}>Use this</button>
+        <button @click=${() => this._closeBgRemove()}>Cancel</button>
       </div>
     </div>`;
   }
@@ -7666,6 +7817,84 @@ export class LayerCardEditor extends LitElement {
     }
     .modal.view {
       width: min(980px, 94vw);
+    }
+    .modal.bg-remove {
+      width: min(980px, 94vw);
+      height: auto;
+      max-height: 90vh;
+    }
+    .bgr {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .bgr-methods {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .bgr-methods .choice {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      text-align: left;
+      border: 1px solid var(--divider-color, #444);
+    }
+    .bgr-methods .choice.on .muted {
+      color: inherit;
+      opacity: 0.85;
+    }
+    .bgr-opts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+    .bgr-view {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .bgr-view figure {
+      margin: 0;
+    }
+    .bgr-img {
+      position: relative;
+      height: min(46vh, 420px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      background: #2a2a2a;
+      overflow: hidden;
+    }
+    .bgr-img.checker {
+      background: repeating-conic-gradient(#bbb 0 25%, #eee 0 50%) 0 0 / 20px 20px;
+    }
+    .bgr-img img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+    .bgr-busy {
+      position: absolute;
+      inset: auto 12px 12px;
+      padding: 10px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.75);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .bgr-busy progress {
+      width: 100%;
+    }
+    @media (max-width: 700px) {
+      .bgr-methods,
+      .bgr-view {
+        grid-template-columns: 1fr;
+      }
     }
     .modal.repeat,
     .modal.swap,

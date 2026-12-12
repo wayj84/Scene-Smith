@@ -300,6 +300,12 @@ A tap can switch scene too: **In this card › Switch scene** (`tap_action: { ac
   Assistant (WebP, AVIF, SVG and the like become PNG, and huge ones are made smaller, since Home Assistant takes
   only PNG, JPEG and GIF up to 10 MB). A picture from a site that doesn't allow copying is linked by its address
   instead. Dropping a PSD or a design file (.json) opens its import.
+- **Remove background**: a picture layer's Picture tab has ✂ Remove background. *Auto: anything* (BiRefNet lite,
+  115 MB the first time) and *Auto: people and pets* (MODNet, 26 MB) are AI cut-outs that run in your browser
+  through [Transformers.js](https://github.com/huggingface/transformers.js), loaded from cdn.jsdelivr.net and
+  huggingface.co. *Solid colour* takes out a plain background instantly and offline. The result is uploaded to Home
+  Assistant as a transparent PNG; Undo brings the old picture back. Over plain http (not https) the browser can't
+  use the graphics card for this, so the AI cut-out is slower there.
 - **On a phone**: the editor turns into a full-screen canvas with tabs along the bottom (Move, Layers, Add,
   Settings, View). Layers and settings slide up as sheets; pinch to zoom, drag the empty background to pan, hold a
   layer for its menu, and use the ✥ nudge pad for exact moves.

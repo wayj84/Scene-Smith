@@ -4,7 +4,13 @@ All notable changes to Layer Card. Versions follow [semantic versioning](https:/
 
 ## 1.3.0
 
-Drag pictures in from anywhere.
+Drag pictures in from anywhere, and remove picture backgrounds.
+
+- **✂ Remove background** on a picture layer's Picture tab. Three ways, with a before and after preview on a see-through checkerboard:
+  - *Auto: anything*: an AI cut-out (BiRefNet lite, MIT) that suits objects, devices, furniture, logos and people. Downloads 115 MB the first time.
+  - *Auto: people and pets*: a fast portrait cut-out (MODNet, Apache-2.0). Downloads 26 MB the first time.
+  - *Solid colour*: takes out the colour around the edge, for plain backgrounds. Instant and works offline, with a tolerance slider and an option to keep the same colour inside the subject.
+  The AI runs in your browser, so the picture never leaves it. The tool (Transformers.js) loads from cdn.jsdelivr.net and the models from huggingface.co. "Use this" uploads the cut-out as a PNG to Home Assistant and swaps it in, and Undo brings the old picture back. The last method you used is remembered.
 
 - Drop picture files from the desktop, Explorer, Finder, Photos or any other app onto the workspace, or drag a picture straight out of a web page. Each becomes a picture layer centred where you let go, sized to fit. Several at once are added together in one undo step.
 - Ctrl+V pastes a copied picture (a screenshot, a picture copied in a browser or an image editor) as a picture layer. Copied layers still paste as before. Edit › Paste reads pictures from the clipboard too, where the browser allows it.
