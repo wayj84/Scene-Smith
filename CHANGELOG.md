@@ -2,6 +2,18 @@
 
 All notable changes to Layer Card. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.3.0
+
+Drag pictures in from anywhere.
+
+- Drop picture files from the desktop, Explorer, Finder, Photos or any other app onto the workspace, or drag a picture straight out of a web page. Each becomes a picture layer centred where you let go, sized to fit. Several at once are added together in one undo step.
+- Ctrl+V pastes a copied picture (a screenshot, a picture copied in a browser or an image editor) as a picture layer. Copied layers still paste as before. Edit › Paste reads pictures from the clipboard too, where the browser allows it.
+- Drop a picture onto any picture field (picture layer, backgrounds) to upload it and fill the field.
+- Pictures are uploaded to Home Assistant. WebP, AVIF, SVG, BMP and the like become PNG, and pictures over 4096 px or 10 MB are made smaller, because Home Assistant's upload takes only PNG, JPEG and GIF up to 10 MB. GIFs stay animated.
+- A picture from a site that won't let other pages copy it is linked by its address instead, and the editor says so. Pictures already on your Home Assistant are linked as a path, so they work from remote access too.
+- Dropping a PSD opens the Photoshop import, and a design file (.json) opens the design import.
+- File › Picture can pick several pictures at once.
+
 ## 1.2.2
 
 - Pinch to zoom in the workspace is smooth: the spot between your fingers stays under them. Zooming used a slightly different placement than drawing, so once the canvas grew taller than the screen it jumped about.

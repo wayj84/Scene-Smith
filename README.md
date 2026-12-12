@@ -294,6 +294,12 @@ A tap can switch scene too: **In this card › Switch scene** (`tap_action: { ac
   place; groups become folders; Photoshop text stays editable text. From Figma, select a frame and Export › SVG
   (untick "Outline text" to keep text editable). Pictures are uploaded to Home Assistant. The PSD reader
   ([ag-psd](https://github.com/Agamnentzar/ag-psd), MIT) loads from cdn.jsdelivr.net the first time it's used.
+- **Drag pictures in from anywhere**: drop picture files from your computer or another app, or drag a picture
+  straight out of a web page, onto the workspace. Each becomes a picture layer where you let go. Ctrl+V pastes a
+  copied picture the same way, and dropping onto any picture field fills that field. Pictures are uploaded to Home
+  Assistant (WebP, AVIF, SVG and the like become PNG, and huge ones are made smaller, since Home Assistant takes
+  only PNG, JPEG and GIF up to 10 MB). A picture from a site that doesn't allow copying is linked by its address
+  instead. Dropping a PSD or a design file (.json) opens its import.
 - **On a phone**: the editor turns into a full-screen canvas with tabs along the bottom (Move, Layers, Add,
   Settings, View). Layers and settings slide up as sheets; pinch to zoom, drag the empty background to pan, hold a
   layer for its menu, and use the ✥ nudge pad for exact moves.

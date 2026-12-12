@@ -22,6 +22,7 @@ import { prefs, savePrefs, loadPrefs, onPrefs, textStyles, type NewLayerLook, ty
 import { toYaml } from "./yamlish";
 import { deconstruct } from "./deconstruct";
 import { readPsdFile, readSvgFile, type ImportResult } from "./importfile";
+import { fetchPicture, isLocal, localPath, mayHoldPicture, nameFrom, pictureSize, placePicture, prepareForUpload, readTransfer, type Dropped } from "./dropimport";
 import { aiEntities, aiPrompt, aiTaskEntities, cleanAiDesign, runAiTask } from "./ai";
 import { areaOf, assetFile, designConfig, designFileName, entitiesIn, exportDesign, parseDesign, renameIds, replaceEntities, slotsFor, suggestEntities, type DesignFile } from "./design";
 import { BUILTIN_TEMPLATES, mergeTemplates, remoteTemplates } from "./templates";
@@ -432,10 +433,19 @@ export class LayerCardEditor extends LitElement {
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.closest?.(".cm-editor"))) return;
     // Copy and paste only when nothing else on the page has a text selection to copy.
     if ((k === "c" || k === "v") && (window.getSelection()?.toString() ?? "") !== "") return;
-    e.preventDefault();
     e.stopPropagation();
+    if (k === "v") {
+      // Let the browser's paste event through: it carries a picture copied from anywhere. Layers copied
+      // here are pasted if no paste event comes (Safari sends none outside text boxes).
+      window.clearTimeout(this._pasteTimer);
+      this._pasteTimer = window.setTimeout(() => {
+        this._pasteTimer = undefined;
+        this._pasteLayers();
+      }, 120);
+      return;
+    }
+    e.preventDefault();
     if (k === "c") this._copyLayers();
-    else if (k === "v") this._pasteLayers();
     else if (k === "d") this._duplicateSelection();
     else if (k === "a") this._selectAll();
     else if (k === "y" || e.shiftKey) this.redo();
@@ -476,6 +486,7 @@ export class LayerCardEditor extends LitElement {
     b.addEventListener("mode-reset", this._onModeReset);
     b.addEventListener("menu", this._onMenu);
     window.addEventListener("keydown", this._onKey, true);
+    window.addEventListener("paste", this._onPaste, true);
   }
 
   disconnectedCallback(): void {
@@ -507,6 +518,7 @@ export class LayerCardEditor extends LitElement {
     }
     if (this._timer) window.clearInterval(this._timer);
     window.removeEventListener("keydown", this._onKey, true);
+    window.removeEventListener("paste", this._onPaste, true);
     emit("state");
   }
 
@@ -620,6 +632,37 @@ export class LayerCardEditor extends LitElement {
     }
     navigator.clipboard?.writeText(text).catch(() => undefined);
     this._note = `Copied ${layers.length} layer${layers.length > 1 ? "s" : ""}`;
+  }
+
+  private _pasteTimer?: number;
+
+  /** Ctrl+V: a picture on the clipboard becomes a picture layer; otherwise copied layers are pasted. */
+  private _onPaste = (e: ClipboardEvent): void => {
+    if (this._pasteTimer === undefined) return;
+    window.clearTimeout(this._pasteTimer);
+    this._pasteTimer = undefined;
+    const items = readTransfer(e.clipboardData);
+    e.preventDefault();
+    if (items.length) void this.importDropped(items);
+    else this._pasteLayers();
+  };
+
+  /** Edit > Paste: reads a picture from the clipboard where the browser allows it, else pastes layers. */
+  private async _pasteFromMenu(): Promise<void> {
+    try {
+      const clip = navigator.clipboard as Clipboard | undefined;
+      if (clip?.read) {
+        const files: File[] = [];
+        for (const it of await clip.read()) {
+          const t = it.types.find((x) => x.startsWith("image/"));
+          if (t) files.push(new File([await it.getType(t)], `Pasted picture.${t.split("/")[1].replace("svg+xml", "svg")}`, { type: t }));
+        }
+        if (files.length) return void (await this.importDropped(files.map((file) => ({ kind: "file" as const, file }))));
+      }
+    } catch {
+      /* not allowed: paste layers */
+    }
+    this._pasteLayers();
   }
 
   private _pasteLayers(): void {
@@ -1516,7 +1559,7 @@ export class LayerCardEditor extends LitElement {
         return;
       }
       case "copy": return this._copyLayers();
-      case "paste": return this._pasteLayers();
+      case "paste": return void this._pasteFromMenu();
       case "duplicate": return this._duplicateSelection();
       case "delete": return this._selected >= 0 || this._multi.length ? this._delete(this._selected) : undefined;
       case "select-all": return this._selectAll();
@@ -1555,43 +1598,109 @@ export class LayerCardEditor extends LitElement {
     this._select(all[all.length - 1]);
   }
 
-  /** File > Picture: uploads a picture and adds it as a layer in the middle of the canvas. */
+  /** File > Picture: uploads pictures and adds each as a layer in the middle of the canvas. */
   private _importPicture(): void {
     const input = document.createElement("input");
     input.type = "file";
     input.accept = "image/*";
-    input.onchange = async () => {
-      const f = input.files?.[0];
-      if (!f) return;
-      const url = await this._uploadPicture(f);
-      if (!url) return;
-      const im = new Image();
-      im.onload = () => {
-        const cw = bus().canvas.width || 1000;
-        const ch = bus().canvas.height || 600;
-        // As big as fits in 60% of the canvas, keeping the picture's shape.
-        const k = Math.min((cw * 0.6) / im.naturalWidth, (ch * 0.6) / im.naturalHeight, 1);
-        const w = (im.naturalWidth * k * 100) / cw;
-        const h = (im.naturalHeight * k * 100) / ch;
-        const l: LayerConfig = { name: f.name.replace(/\.[^.]+$/, ""), picture: { url, fit: "contain" }, x: r2((100 - w) / 2), y: r2((100 - h) / 2), width: r2(w), height: r2(h) };
-        this._insertLayer(l);
-      };
-      im.onerror = () => this._insertLayer({ name: f.name, picture: { url, fit: "contain" }, x: 30, y: 25, width: 40, height: 50 });
-      im.src = url;
+    input.multiple = true;
+    input.onchange = () => {
+      const files = Array.from(input.files ?? []);
+      if (files.length) void this.importDropped(files.map((file) => ({ kind: "file" as const, file })));
     };
     input.click();
   }
 
-  private async _uploadPicture(f: File): Promise<string | undefined> {
-    try {
-      this._note = "Uploading…";
-      const url = await this._upload(f);
-      this._note = "";
-      return url;
-    } catch (err) {
-      this._note = `Upload failed: ${(err as Error).message}`;
-      return undefined;
+  /**
+   * Adds what was dragged in or pasted: each picture becomes a picture layer centred on `at` (canvas %),
+   * a Photoshop file opens the layered import, a design file opens the design import. Pictures are kept
+   * on Home Assistant; one from a site that won't share it is linked by its address instead.
+   */
+  async importDropped(items: Dropped[], at?: { x: number; y: number }): Promise<void> {
+    if (!items.length || !this._config) return;
+    const file = (d: Dropped) => (d.kind === "file" ? d.file : undefined);
+    const psd = items.map(file).find((f) => f && /\.psd$/i.test(f.name));
+    if (psd) return this._openLayered(psd);
+    const json = items.map(file).find((f) => f && (/\.json$/i.test(f.name) || f.type === "application/json"));
+    if (json) {
+      try {
+        this._openDesign(parseDesign(await json.text(), this._hass));
+      } catch (e) {
+        this._note = (e as Error).message;
+      }
+      return;
     }
+    const canvas = { width: bus().canvas.width || 1000, height: bus().canvas.height || 600 };
+    const added: LayerConfig[] = [];
+    const failed: string[] = [];
+    let linked = 0;
+    for (const [k, d] of items.entries()) {
+      this._note = items.length > 1 ? `Adding picture ${k + 1} of ${items.length}…` : "Adding the picture…";
+      this.requestUpdate();
+      try {
+        const { url, size, name, linked: l } = await this._resolvePicture(d);
+        if (l) linked++;
+        // Several at once fan out a little from the drop point.
+        const spot = { x: (at?.x ?? 50) + k * 3, y: (at?.y ?? 50) + k * 3 };
+        added.push({ name, picture: { url, fit: "contain" }, ...placePicture(size, canvas, spot) });
+      } catch (e) {
+        failed.push(`${d.kind === "file" ? d.file.name : nameFrom(d.url)} (${(e as Error).message})`);
+      }
+    }
+    if (added.length) this._insertLayers(added);
+    const n = added.length;
+    this._note = [
+      n ? `Added ${n} picture${n > 1 ? "s" : ""}` : "",
+      linked ? `${n === 1 ? "it's" : `${linked} ${linked === 1 ? "is" : "are"}`} linked to the web address, because that site doesn't allow copying` : "",
+      failed.length ? `couldn't add ${failed.join(", ")}` : "",
+    ].filter(Boolean).join("; ");
+    this.requestUpdate();
+  }
+
+  /** Where a dropped picture will be served from: uploaded to Home Assistant, or linked when that can't be done. */
+  private async _resolvePicture(d: Dropped): Promise<{ url: string; size?: { width: number; height: number }; name: string; linked: boolean }> {
+    const name = d.kind === "file" ? nameFrom(d.file.name) : d.name ?? nameFrom(d.url);
+    let f = d.kind === "file" ? d.file : undefined;
+    if (d.kind === "url") {
+      if (isLocal(d.url)) return { url: localPath(d.url), size: await pictureSize(d.url), name, linked: false };
+      try {
+        f = await fetchPicture(d.url, name);
+      } catch {
+        // The site won't let other pages copy its pictures: link to it instead.
+        const size = await pictureSize(d.url);
+        if (!size) throw new Error("not a picture");
+        return { url: d.url, size, name, linked: true };
+      }
+    }
+    const p = await prepareForUpload(f!);
+    return { url: await this._keepPicture(p.file), size: { width: p.width, height: p.height }, name, linked: false };
+  }
+
+  /** Uploads a picture to Home Assistant; without Home Assistant (a test page) it goes in the config. */
+  private async _keepPicture(f: File): Promise<string> {
+    const h = this._hass as unknown as { fetchWithAuth?: unknown } | undefined;
+    if (!h?.fetchWithAuth)
+      return new Promise((ok, bad) => {
+        const r = new FileReader();
+        r.onload = () => ok(String(r.result));
+        r.onerror = () => bad(r.error);
+        r.readAsDataURL(f);
+      });
+    return this._upload(f);
+  }
+
+  /** Adds several new layers in one undo step and selects them. */
+  private _insertLayers(add: LayerConfig[]): void {
+    if (add.length === 1) return this._insertLayer(add[0]);
+    if (this._multi.length) this._setMulti([]);
+    const ls = this._layers;
+    const sel = ls[this._selected];
+    const p = sel?.folder ? sel.id : sel?.parent && ls[containers(ls).get(sel.parent) ?? -1]?.folder ? sel.parent : undefined;
+    const layers = [...ls, ...add.map((l) => this._withLook(p ? { ...l, parent: p } : l))];
+    this._setLayers(layers);
+    this._setMulti(add.map((_, k) => ls.length + k));
+    this._select(layers.length - 1);
+    this._panel = "shape";
   }
 
   /**
@@ -2191,6 +2300,7 @@ export class LayerCardEditor extends LitElement {
       <p><b>Right-click</b> a layer for its menu. <b>Alt+click</b> picks the layer underneath; locked layers let clicks through.</p>
       <p><b>T</b> Free Transform (slant and perspective), <b>C</b> crop, <b>Space</b>+drag pans, <b>Ctrl</b>+wheel zooms.</p>
       <p>In the layers list: drag ⋮⋮ to reorder or drop onto a folder, double-click a name to rename it, Shift or Ctrl click to select several.</p>
+      <p>Drag pictures in from anywhere (files, another app, a web page) or paste one with Ctrl+V: each becomes a picture layer.</p>
     </div>`;
   }
 
@@ -2288,6 +2398,8 @@ export class LayerCardEditor extends LitElement {
         style="padding-left:${4 + depth * 16 + (l.clip_to_below ? 18 : 0)}px"
         @dragover=${(e: DragEvent) => e.preventDefault()}
         @drop=${(e: DragEvent) => {
+          // Something dragged in from outside (a picture): the workspace adds it.
+          if (this._dragRow === undefined) return;
           e.preventDefault();
           const from = this._dragRow;
           this._dragRow = undefined;
@@ -2323,7 +2435,10 @@ export class LayerCardEditor extends LitElement {
               else this._patchLayer(i, { share: { ...l.share!, collapsed: collapsed ? undefined : true } as LayerConfig["share"] });
             }}>${collapsed ? "▸" : "▾"}</button>`
           : nothing}
-        <span class="grip" title="Drag to reorder, or onto a folder" draggable="true" @dragstart=${() => (this._dragRow = i)}>⋮⋮</span>
+        <span class="grip" title="Drag to reorder, or onto a folder" draggable="true" @dragstart=${(e: DragEvent) => {
+          this._dragRow = i;
+          e.dataTransfer?.setData("text/x-layer-card", "row");
+        }}>⋮⋮</span>
         ${box || l.adjust || l.text ? html`<span class="kind">${this._kindIcon(l)}</span>` : this._thumb(i, l)}
         ${l.clip_to_below ? html`<span class="clip-mark" title="Clipped to the layer below. Alt+click to release">↳</span>` : nothing}
         ${this._renaming === i
@@ -2951,7 +3066,24 @@ export class LayerCardEditor extends LitElement {
           this.requestUpdate();
         });
     };
-    return html`<div class="pic-field">
+    const drop = (e: DragEvent) => {
+      const items = readTransfer(e.dataTransfer);
+      if (!items.length) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this._uploading = key;
+      this._uploadError = undefined;
+      this.requestUpdate();
+      this._resolvePicture(items[0])
+        .then((r) => set(r.url))
+        .catch((err: Error) => (this._uploadError = { key, text: err.message }))
+        .finally(() => {
+          this._uploading = "";
+          this.requestUpdate();
+        });
+    };
+    return html`<div class="pic-field" title="Drop a picture here to use it"
+      @dragover=${(e: DragEvent) => mayHoldPicture(e.dataTransfer) && (e.preventDefault(), e.stopPropagation())} @drop=${drop}>
       <label>${label} <input type="text" .value=${url} placeholder=${placeholder}
         @change=${(e: Event) => set((e.target as HTMLInputElement).value.trim())} /></label>
       <label class="upload-btn" title="Upload a picture from this device to Home Assistant">
@@ -3698,6 +3830,7 @@ export class LayerCardEditor extends LitElement {
               @dragstart=${(ev: DragEvent) => {
                 ev.stopPropagation();
                 this._dragFx = j;
+                ev.dataTransfer?.setData("text/x-layer-card", "effect");
               }}>⋮⋮</span>
             <button class="icon" title=${e.enabled === false ? "Show effect" : "Hide effect"}
               @click=${() => update(j, { enabled: e.enabled === false ? undefined : false })}>${e.enabled === false ? "◌" : "◉"}</button>
@@ -4719,13 +4852,16 @@ export class LayerCardEditor extends LitElement {
     input.accept = ".psd,.svg,image/svg+xml,image/vnd.adobe.photoshop";
     input.onchange = () => {
       const f = input.files?.[0];
-      if (!f) return;
-      const empty = !this._layers.length;
-      this._imp = { file: f, busy: "Reading the file…", canvas: empty || !this._config?.design, folder: !empty, text: true };
-      this._openModal({ kind: "import-layers", index: -1 });
-      void this._readLayered();
+      if (f) this._openLayered(f);
     };
     input.click();
+  }
+
+  private _openLayered(f: File): void {
+    const empty = !this._layers.length;
+    this._imp = { file: f, busy: "Reading the file…", canvas: empty || !this._config?.design, folder: !empty, text: true };
+    this._openModal({ kind: "import-layers", index: -1 });
+    void this._readLayered();
   }
 
   private async _readLayered(): Promise<void> {
