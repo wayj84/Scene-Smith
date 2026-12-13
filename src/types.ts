@@ -81,6 +81,11 @@ export interface LayerSettings {
   warp?: number[];
   /** Hides the edges of the layer, in % of its size. The layer keeps its size and position. */
   crop?: { top?: number; right?: number; bottom?: number; left?: number };
+  /**
+   * What a finished crop leaves: the layer's box is the cropped part, and its content reaches this far past each
+   * edge (hidden), in % of the box. Opening Crop again shows it all.
+   */
+  bleed?: { top?: number; right?: number; bottom?: number; left?: number };
   /** Text and icon colour, passed to the card through Home Assistant's theme variables. */
   color?: string | Binding;
   /** Recolours every visible pixel of the layer, keeping its transparency. Older form of a colour overlay effect. */
@@ -94,8 +99,16 @@ export interface LayerSettings {
   blend_mode?: string;
   /** Rounds the layer's corners and clips its content; a bare number is px. */
   radius?: Length;
-  /** Smooth changes: milliseconds for position, size, rotation, opacity and colour changes to ease in. */
-  transition?: number;
+  /**
+   * Smooth changes: milliseconds for position, size, rotation, opacity and colour changes to ease in, or
+   * { duration, easing, delay }. Set inside a state (override) it is how the layer animates into that state.
+   */
+  transition?: number | TransitionConfig;
+  /**
+   * The anchor point rotation, scaling, slant and loop animations turn around: "center" (default), "top left",
+   * "bottom", … or "x% y%" measured from the layer's top-left corner.
+   */
+  origin?: string;
   /** A looping animation, such as a spinning fan or a pulsing alert. Make it conditional with an override. */
   animation?: AnimationConfig;
   /** Fades or cuts out part of the layer. */
@@ -107,6 +120,16 @@ export interface LayerSettings {
   /** Pin to screen: on a scrolling page the layer stays where it is on screen while the rest scrolls. */
   pinned?: boolean;
   css?: string;
+}
+
+/** How a layer animates when its settings change (entering or leaving a state). */
+export interface TransitionConfig {
+  /** Milliseconds. */
+  duration?: number;
+  /** ease, linear, ease-in, ease-out, ease-in-out, spring, snappy, bounce or any CSS easing. */
+  easing?: string;
+  /** Milliseconds to wait before it starts. */
+  delay?: number;
 }
 
 export interface AnimationConfig {
@@ -148,6 +171,18 @@ export interface MaskConfig {
   /** Swap the shown and hidden parts. */
   invert?: boolean;
   url?: string;
+  /** Centre of the circle, ellipse, radial fade or picture, in % of the layer (default 50, 50). */
+  x?: number;
+  y?: number;
+  /** Size in %: the ellipse or radial fade's width and height (of the layer's), the circle's diameter (of its shorter side) or the picture's size. Default 100. */
+  width?: number;
+  height?: number;
+  /** Soft edge for a circle or ellipse, in px. */
+  feather?: number;
+  /** How much the hidden part hides, in % (default 100; lower lets it show through faintly). */
+  density?: number;
+  /** Picture mask: stretch (default), contain or cover. */
+  fit?: "stretch" | "contain" | "cover";
 }
 
 /** Settings after bindings have been replaced by their current values. */
@@ -251,7 +286,10 @@ export interface SceneDef {
 /** What a scene can change on a layer; the layers glide between scenes. */
 export type SceneSettings = Pick<LayerSettings, "x" | "y" | "width" | "height" | "rotation" | "opacity" | "hidden" | "background" | "color" | "radius" | "blur">;
 
+/** A state (conditional override): while its conditions pass, its settings replace the layer's own. */
 export interface Override {
+  /** A name for the state, shown in the editor. */
+  name?: string;
   conditions: Condition[];
   set: LayerSettings;
 }

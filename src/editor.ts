@@ -1,17 +1,17 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { bus, emit, type PatchDetail } from "./bus";
-import { alignRects, convertUnit, distributeRects, fromPx, moveItem, unitOf, type AlignMode, type Unit } from "./geometry";
+import { alignRects, convertUnit, distributeRects, fromPx, moveItem, originShift, unitOf, type AlignMode, type Unit } from "./geometry";
 import { PRESETS, presetSize } from "./presets";
 import { openExpanded } from "./expand";
 import { SHAPES, type GradientConfig, type ShapeConfig } from "./shape";
-import { ADJUST_DEFAULTS, ANIMATIONS, ANIM_EASINGS } from "./style";
-import { containers, descendants, designFor, inLayout, inScene, layerTree, newId, rescaleY, routeLayout, routeScene } from "./layout";
+import { ADJUST_DEFAULTS, ANIMATIONS, ANIM_EASINGS, TRANSITION_EASINGS, originOf, originValue } from "./style";
+import { containers, descendants, designFor, inLayout, inRule, inScene, layerTree, newId, rescaleY, routeLayout, routeRule, routeScene } from "./layout";
 import { renderTemplate } from "./template";
 import { valueOptions } from "./rte";
 import { GOOGLE_FONTS, ensureFonts } from "./richtext";
 import { cameraOf } from "./camera";
 import { isBinding, type Binding, type BindableKey } from "./bind";
-import type { ActionConfig, AdjustConfig, Condition, Hass, LayerCardConfig, LayerConfig, LayerSettings, ControlConfig, Override, VideoConfig } from "./types";
+import type { ActionConfig, AdjustConfig, Condition, Hass, LayerCardConfig, LayerConfig, LayerSettings, Length, ControlConfig, Override, TransitionConfig, VideoConfig } from "./types";
 import { isStreamName, videoKind } from "./video";
 import { CONTROL_STYLES, controlChoices, controlTarget } from "./control";
 import "./iconpicker";
@@ -21,6 +21,8 @@ import { analysePerformance } from "./perf";
 import { prefs, savePrefs, loadPrefs, onPrefs, textStyles, type NewLayerLook, type TextStyle } from "./prefs";
 import { toYaml } from "./yamlish";
 import { deconstruct } from "./deconstruct";
+import { contentBox, cropToContent } from "./trim";
+import { canFinishCrop, finishCrop, openCrop, wholeRect } from "./crop";
 import { readPsdFile, readSvgFile, type ImportResult } from "./importfile";
 import { BG_MODELS, cutAuto, cutColour, fitPng, type BgMethod } from "./bgremove";
 import { fetchPicture, isLocal, localPath, mayHoldPicture, nameFrom, pictureSize, placePicture, prepareForUpload, readTransfer, type Dropped } from "./dropimport";
@@ -344,7 +346,45 @@ export class LayerCardEditor extends LitElement {
         /* ignore */
       }
     }
+    this._watchCrop();
   };
+
+  /** The canvas mode last seen, and the layer open in Crop. */
+  private _lastMode = "move";
+  private _cropAt = -1;
+
+  /**
+   * Crop opens a finished crop out to the whole content (so it can be uncropped), and leaving Crop, or picking
+   * another layer, finishes it: the layer's box shrinks to what shows.
+   */
+  private _watchCrop(): void {
+    if (!this.workspace || !this._config) return;
+    const m = bus().mode;
+    const sel = this._selected;
+    if (m === this._lastMode && (m !== "crop" || sel === this._cropAt)) return;
+    this._lastMode = m;
+    if (this._cropAt >= 0 && (m !== "crop" || sel !== this._cropAt)) {
+      const i = this._cropAt;
+      this._cropAt = -1;
+      this._cropBox(i, "finish");
+    }
+    if (m === "crop" && sel >= 0 && this._cropAt !== sel) {
+      this._cropAt = sel;
+      this._cropBox(sel, "open");
+    }
+  }
+
+  private _cropBox(i: number, how: "open" | "finish"): void {
+    const b = bus();
+    // Scenes and device layouts keep their own boxes: there the crop stays a plain crop.
+    if (b.scene || b.layout) return;
+    const raw = this._layers[i];
+    const r = b.rects[i];
+    if (!raw || !r?.width) return;
+    const l = this._view(raw, i);
+    const patch = how === "open" ? openCrop(l, r, b.canvas.width, b.canvas.height) : finishCrop(l, r, b.canvas.width, b.canvas.height);
+    if (patch) this._patchLayer(i, patch);
+  }
 
   private _onBusUndo = (): void => this.undo();
   /** ＋ / － page under the canvas: the layout's canvas grows or shrinks by one screen, layers stay where they are. */
@@ -516,6 +556,7 @@ export class LayerCardEditor extends LitElement {
       b.gradEdit = undefined;
       b.layout = "";
       b.scene = "";
+      b.ruleEdit = undefined;
     }
     if (this._timer) window.clearInterval(this._timer);
     window.removeEventListener("keydown", this._onKey, true);
@@ -557,7 +598,13 @@ export class LayerCardEditor extends LitElement {
   /** Lets the canvas show gradient handles for the gradient open in the side panel. */
   protected updated(): void {
     if (!this.workspace) return;
+    this._watchCrop();
     const b = bus();
+    // A state is edited on its own layer: picking another layer (or removing the state) stops editing it.
+    if (b.ruleEdit && (b.ruleEdit.layer !== this._selected || !this._layers[b.ruleEdit.layer]?.overrides?.[b.ruleEdit.rule])) {
+      b.ruleEdit = undefined;
+      emit("state");
+    }
     const i = this._selected;
     const l = this._layers[i];
     let g: typeof b.gradEdit;
@@ -1129,13 +1176,34 @@ export class LayerCardEditor extends LitElement {
     this._commit({ ...this._config, layers }, fireEvent);
   }
 
+  /** The state (override) of layer i being edited on the canvas, if any. */
+  private _ruleOf(i: number): number | undefined {
+    const r = bus().ruleEdit;
+    return r && r.layer === i && this._layers[i]?.overrides?.[r.rule] ? r.rule : undefined;
+  }
+
+  /** The layer as the canvas shows it now: in the device layout, scene and state being edited. */
+  private _view(l: LayerConfig, i: number): LayerConfig {
+    return inRule(inScene(inLayout(l, bus().layout || undefined), bus().scene || undefined), this._ruleOf(i));
+  }
+
+  /** Shows one of a layer's states on the canvas (changes then go into it), or none. */
+  private _setRuleEdit(i: number, rule: number | undefined): void {
+    bus().ruleEdit = rule === undefined ? undefined : { layer: i, rule };
+    emit("state");
+    this.requestUpdate();
+  }
+
   private _patchLayer(i: number, patch: Partial<LayerConfig>, fireEvent = true): void {
     const layers = [...this._layers];
     const before = layers[i];
-    patch = bus().scene ? routeScene(layers[i], patch, bus().scene) : routeLayout(layers[i], patch, bus().layout || undefined);
+    const rule = this._ruleOf(i);
+    patch = rule !== undefined
+      ? routeRule(layers[i], patch, rule)
+      : bus().scene ? routeScene(layers[i], patch, bus().scene) : routeLayout(layers[i], patch, bus().layout || undefined);
     layers[i] = clean({ ...layers[i], ...patch });
     // Several layers selected and the change came from the settings panel: it goes to all of them.
-    if (this._fanOut && i === this._selected && this._multi.length > 1) {
+    if (rule === undefined && this._fanOut && i === this._selected && this._multi.length > 1) {
       for (const j of this._multi) if (j !== i && layers[j] && !layers[j].locked) layers[j] = clean(applyChange(layers[j], before, layers[i]));
     }
     this._setLayers(layers, fireEvent);
@@ -1542,6 +1610,7 @@ export class LayerCardEditor extends LitElement {
     const a = (e as CustomEvent<string>).detail;
     const b = bus();
     switch (a) {
+      case "crop-trim": return void this._cropToContent(this._selected);
       case "gallery": return this._openGallery();
       case "ai": return this._openModal({ kind: "ai", index: -1 });
       case "new": return this._openModal({ kind: "new", index: -1 });
@@ -2776,7 +2845,7 @@ export class LayerCardEditor extends LitElement {
     const raw = this._layers[i];
     if (!raw) return [];
     // While a device layout is being edited, position and size show that layout's values.
-    const l = inScene(inLayout(raw, bus().layout || undefined), bus().scene || undefined);
+    const l = this._view(raw, i);
     if (l.folder) return [{ key: "settings", label: "Folder", body: () => this._renderFolderSettings(i, l) }];
     if (l.share)
       return [{
@@ -2840,7 +2909,7 @@ export class LayerCardEditor extends LitElement {
         for (const [sub, label] of parts)
           list.push({
             id: sub, label, pop: "settings", on: (!contentOn || !content) && this._sub === sub, go: toSettings(sub),
-            body: () => this._renderSettings(i, inScene(inLayout(l!, bus().layout || undefined), bus().scene || undefined), sub),
+            body: () => this._renderSettings(i, this._view(l!, i), sub),
           });
       }
     }
@@ -2895,7 +2964,7 @@ export class LayerCardEditor extends LitElement {
     motion: "Motion",
     effects: "Effects",
     visibility: "Visibility conditions",
-    overrides: "Conditional overrides",
+    overrides: "States (conditional)",
   };
 
   private _secBody(id: string, i: number, l: LayerConfig): TemplateResult {
@@ -2921,10 +2990,21 @@ export class LayerCardEditor extends LitElement {
         </details>`;
       case "overrides":
         return html`<details class="section" ?open=${!!l.overrides?.length || this._popped("sec:overrides") || this._sub === "when"}>
-          <summary>Conditional overrides ${l.overrides?.length ? html`<span class="badge">${l.overrides.length}</span>` : nothing}</summary>
-          <div class="muted">When a rule's conditions pass, its settings replace the ones above. For each setting the first matching rule wins.</div>
-          ${(l.overrides ?? []).map((o, oi) => this._renderOverride(i, l, o, oi))}
-          <button @click=${() => this._patchLayer(i, { overrides: [...(l.overrides ?? []), { conditions: [], set: { opacity: 0.5 } }] })}>+ Add override</button>
+          <summary>States ${l.overrides?.length ? html`<span class="badge">${l.overrides.length}</span>` : nothing}</summary>
+          <div class="muted">A state is how the layer looks while its conditions pass: door open, light on, alarm armed. Press ✎ Edit on canvas,
+            then move, resize, turn, recolour or fade the layer; when the state changes on the dashboard the layer animates between them.
+            For each setting the first matching state wins.</div>
+          ${(l.overrides ?? []).map((o, oi) => this._renderOverride(i, this._layers[i] ?? l, o, oi))}
+          <button @click=${() => {
+            const raw = this._layers[i] ?? l;
+            const ent = raw.entity ?? (raw.card as { entity?: string } | undefined)?.entity ?? raw.control?.entity;
+            const n = (raw.overrides ?? []).length;
+            const conditions: Condition[] = ent ? [{ condition: "state", entity: ent, state: "on" }] : [];
+            const layers = [...this._layers];
+            layers[i] = { ...raw, overrides: [...(raw.overrides ?? []), { name: `State ${n + 1}`, conditions, set: {} }] };
+            this._setLayers(layers);
+            this._setRuleEdit(i, n);
+          }}>+ Add state</button>
         </details>`;
     }
     return html``;
@@ -3018,7 +3098,7 @@ export class LayerCardEditor extends LitElement {
       if (!this._pops[key]) continue;
       const title = `${LayerCardEditor.SECTIONS[id]}${sel?.name ? `: ${sel.name}` : ""}`;
       out.push(this._float(key, title, sel
-        ? this._secBody(id, this._selected, inScene(inLayout(sel, bus().layout || undefined), bus().scene || undefined))
+        ? this._secBody(id, this._selected, this._view(sel, this._selected))
         : html`<div class="muted">Select a layer on the canvas or in the list.</div>`));
     }
     const tabs = this._layerTabs();
@@ -3570,14 +3650,9 @@ export class LayerCardEditor extends LitElement {
             ${Object.entries(ANIMATIONS).map(([k, d]) => html`<option value=${k} ?selected=${a?.type === k}>${d.label}</option>`)}
           </select>
         </label>
-        <label>Smooth changes
-          <span class="pair"><input type="number" min="0" step="50" .value=${l.transition ? String(l.transition) : ""} placeholder="off"
-            @change=${(e: Event) => {
-              const v = Number((e.target as HTMLInputElement).value);
-              this._patchLayer(i, { transition: v > 0 ? v : undefined });
-            }} /><span class="muted">ms</span></span>
-        </label>
       </div>
+      <div class="muted">Smooth changes: how the layer animates when its position, size, rotation, opacity or colour change (states, entity values)</div>
+      ${this._transitionFields(l.transition, (t) => this._patchLayer(i, { transition: t }))}
       ${a && ANIMATIONS[a.type] ? this._renderAnimTuning(i, a) : nothing}
       ${a && ANIMATIONS[a.type]
         ? html`<details class="sub" ?open=${!!a.when?.length}>
@@ -3640,6 +3715,49 @@ export class LayerCardEditor extends LitElement {
         : nothing}`;
   }
 
+  /** A mask's adjustments: direction and fade, centre, size, soft edge, density, invert, and the picture for a picture mask. */
+  private _maskFields(m: NonNullable<LayerConfig["mask"]>, setMask: (patch: Partial<NonNullable<LayerConfig["mask"]>>) => void): TemplateResult {
+    const t = m.type;
+    const centred = t === "radial" || t === "circle" || t === "ellipse" || t === "image";
+    const num = (v: unknown, d: number) => (v === undefined || v === null || !Number.isFinite(Number(v)) ? d : Number(v));
+    const reset = () => setMask({ x: undefined, y: undefined, width: undefined, height: undefined, feather: undefined, density: undefined });
+    return html`
+      ${t === "linear" ? this._range("Direction", num(m.angle, 180), 0, 360, 1, "°", (n) => setMask({ angle: n })) : nothing}
+      ${t === "linear" || t === "radial"
+        ? html`${this._range("Fade starts", num(m.start, 50), 0, 100, 1, "%", (n) => setMask({ start: n }))}
+            ${this._range("Fade ends", num(m.end, 100), 0, 100, 1, "%", (n) => setMask({ end: n }))}`
+        : nothing}
+      ${centred
+        ? html`<div class="grid2">
+              ${this._range("Centre across", num(m.x, 50), 0, 100, 0.5, "%", (n) => setMask({ x: n }))}
+              ${this._range("Centre down", num(m.y, 50), 0, 100, 0.5, "%", (n) => setMask({ y: n }))}
+            </div>
+            ${t === "circle"
+              ? this._range("Size", num(m.width, 100), 1, 300, 1, "%", (n) => setMask({ width: n }))
+              : html`<div class="grid2">
+                  ${this._range("Width", num(m.width, 100), 1, 300, 1, "%", (n) => setMask({ width: n, height: m.height ?? num(m.width, 100) }))}
+                  ${this._range("Height", num(m.height, num(m.width, 100)), 1, 300, 1, "%", (n) => setMask({ height: n }))}
+                </div>`}`
+        : nothing}
+      ${t === "circle" || t === "ellipse" ? this._range("Soft edge", num(m.feather, 0), 0, 200, 1, "px", (n) => setMask({ feather: n || undefined })) : nothing}
+      ${this._range("Density", num(m.density, 100), 0, 100, 1, "%", (n) => setMask({ density: n >= 100 ? undefined : n }))}
+      ${t === "image"
+        ? html`${this._pictureField("Mask picture", m.url ?? "", "/local/mask.png", (url) => setMask({ url: url || undefined }))}
+            <label>Fit <select @change=${(e: Event) => {
+              const v = (e.target as HTMLSelectElement).value;
+              setMask({ fit: v === "stretch" ? undefined : (v as "contain") });
+            }}>
+              ${[["stretch", "Stretch to the layer"], ["contain", "Whole picture"], ["cover", "Fill (crop)"]].map(
+                ([v, l]) => html`<option value=${v} ?selected=${(m.fit ?? "stretch") === v}>${l}</option>`,
+              )}
+            </select></label>`
+        : html`<label class="check"><input type="checkbox" .checked=${!!m.invert} @change=${(e: Event) => setMask({ invert: (e.target as HTMLInputElement).checked || undefined })} /> Invert</label>`}
+      <div class="row">
+        <span class="muted">${centred ? "Drag the pink diamond on the canvas to move it, and the round handles to resize." : t === "linear" ? "On the canvas, drag the squares along the line and the round knob to turn it." : ""} Density below 100% lets the hidden part show through faintly.</span>
+        <button @click=${reset}>↺ Reset</button>
+      </div>`;
+  }
+
   private _renderShape(i: number, l: LayerConfig): TemplateResult {
     const m = l.mask;
     const setMask = (patch: Partial<NonNullable<LayerConfig["mask"]>> | undefined) =>
@@ -3675,15 +3793,7 @@ export class LayerCardEditor extends LitElement {
           )}
         </select>
       </label>
-      ${m && (m.type === "linear" || m.type === "radial")
-        ? html`${m.type === "linear" ? this._range("Direction", Number(m.angle ?? 180), 0, 360, 1, "°", (n) => setMask({ angle: n })) : nothing}
-            ${this._range("Fade starts", Number(m.start ?? 50), 0, 100, 1, "%", (n) => setMask({ start: n }))}
-            ${this._range("Fade ends", Number(m.end ?? 100), 0, 100, 1, "%", (n) => setMask({ end: n }))}
-            <label class="check"><input type="checkbox" .checked=${!!m.invert} @change=${(e: Event) => setMask({ invert: (e.target as HTMLInputElement).checked || undefined })} /> Invert</label>`
-        : nothing}
-      ${m?.type === "image"
-        ? this._pictureField("Mask picture", m.url ?? "", "/local/mask.png", (url) => setMask({ url: url || undefined }))
-        : nothing}
+      ${m ? this._maskFields(m, setMask) : nothing}
     </div>`;
   }
 
@@ -3931,6 +4041,11 @@ export class LayerCardEditor extends LitElement {
         ? html`<div class="layout-note">Editing the <b>${this._config?.scenes?.find((x) => x.id === bus().scene)?.name ?? bus().scene}</b> scene: position, size, rotation, opacity, colour and hiding apply to it only.
             <button class="link" @click=${() => this._setScene("")}>Back to base</button></div>`
         : nothing}
+      ${this._ruleOf(i) !== undefined
+        ? html`<div class="layout-note state-note">Editing the <b>${this._layers[i]?.overrides?.[this._ruleOf(i)!]?.name || `State ${this._ruleOf(i)! + 1}`}</b> state:
+            move, resize, turn, recolour or fade the layer and it goes into this state; the layer animates between them on the dashboard.
+            <button class="link" @click=${() => this._setRuleEdit(i, undefined)}>Done</button></div>`
+        : nothing}
       ${bus().layout
         ? html`<div class="layout-note">Editing the <b>${this._config?.layouts?.find((x) => x.id === bus().layout)?.name ?? bus().layout}</b> layout: position, size, rotation and hiding apply to it only.</div>`
         : nothing}
@@ -3939,6 +4054,7 @@ export class LayerCardEditor extends LitElement {
         ${isBinding(l.rotation)
           ? this._bindingEditor(i, "rotation", "Rotation", l.rotation)
           : html`<div class="with-link">${this._range("Rotation", Number(l.rotation ?? 0), -180, 180, 1, "°", (n) => this._patchLayer(i, { rotation: n || undefined }))}${this._linkBtn(i, "rotation")}</div>`}
+        ${this._originField(i, l)}
         ${isBinding(l.opacity)
           ? this._bindingEditor(i, "opacity", "Opacity", l.opacity)
           : html`<div class="with-link">${this._range("Opacity", Number(l.opacity ?? 1), 0, 1, 0.01, "", (n) => this._patchLayer(i, { opacity: n === 1 ? undefined : n }))}${this._linkBtn(i, "opacity")}</div>`}
@@ -4113,6 +4229,41 @@ export class LayerCardEditor extends LitElement {
     </label>`;
   }
 
+  /** Crop to content: hides the see-through edges of a picture layer's picture. */
+  private async _cropToContent(i: number): Promise<void> {
+    const l = this._layers[i];
+    const r = bus().rects[i];
+    const src = l?.picture?.url ? renderTemplate(l.picture.url, this._hass) : "";
+    if (!l || !src) {
+      this._note = "Crop to content works on picture layers";
+      return;
+    }
+    if (!r?.width || !r.height) return;
+    try {
+      const box = await contentBox(src);
+      if (!box) {
+        this._note = "The picture is see-through all over: nothing to crop to";
+        return;
+      }
+      const v = this._view(l, i);
+      // Measured on the whole picture, even when an earlier crop already shrank the box.
+      const whole = wholeRect(v, r);
+      const crop = cropToContent(box, whole.width, whole.height, l.picture!.fit, l.picture!.position);
+      const c = Object.keys(crop).length ? crop : undefined;
+      const cw = bus().canvas;
+      if (bus().mode === "crop" || !canFinishCrop(v) || bus().scene || bus().layout) this._patchLayer(i, { crop: c });
+      else {
+        // Not in Crop: finish it straight away, so the layer's box hugs the picture.
+        const open = v.bleed ? openCrop(v, r, cw.width, cw.height) ?? {} : {};
+        const next = { ...v, ...open, crop: c, bleed: undefined } as LayerConfig;
+        this._patchLayer(i, finishCrop(next, whole, cw.width, cw.height) ?? { ...open, crop: undefined, bleed: undefined });
+      }
+      this._note = Object.keys(crop).length ? "Cropped to the picture's visible part" : "No see-through edges to crop";
+    } catch (e) {
+      this._note = (e as Error).message;
+    }
+  }
+
   /** Free Transform and crop, also editable on the canvas (T and C). */
   private _renderTransform(i: number, l: LayerConfig, folder = false): TemplateResult {
     const c = l.crop ?? {};
@@ -4148,6 +4299,9 @@ export class LayerCardEditor extends LitElement {
       <div class="row">
         <button class=${bus().mode === "transform" ? "active-btn" : ""} @click=${() => mode("transform")}>⬚ Free Transform on canvas (T)</button>
         <button class=${bus().mode === "crop" ? "active-btn" : ""} @click=${() => mode("crop")}>⛶ Crop on canvas (C)</button>
+        ${l.picture?.url
+          ? html`<button title="Crops away the see-through edges of the picture" @click=${() => this._cropToContent(i)}>✂ Crop to content</button>`
+          : nothing}
       </div>
       ${this._range("Slant across", Number(l.skew_x ?? 0), -70, 70, 0.5, "°", (n) => this._patchLayer(i, { skew_x: n || undefined }))}
       ${this._range("Slant down", Number(l.skew_y ?? 0), -70, 70, 0.5, "°", (n) => this._patchLayer(i, { skew_y: n || undefined }))}
@@ -5685,18 +5839,124 @@ export class LayerCardEditor extends LitElement {
       const list = [...(l.overrides ?? [])];
       if (patch === null) list.splice(oi, 1);
       else list[oi] = { ...o, ...patch };
-      this._patchLayer(i, { overrides: list.length ? list : undefined });
+      // Straight to the layer's list, not into the state being edited.
+      const layers = [...this._layers];
+      layers[i] = clean({ ...layers[i], overrides: list.length ? list : undefined });
+      this._setLayers(layers);
     };
-    return html`<div class="override">
+    const setSet = (patch: Partial<LayerSettings>) => {
+      const set = { ...(o.set ?? {}), ...patch } as Record<string, unknown>;
+      for (const k of Object.keys(set)) if (set[k] === undefined) delete set[k];
+      setRule({ set: set as LayerSettings });
+    };
+    const editing = this._ruleOf(i) === oi;
+    const an = o.set?.animation;
+    return html`<div class="override ${editing ? "editing" : ""}">
       <div class="override-head">
-        <strong>Rule ${oi + 1}</strong>
-        <button class="danger" @click=${() => setRule(null)}>Remove</button>
+        <input class="state-name" type="text" .value=${o.name ?? ""} placeholder=${`State ${oi + 1}`}
+          @change=${(e: Event) => setRule({ name: (e.target as HTMLInputElement).value.trim() || undefined })} />
+        <button class=${editing ? "active-btn" : ""} title="Show this state on the canvas: moving, resizing, turning, colours and fading then go into it"
+          @click=${() => this._setRuleEdit(i, editing ? undefined : oi)}>${editing ? "✓ Done" : "✎ Edit on canvas"}</button>
+        <button class="danger" @click=${() => {
+          if (this._ruleOf(i) !== undefined) this._setRuleEdit(i, undefined);
+          setRule(null);
+        }}>Remove</button>
       </div>
       <div class="muted">When</div>
       ${this._conditionsEditor(o.conditions ?? [], (v) => setRule({ conditions: v }))}
-      <div class="muted">Set (YAML), e.g. opacity, blur, rotation, x, background</div>
-      ${this._yaml(o.set ?? {}, (v) => setRule({ set: (v ?? {}) as LayerSettings }))}
+      <div class="muted">Animate into this state${l.transition === undefined ? " (and back out of it)" : ""}</div>
+      ${this._transitionFields(o.set?.transition, (t) => setSet({ transition: t }), "Instant")}
+      <div class="grid2">
+        <label>Animation in this state
+          <select @change=${(e: Event) => {
+            const v = (e.target as HTMLSelectElement).value;
+            setSet({ animation: v === "none" ? undefined : ({ ...(an ?? {}), type: v, repeat: an ? an.repeat : 1 } as LayerSettings["animation"]) });
+          }}>
+            <option value="none" ?selected=${!an}>None</option>
+            ${Object.entries(ANIMATIONS).map(([k, d]) => html`<option value=${k} ?selected=${an?.type === k}>${d.label}</option>`)}
+          </select>
+        </label>
+        ${an
+          ? html`<label>Plays
+              <select @change=${(e: Event) => {
+                const v = Number((e.target as HTMLSelectElement).value);
+                setSet({ animation: { ...an, repeat: v > 0 ? v : undefined } });
+              }}>
+                ${([[1, "Once, as it starts"], [2, "Twice"], [3, "3 times"], [0, "On a loop"]] as [number, string][]).map(
+                  ([v, t]) => html`<option value=${v} ?selected=${(Number(an.repeat) || 0) === v}>${t}</option>`,
+                )}
+              </select>
+            </label>`
+          : nothing}
+      </div>
+      <details class="sub">
+        <summary>All this state's settings (YAML)</summary>
+        <div class="muted">e.g. opacity, blur, rotation, x, background, origin</div>
+        ${this._yaml(o.set ?? {}, (v) => setRule({ set: (v ?? {}) as LayerSettings }))}
+      </details>
     </div>`;
+  }
+
+  /** Duration, feel and delay of a transition (a plain number of milliseconds is kept when only that is set). */
+  private _transitionFields(t: LayerSettings["transition"], set: (t: LayerSettings["transition"]) => void, off = "Off"): TemplateResult {
+    const o: TransitionConfig = typeof t === "object" && t ? t : t ? { duration: Number(t) } : {};
+    const put = (patch: Partial<TransitionConfig>) => {
+      const n = { ...o, ...patch } as Record<string, unknown>;
+      for (const k of Object.keys(n)) if (n[k] === undefined || n[k] === "" || n[k] === 0) delete n[k];
+      if (!Number(n.duration)) return set(undefined);
+      set(Object.keys(n).length === 1 ? Number(n.duration) : (n as TransitionConfig));
+    };
+    const num = (e: Event) => {
+      const v = Number((e.target as HTMLInputElement).value);
+      return v > 0 ? v : undefined;
+    };
+    return html`<div class="grid3 tr-fields">
+      <label>Time <span class="pair"><input type="number" min="0" step="50" .value=${o.duration ? String(o.duration) : ""} placeholder=${off}
+        @change=${(e: Event) => put({ duration: num(e) })} /><span class="muted">ms</span></span></label>
+      <label>Feel <select ?disabled=${!o.duration} @change=${(e: Event) => {
+        const v = (e.target as HTMLSelectElement).value;
+        put({ easing: v === "ease" ? undefined : v });
+      }}>
+        ${Object.entries(TRANSITION_EASINGS).map(([k, v]) => html`<option value=${k} ?selected=${(o.easing ?? "ease") === k}>${v}</option>`)}
+        ${o.easing && !TRANSITION_EASINGS[o.easing] ? html`<option value=${o.easing} selected>${o.easing}</option>` : nothing}
+      </select></label>
+      <label>Delay <span class="pair"><input type="number" min="0" step="50" .value=${o.delay ? String(o.delay) : ""} placeholder="0" ?disabled=${!o.duration}
+        @change=${(e: Event) => put({ delay: num(e) })} /><span class="muted">ms</span></span></label>
+    </div>`;
+  }
+
+  /** The anchor point the layer turns, slants and animates around: nine presets, or any point by number. */
+  private _originField(i: number, l: LayerConfig): TemplateResult {
+    const og = originOf(l.origin);
+    const set = (x: number, y: number) => {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      const patch: Partial<LayerConfig> = { origin: originValue(x, y) };
+      // A turned layer would swing round the new point: move it so it stays where it is.
+      const r = bus().rects[i];
+      const c = bus().canvas;
+      if (!l.folder && r?.width && !isBinding(l.rotation) && !isBinding(l.x) && !isBinding(l.y)) {
+        const { dx, dy } = originShift(r, Number(l.rotation) || 0, og, { x, y });
+        if (dx || dy) {
+          patch.x = fromPx(r.left + dx, c.width, l.x as Length);
+          patch.y = fromPx(r.top + dy, c.height, l.y as Length);
+        }
+      }
+      this._patchLayer(i, patch);
+    };
+    const names: Record<string, string> = {
+      "0,0": "Top left", "50,0": "Top", "100,0": "Top right", "0,50": "Left", "50,50": "Middle", "100,50": "Right",
+      "0,100": "Bottom left", "50,100": "Bottom", "100,100": "Bottom right",
+    };
+    return html`<div class="origin-row">
+      <span class="origin-label">Anchor point</span>
+      <div class="origin-grid" role="group" aria-label="Anchor point">
+        ${[0, 50, 100].flatMap((y) => [0, 50, 100].map((x) => html`<button class=${og.x === x && og.y === y ? "on" : ""} title=${names[`${x},${y}`]}
+          aria-label=${names[`${x},${y}`]} aria-pressed=${og.x === x && og.y === y ? "true" : "false"} @click=${() => set(x, y)}></button>`))}
+      </div>
+      <label>X <span class="pair"><input type="number" step="1" .value=${String(og.x)} @change=${(e: Event) => set(Number((e.target as HTMLInputElement).value), og.y)} /><span class="muted">%</span></span></label>
+      <label>Y <span class="pair"><input type="number" step="1" .value=${String(og.y)} @change=${(e: Event) => set(og.x, Number((e.target as HTMLInputElement).value))} /><span class="muted">%</span></span></label>
+    </div>
+    <div class="muted">Rotation, slant and animations (spin, pulse, wobble) turn and scale around this point. On the canvas, drag the ⊕ target (Free Transform, T).</div>`;
   }
 
   private _conditionsEditor(value: Condition[], set: (v: Condition[]) => void): TemplateResult {
@@ -7022,6 +7282,57 @@ export class LayerCardEditor extends LitElement {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 6px;
+    }
+    .override.editing {
+      border-color: var(--lc-accent);
+      box-shadow: 0 0 0 1px var(--lc-accent);
+    }
+    .override-head .state-name {
+      flex: 1;
+      min-width: 0;
+      font-weight: 600;
+    }
+    .grid3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .tr-fields input[type="number"] {
+      width: 100%;
+      min-width: 0;
+    }
+    .origin-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+    .origin-row input[type="number"] {
+      width: 60px;
+    }
+    .origin-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 14px);
+      gap: 3px;
+      padding: 3px;
+      border: 1px solid var(--divider-color, #888);
+      border-radius: 4px;
+    }
+    .origin-grid button {
+      width: 14px;
+      height: 14px;
+      min-width: 0;
+      padding: 0;
+      border-radius: 50%;
+      border: 1px solid var(--divider-color, #888);
+      background: transparent;
+      cursor: pointer;
+    }
+    .origin-grid button.on {
+      background: var(--lc-accent);
+      border-color: var(--lc-accent);
     }
     .empty {
       padding: 8px;
