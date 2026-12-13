@@ -6,6 +6,11 @@ import { isDesignFile } from "./design";
  * repository (through jsDelivr), so new designs appear without updating the card.
  */
 export const TEMPLATE_INDEX = "https://cdn.jsdelivr.net/gh/wayj84/layer-card@main/templates/index.json";
+/**
+ * Where the starter designs are read from, in order. GitHub's own copy is fresh within minutes of a release;
+ * jsDelivr can keep an old list for up to 12 hours, so it is the fallback.
+ */
+export const TEMPLATE_BASES = ["https://raw.githubusercontent.com/wayj84/layer-card/main/templates/", TEMPLATE_INDEX.replace(/index\.json$/, "")];
 
 const pill = (bg = "rgba(255,255,255,0.16)") => ({
   shape: { type: "rectangle" as const, fill: bg, radius: 999 },
@@ -169,16 +174,21 @@ let remote: Promise<DesignFile[]> | undefined;
 /** Starter designs from the repository, fetched once a session; empty when offline. */
 export function remoteTemplates(): Promise<DesignFile[]> {
   remote ??= (async () => {
-    try {
-      const base = TEMPLATE_INDEX.replace(/index\.json$/, "");
-      const idx = (await (await fetch(TEMPLATE_INDEX)).json()) as { templates?: string[] };
-      const files = await Promise.all(
-        (idx.templates ?? []).map((f) => fetch(base + f).then((r) => r.json()).catch(() => undefined)),
-      );
-      return files.filter(isDesignFile).map((f) => ({ ...f, slots: f.slots ?? [], assets: f.assets ?? {} }));
-    } catch {
-      return [];
+    for (const base of TEMPLATE_BASES) {
+      try {
+        const r = await fetch(base + "index.json");
+        if (!r.ok) continue;
+        const idx = (await r.json()) as { templates?: string[] };
+        const files = await Promise.all(
+          (idx.templates ?? []).map((f) => fetch(base + f).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined)),
+        );
+        const ok = files.filter(isDesignFile).map((f) => ({ ...f, slots: f.slots ?? [], assets: f.assets ?? {} }));
+        if (ok.length) return ok;
+      } catch {
+        // Try the next place.
+      }
     }
+    return [];
   })();
   return remote;
 }

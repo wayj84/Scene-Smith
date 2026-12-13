@@ -1116,3 +1116,76 @@ test("switches, buttons and choices show the tap at once and send one call at a 
   assert.ok(r.calls.includes("input_select.select_option:input_select.mode=Night"));
   await page.close();
 });
+
+/** Drags a small red picture file in from outside and lets go at (x, y) on the page. */
+async function dropPicture(page, x, y) {
+  await page.evaluate(async ([x, y]) => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 8;
+    const g = c.getContext("2d");
+    g.fillStyle = "red";
+    g.fillRect(0, 0, 8, 8);
+    const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+    const dt = new DataTransfer();
+    dt.items.add(new File([blob], "red.png", { type: "image/png" }));
+    // The deepest element there, through shadow roots (the workspace lives in one).
+    let at = document.elementFromPoint(x, y);
+    while (at?.shadowRoot) {
+      const inner = at.shadowRoot.elementFromPoint(x, y);
+      if (!inner || inner === at) break;
+      at = inner;
+    }
+    for (const type of ["dragenter", "dragover", "drop"])
+      at.dispatchEvent(new DragEvent(type, { dataTransfer: dt, clientX: x, clientY: y, bubbles: true, composed: true, cancelable: true }));
+  }, [x, y]);
+}
+
+test("dropping a picture on a picture layer or a control part offers to replace it", async () => {
+  const blue = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="blue"/></svg>');
+  const page = await mount({ design: { width: 400, height: 400 }, layers: [
+    { name: "Photo", picture: { url: blue, fit: "stretch" }, x: 0, y: 0, width: 50, height: 50 },
+    { name: "Vol", control: { type: "slider", entity: "light.a", thickness: 6 }, x: 0, y: 60, width: 100, height: 10 },
+  ] }, [["light.a", "on", { brightness: 128 }]]);
+  const ws = await openWorkspace(page);
+  const ed = ws.locator("layer-card-editor");
+  const card = ws.locator("layer-card");
+  // Over the photo: it lights up with its name.
+  const photo = await card.locator('.layer[data-layer="0"]').boundingBox();
+  await dropPicture(page, photo.x + photo.width / 2, photo.y + photo.height / 2);
+  const menu = ed.locator(".drop-menu");
+  await menu.waitFor();
+  await menu.getByRole("button", { name: "Replace picture" }).click();
+  let l;
+  for (let k = 0; k < 30 && !String(l?.picture?.url).startsWith("data:image/png"); k++) {
+    l = (await wsConfig(ws)).layers[0];
+    await page.waitForTimeout(100);
+  }
+  assert.match(l.picture.url, /^data:image\/png/);
+  assert.deepEqual([l.x, l.y, l.width, l.height, l.picture.fit], [0, 0, 50, 50, "stretch"]);
+  // Over the slider's handle: the handle is the part offered first.
+  const thumb = await card.locator("layer-card-control").locator(".thumb").boundingBox();
+  await dropPicture(page, thumb.x + thumb.width / 2, thumb.y + thumb.height / 2);
+  await menu.waitFor();
+  assert.match(await menu.locator("button.on").innerText(), /handle/i);
+  await menu.locator("button.on").click();
+  let c;
+  for (let k = 0; k < 30 && !c?.images?.thumb; k++) {
+    c = (await wsConfig(ws)).layers[1].control;
+    await page.waitForTimeout(100);
+  }
+  assert.match(c.images.thumb, /^data:image\/png/);
+  // The handle now shows the picture.
+  assert.match(await card.locator("layer-card-control").locator(".slider").getAttribute("style"), /--thumb:url\("data:image\/png/);
+  // "Add as a new layer" still adds one.
+  await dropPicture(page, photo.x + photo.width / 2, photo.y + photo.height / 2);
+  await menu.waitFor();
+  await menu.getByRole("button", { name: "Add as a new layer" }).click();
+  let n = 2;
+  for (let k = 0; k < 30 && n === 2; k++) {
+    n = (await wsConfig(ws)).layers.length;
+    await page.waitForTimeout(100);
+  }
+  assert.equal(n, 3);
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});

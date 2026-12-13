@@ -73,6 +73,23 @@ export function controlTarget(c: ControlConfig, st: HassEntity | undefined, call
 }
 
 /** The looks each control type offers; the first is the default. */
+/** The parts of each control that can show a picture, with their names in the editor. */
+export const CONTROL_PARTS: Record<string, [string, string][]> = {
+  slider: [["track", "Track"], ["fill", "Filled part"], ["thumb", "Handle"]],
+  knob: [["face", "Face (stays still)"], ["knob", "Knob (turns with the value)"], ["thumb", "Handle"]],
+  toggle: [["track", "Background, off"], ["track_on", "Background, on"], ["thumb", "Handle, off"], ["thumb_on", "Handle, on"]],
+  button: [["background", "Background, off"], ["background_on", "Background, on"], ["icon", "Icon, off"], ["icon_on", "Icon, on"]],
+  gauge: [["face", "Face"], ["needle", "Needle (turns with the value)"], ["fill", "Filled part"]],
+  stepper: [["background", "Background"], ["minus", "Minus button"], ["plus", "Plus button"]],
+  select: [["background", "Background"], ["option_on", "Chosen option"]],
+};
+
+/** A picture as a CSS background: stretched to the part, or fitted inside it. */
+export function picBg(url: string, fit: "fill" | "contain" = "fill"): string {
+  const u = url.replace(/["\\\n]/g, (m) => encodeURIComponent(m));
+  return `url("${u}") center / ${fit === "fill" ? "100% 100%" : "contain"} no-repeat`;
+}
+
 export const CONTROL_STYLES: Record<ControlConfig["type"], [string, string][]> = {
   slider: [["classic", "Classic"], ["pill", "Pill"], ["flat", "Flat"], ["neon", "Neon"], ["line", "Line"]],
   knob: [["arc", "Arc"], ["ring", "Ring"], ["dial", "Dial"], ["segments", "Segments"], ["neon", "Neon"]],
@@ -471,6 +488,27 @@ export class LayerCardControl extends LitElement {
     else if (this._target) this._flip(this._buttonOn(this.hass?.states?.[c.entity]));
   };
 
+  /** A part's picture as a CSS background, when the control has one. */
+  private _pic(k: string, fit: "fill" | "contain" = "fill"): string | undefined {
+    const u = this.config?.images?.[k];
+    return u ? picBg(u, fit) : undefined;
+  }
+
+  /** A slider's track and filled bar; a picture for the filled part is shown whole and uncovered as the value grows. */
+  private _track(fillPic: string | undefined, trackPart = "track") {
+    const v = this.config.vertical;
+    return html`<div class="track" data-part=${trackPart}><div class="bar" data-part="fill" style=${fillPic ? "background:transparent" : ""}></div>${fillPic
+      ? html`<div class="fillimg" data-part="fill" style="background:${fillPic};clip-path:${v ? "inset(calc(100% - var(--f)) 0 0 0)" : "inset(0 calc(100% - var(--f)) 0 0)"}"></div>`
+      : nothing}</div>`;
+  }
+
+  /** An SVG picture for a part: square, centred on (cx, cy), turned by `deg` (0 = as drawn). */
+  private _svgPic(k: string, cx: number, cy: number, size: number, deg = 0) {
+    const u = this.config?.images?.[k];
+    if (!u) return nothing;
+    return svg`<image href=${u} data-part=${k} x=${cx - size / 2} y=${cy - size / 2} width=${size} height=${size} preserveAspectRatio="xMidYMid meet" transform=${deg ? `rotate(${deg} ${cx} ${cy})` : ""} />`;
+  }
+
   private _icon(icon: string | undefined) {
     if (!icon) return nothing;
     return icon.startsWith("mdi:") || icon.includes(":") && !/\s/.test(icon) && customElements.get("ha-icon")
@@ -485,6 +523,8 @@ export class LayerCardControl extends LitElement {
     const fill = c.color ?? "var(--primary-color, #03a9f4)";
     const track = c.track ?? "rgba(127,127,127,0.35)";
     const thumb = c.thumb ?? "#fff";
+    const im = c.images ?? {};
+    const pic = (k: string, fit: "fill" | "contain" = "fill") => this._pic(k, fit);
     const vars = `--fill:${fill};--track:${track};--thumb:${thumb}`;
     const style = c.style ?? CONTROL_STYLES[c.type]?.[0]?.[0] ?? "";
     const io = !!c.icon_only;
@@ -493,9 +533,15 @@ export class LayerCardControl extends LitElement {
       if (!st && !c.action) return html`<div class="msg">Pick an entity or an action</div>`;
       const on = this._want ?? this._buttonOn(st);
       const text = c.text ?? (st ? String(st.attributes?.friendly_name ?? c.entity) : "");
-      return html`<button class="hit btn s-${style} ${on ? "on" : ""}" style=${vars} @pointerdown=${this._stop} @click=${this._press}
+      const bgOff = pic("background");
+      const bgOn = pic("background_on") ?? bgOff;
+      const bv = `${vars}${bgOff ? `;--track:${bgOff}` : ""}${bgOn ? `;--fill:${bgOn}` : ""}`;
+      const iconPic = on ? im.icon_on ?? im.icon : im.icon;
+      const iconPart = on && im.icon_on ? "icon_on" : "icon";
+      return html`<button class="hit btn s-${style} ${on ? "on" : ""} ${bgOff || bgOn ? "pic" : ""}" style=${bv} data-part=${on ? "background_on" : "background"}
+        @pointerdown=${this._stop} @click=${this._press}
         tabindex=${this.editing ? "-1" : "0"} aria-label=${io || !text ? this._name() : nothing} aria-pressed=${st && !c.action && /^(light|switch|fan|input_boolean|siren|humidifier)\./.test(c.entity) ? (on ? "true" : "false") : nothing}>
-        <span class="btn-in ${io ? "io" : ""}">${this._icon(c.icon)}${text && !io ? html`<span class="tx">${text}</span>` : nothing}</span>
+        <span class="btn-in ${io ? "io" : ""}">${iconPic ? html`<img class="ic pimg" alt="" draggable="false" src=${iconPic} data-part=${iconPart} />` : html`<span class="icw" data-part=${iconPart}>${this._icon(c.icon)}</span>`}${text && !io ? html`<span class="tx">${text}</span>` : nothing}</span>
       </button>`;
     }
     if (c.type === "select") {
@@ -514,8 +560,10 @@ export class LayerCardControl extends LitElement {
           @change=${(e: Event) => pick((e.target as HTMLSelectElement).value)}>
           ${ch.options.map((o) => html`<option value=${o} ?selected=${o === ch.current}>${nice(o)}</option>`)}
         </select>`;
-      return html`<div class="hit seg s-${style}" style=${vars} role="radiogroup" aria-label=${this._name()}>
-        ${ch.options.map((o) => html`<button class="opt ${o === ch.current ? "on" : ""}" role="radio" aria-checked=${o === ch.current ? "true" : "false"} tabindex=${this.editing ? "-1" : "0"} @pointerdown=${this._stop} @click=${(e: Event) => { e.stopPropagation(); pick(o); }}>${nice(o)}</button>`)}
+      const segBg = pic("background");
+      const optOn = pic("option_on");
+      return html`<div class="hit seg s-${style}" style="${vars}${segBg ? `;--track:${segBg}` : ""}" role="radiogroup" aria-label=${this._name()} data-part="background">
+        ${ch.options.map((o) => html`<button class="opt ${o === ch.current ? "on" : ""}" style=${o === ch.current && optOn ? `background:${optOn}` : ""} data-part=${o === ch.current ? "option_on" : "background"} role="radio" aria-checked=${o === ch.current ? "true" : "false"} tabindex=${this.editing ? "-1" : "0"} @pointerdown=${this._stop} @click=${(e: Event) => { e.stopPropagation(); pick(o); }}>${nice(o)}</button>`)}
       </div>`;
     }
     const t = this._target;
@@ -526,11 +574,17 @@ export class LayerCardControl extends LitElement {
     const handlers = { down: this._down, move: this._move, up: this._up };
     if (c.type === "toggle") {
       const on = this._want ?? t.on;
+      const tOff = pic("track");
+      const tOn = pic("track_on") ?? tOff;
+      const dot = on ? pic("thumb_on", "contain") ?? pic("thumb", "contain") : pic("thumb", "contain");
+      const tv = `${vars}${tOff ? `;--track:${tOff}` : ""}${tOn ? `;--fill:${tOn}` : ""}`;
       return html`<div class="hit toggle s-${style} ${on ? "on" : ""}" @pointerdown=${handlers.down} @keydown=${this._key}
-          tabindex=${this.editing ? "-1" : "0"} aria-label=${this._name()}
-          style=${vars} role="switch" aria-checked=${on ? "true" : "false"}>
+          tabindex=${this.editing ? "-1" : "0"} aria-label=${this._name()} data-part=${on ? "track_on" : "track"}
+          style=${tv} role="switch" aria-checked=${on ? "true" : "false"}>
         ${style === "label" && !io ? html`<span class="tl">${on ? "ON" : "OFF"}</span>` : nothing}
-        ${style === "checkbox" ? html`<div class="box">${io && c.icon ? ic : on ? "✓" : ""}</div>` : html`<div class="knobdot">${io ? ic : nothing}</div>`}
+        ${style === "checkbox"
+          ? html`<div class="box" data-part=${on ? "thumb_on" : "thumb"} style=${dot ? `background:${dot};border-color:transparent` : ""}>${dot ? nothing : io && c.icon ? ic : on ? "✓" : ""}</div>`
+          : html`<div class="knobdot ${dot ? "pic" : ""}" data-part=${on ? "thumb_on" : "thumb"} style=${dot ? `background:${dot}` : ""}>${io && !dot ? ic : nothing}</div>`}
       </div>`;
     }
     if (c.type === "stepper") {
@@ -540,11 +594,16 @@ export class LayerCardControl extends LitElement {
       };
       const [minus, plus] = style === "minimal" ? ["‹", "›"] : ["−", "+"];
       const ar = this._aria(t, value, label);
-      return html`<div class="hit stepper s-${style}" style=${vars} @pointerdown=${this._stop} @wheel=${this._wheel} @keydown=${this._key}
+      const sbg = pic("background");
+      const btn = (k: "minus" | "plus", d: number, txt: string, al: string) => {
+        const p = pic(k, "contain");
+        return html`<button class="sb ${p ? "pic" : ""}" tabindex="-1" @click=${step(d)} aria-label=${al} data-part=${k} style=${p ? `background:${p}` : ""}>${p ? nothing : txt}</button>`;
+      };
+      return html`<div class="hit stepper s-${style}" style=${sbg ? `${vars};background:${sbg}` : vars} data-part="background" @pointerdown=${this._stop} @wheel=${this._wheel} @keydown=${this._key}
         role="spinbutton" tabindex=${ar.tabindex} aria-label=${ar.label} aria-valuemin=${ar.min} aria-valuemax=${ar.max} aria-valuenow=${ar.now} aria-valuetext=${ar.text}>
-        <button class="sb" tabindex="-1" @click=${step(-1)} aria-label="Down">${minus}</button>
+        ${btn("minus", -1, minus, "Down")}
         <span class="sv">${io ? ic : label}</span>
-        <button class="sb" tabindex="-1" @click=${step(1)} aria-label="Up">${plus}</button>
+        ${btn("plus", 1, plus, "Up")}
       </div>`;
     }
     if (c.type === "gauge") return html`<div class="hit ro" role="meter" aria-label=${this._name()} aria-valuemin=${t.min} aria-valuemax=${t.max} aria-valuenow=${value} aria-valuetext=${label}>${this._gauge(style, f, label, vars, fill, track)}</div>`;
@@ -555,12 +614,16 @@ export class LayerCardControl extends LitElement {
     const inl = io ? (c.icon ? html`<span class="inlabel">${ic}</span>` : nothing) : c.label ? html`<span class="inlabel">${label}</span>` : nothing;
     const thick = Math.max(2, num(c.thickness, style === "pill" ? 40 : style === "line" ? 2 : 8));
     const pct = `${f * 100}%`;
-    return html`<div class="hit slider s-${style} ${c.vertical ? "v" : "h"}" style="${vars};--t:${thick}px;--k:${thick > 14 ? 0.75 : style === "line" ? 6 : 2.2};--f:${pct}"
+    const sTrack = pic("track");
+    const sThumb = pic("thumb", "contain");
+    const isz = Math.max(0.05, Math.min(1, num(c.image_size, 0)));
+    const sv = `${vars};--t:${thick}px;--k:${thick > 14 ? 0.75 : style === "line" ? 6 : 2.2};--f:${pct}${sTrack ? `;--track:${sTrack}` : ""}${sThumb ? `;--thumb:${sThumb}` : ""}${sThumb && c.image_size ? `;--ts:${isz * 100}${c.vertical ? "cqw" : "cqh"}` : ""}`;
+    return html`<div class="hit slider s-${style} ${c.vertical ? "v" : "h"} ${sThumb ? "thumb-pic" : ""}" style=${sv}
         @pointerdown=${handlers.down} @pointermove=${handlers.move} @pointerup=${handlers.up} @pointercancel=${handlers.up} @lostpointercapture=${handlers.up} @wheel=${this._wheel}
         @keydown=${this._key} role="slider" tabindex=${ar.tabindex} aria-label=${ar.label} aria-valuemin=${ar.min} aria-valuemax=${ar.max}
         aria-valuenow=${ar.now} aria-valuetext=${ar.text} aria-orientation=${c.vertical ? "vertical" : "horizontal"}>
-      <div class="track"><div class="bar"></div></div>
-      ${style === "flat" || style === "pill" ? nothing : html`<div class="thumb">${tip}</div>`}
+      ${this._track(pic("fill"))}
+      ${style === "flat" || style === "pill" ? nothing : html`<div class="thumb" data-part="thumb">${tip}</div>`}
       ${style === "pill" || style === "flat" ? inl : nothing}
     </div>`;
   }
@@ -619,14 +682,20 @@ export class LayerCardControl extends LitElement {
     } else {
       body = svg`<path d=${this._arc(R, start, start + sweep - 0.01)} fill="none" stroke=${track} stroke-width=${w} stroke-linecap=${cap} stroke-dasharray=${dash} />
         ${f > 0.001 ? svg`<path class=${style === "neon" ? "glow" : ""} d=${this._arc(R, start, end)} fill="none" stroke=${fill} stroke-width=${w} stroke-linecap=${cap} stroke-dasharray=${dash} />` : nothing}
-        ${ring || style === "segments" ? nothing : svg`<circle cx=${hx} cy=${hy} r=${w * 0.62} fill=${thumb} stroke="rgba(0,0,0,0.25)" stroke-width="0.6" />`}
+        ${ring || style === "segments" ? nothing : c.images?.thumb
+          ? this._svgPic("thumb", hx, hy, c.image_size ? Math.max(5, Math.min(100, c.image_size * 100)) : w * 2)
+          : svg`<circle cx=${hx} cy=${hy} r=${w * 0.62} fill=${thumb} stroke="rgba(0,0,0,0.25)" stroke-width="0.6" data-part="thumb" />`}
         ${this._valOrIcon(label, 50, 50, ring ? "big" : "", 34)}`;
     }
-    return html`<svg class="hit" viewBox="0 0 100 100" style="--fill:${fill}" @pointerdown=${h.down} @pointermove=${h.move} @pointerup=${h.up} @pointercancel=${h.up} @lostpointercapture=${h.up} @wheel=${this._wheel}>${body}</svg>`;
+    // Pictures: a face that stays still, and a knob inside the arc that turns with the value (drawn pointing up).
+    const inner = 100 - 2 * (w + 3);
+    const pics = svg`${this._svgPic("face", 50, 50, 100)}${this._svgPic("knob", 50, 50, inner, end)}`;
+    return html`<svg class="hit" viewBox="0 0 100 100" style="--fill:${fill}" @pointerdown=${h.down} @pointermove=${h.move} @pointerup=${h.up} @pointercancel=${h.up} @lostpointercapture=${h.up} @wheel=${this._wheel}>${pics}${body}</svg>`;
   }
 
   private _gauge(style: string, f: number, label: string, vars: string, fill: string, track: string) {
     const c = this.config;
+    const pic = (k: string, fit: "fill" | "contain" = "fill") => this._pic(k, fit);
     if (style === "ring" || style === "speedometer") {
       const semi = style === "speedometer";
       const start = semi ? 270 : 0;
@@ -635,22 +704,27 @@ export class LayerCardControl extends LitElement {
       const R = 50 - w / 2 - 1;
       const end = start + sweep * f;
       const r = ((end - 90) * Math.PI) / 180;
+      const faceUrl = c.images?.face;
+      const needle = c.images?.needle;
       return html`<svg class="hit ro" viewBox=${semi ? "0 0 100 66" : "0 0 100 100"}>
+        ${faceUrl ? svg`<image href=${faceUrl} data-part="face" x="0" y="0" width="100" height=${semi ? 66 : 100} preserveAspectRatio="none" />` : nothing}
         ${svg`<path d=${this._arc(R, start, start + sweep - 0.01)} fill="none" stroke=${track} stroke-width=${w} stroke-linecap=${semi ? "butt" : "round"} />
           ${f > 0.001 ? svg`<path d=${this._arc(R, start, end)} fill="none" stroke=${fill} stroke-width=${w} stroke-linecap=${semi ? "butt" : "round"} />` : nothing}
-          ${semi ? svg`<line x1="50" y1="50" x2=${50 + (R - w) * Math.cos(r)} y2=${50 + (R - w) * Math.sin(r)} stroke="currentColor" stroke-width="2.5" stroke-linecap="round" /><circle cx="50" cy="50" r="3.5" fill="currentColor" />` : nothing}
+          ${needle ? this._svgPic("needle", 50, 50, 2 * R, end) : nothing}
+          ${semi && !needle ? svg`<line x1="50" y1="50" x2=${50 + (R - w) * Math.cos(r)} y2=${50 + (R - w) * Math.sin(r)} stroke="currentColor" stroke-width="2.5" stroke-linecap="round" /><circle cx="50" cy="50" r="3.5" fill="currentColor" />` : nothing}
           ${this._valOrIcon(label, 50, semi ? 59 : 50, semi ? "small" : "big", semi ? 16 : 34)}`}
       </svg>`;
     }
     if (style === "battery") {
       const col = c.color ? fill : f < 0.2 ? "#e53935" : f < 0.5 ? "#fb8c00" : "#43a047";
       return html`<div class="hit ro battery" style=${vars}>
-        <div class="cell"><div class="level" style="width:${f * 100}%;background:${col}"></div>${this._inl(label)}</div>
+        <div class="cell" data-part="face" style=${pic("face") ? `background:${pic("face")}` : ""}><div class="level" data-part="fill" style="width:${f * 100}%;background:${col}${pic("fill") ? `;background:${pic("fill")};background-size:${f > 0 ? 100 / f : 100}% 100%;background-position:left center` : ""}"></div>${this._inl(label)}</div>
         <div class="nub"></div>
       </div>`;
     }
-    return html`<div class="hit ro slider s-flat ${c.vertical ? "v" : "h"}" style="${vars};--t:100%;--f:${f * 100}%">
-      <div class="track"><div class="bar"></div></div>${this._inl(label)}
+    const face = pic("face");
+    return html`<div class="hit ro slider s-flat ${c.vertical ? "v" : "h"}" style="${vars};--t:100%;--f:${f * 100}%${face ? `;--track:${face}` : ""}">
+      ${this._track(pic("fill"), "face")}${this._inl(label)}
     </div>`;
   }
 
@@ -718,6 +792,41 @@ export class LayerCardControl extends LitElement {
     .slider .bar {
       position: absolute;
       background: var(--fill);
+    }
+    .slider .fillimg {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    /* A handle picture: no circle or shadow, its own size when one is set. */
+    .slider.thumb-pic .thumb {
+      border-radius: 0;
+      box-shadow: none;
+      width: var(--ts, calc(var(--t) * var(--k, 2.2)));
+      height: var(--ts, calc(var(--t) * var(--k, 2.2)));
+    }
+    .knobdot.pic {
+      border-radius: 0;
+      box-shadow: none;
+    }
+    .btn.pic {
+      box-shadow: none;
+    }
+    .sb.pic {
+      border-radius: 0 !important;
+    }
+    img.pimg {
+      width: 1.6em;
+      height: 1.6em;
+      object-fit: contain;
+      pointer-events: none;
+    }
+    .btn-in.io img.pimg {
+      width: 70cqmin;
+      height: 70cqmin;
+    }
+    .icw {
+      display: contents;
     }
     .slider.h .track {
       left: 0;
