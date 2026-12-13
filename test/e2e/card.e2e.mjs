@@ -909,3 +909,29 @@ test("crop to content hides a picture's see-through edges", async () => {
   assert.deepEqual(await page.evaluate(() => window.errors), []);
   await page.close();
 });
+
+test("a clipping mask follows a cropped base, finished crops included", async () => {
+  const page = await mount(
+    {
+      design: { width: 400, height: 200 },
+      layers: [
+        { name: "Base", shape: { type: "ellipse", fill: "#888" }, x: 30, y: 10, width: 20, height: 80, bleed: { left: 100 } },
+        { name: "Red", shape: { type: "rectangle", fill: "red" }, x: 0, y: 0, width: 100, height: 100, clip_to_below: true },
+      ],
+    },
+    [],
+  );
+  await page.waitForFunction(() => window.card.shadowRoot.querySelector('.cm[data-clip="1"]'));
+  const m = await page.evaluate(() => {
+    const cm = window.card.shadowRoot.querySelector('.cm[data-clip="1"]');
+    const s = getComputedStyle(cm);
+    return { left: cm.offsetLeft, width: cm.offsetWidth, image: s.maskImage || s.webkitMaskImage, comp: s.maskComposite };
+  });
+  // The mask covers the whole ellipse (twice the box, reaching left) and is cut to the box that shows.
+  assert.equal(m.left, 40);
+  assert.equal(m.width, 160);
+  assert.match(m.image, /linear-gradient/);
+  assert.match(m.comp, /intersect/);
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});
