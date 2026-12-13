@@ -921,7 +921,8 @@ test("a clipping mask follows a cropped base, finished crops included", async ()
     },
     [],
   );
-  await page.waitForFunction(() => window.card.shadowRoot.querySelector('.cm[data-clip="1"]'));
+  // The card measures the base after it is laid out, so wait for the mask to settle on it.
+  await page.waitForFunction(() => window.card.shadowRoot.querySelector('.cm[data-clip="1"]')?.offsetWidth === 160, null, { timeout: 5000 }).catch(() => {});
   const m = await page.evaluate(() => {
     const cm = window.card.shadowRoot.querySelector('.cm[data-clip="1"]');
     const s = getComputedStyle(cm);
