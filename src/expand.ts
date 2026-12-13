@@ -66,6 +66,12 @@ const STYLE = `
   border: 2px dashed #4aa3ff; border-radius: 10px; background: rgba(40,110,200,.18); }
 .lc-ws .drop-hint span { background: rgba(20,20,20,.85); color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 15px; }
 .lc-ws .view.dropping .drop-hint { display: flex; }
+.lc-ws .drop-target { position: absolute; z-index: 51; display: none; pointer-events: none; box-sizing: border-box; border: 3px solid #2f9bff;
+  background: rgba(47,155,255,.18); border-radius: 4px; box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
+.lc-ws .drop-target span { position: absolute; left: -3px; bottom: 100%; margin-bottom: 4px; white-space: nowrap; background: #2f9bff; color: #fff;
+  font-size: 12px; padding: 3px 8px; border-radius: 4px; }
+.lc-ws .view.dropping.on-layer .drop-target { display: block; }
+.lc-ws .view.dropping.on-layer .drop-hint { display: none; }
 .lc-ws .view.hand, .lc-ws .view.hand * { cursor: grab !important; }
 .lc-ws .view.panning, .lc-ws .view.panning * { cursor: grabbing !important; }
 .lc-ws .view.zoom, .lc-ws .view.zoom * { cursor: zoom-in !important; }
@@ -422,11 +428,59 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
   hint.className = "drop-hint";
   hint.innerHTML = "<span>Drop to add as a picture layer</span>";
   view.appendChild(hint);
+  const target = document.createElement("div");
+  target.className = "drop-target";
+  target.innerHTML = "<span></span>";
+  view.appendChild(target);
   let dragDepth = 0;
   const outside = (e: DragEvent) => mayHoldPicture(e.dataTransfer) && !(e.dataTransfer?.types ?? []).includes("text/x-layer-card");
+  type DropEd = WorkEditor & {
+    importDropped?: (i: Dropped[], at?: { x: number; y: number }) => Promise<void>;
+    dropInfo?: (i: number, part?: string) => { label: string; part?: string } | undefined;
+    dropOnLayer?: (items: Dropped[], i: number, part: string | undefined, x: number, y: number, at?: { x: number; y: number }) => void;
+  };
+  const inRect = (r: DOMRect, x: number, y: number) => r.width > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  /** The topmost layer under the pointer that can take a picture, and the control part there. */
+  const hitLayer = (x: number, y: number) => {
+    const ed = editor as DropEd | undefined;
+    const els = [...(card?.shadowRoot?.querySelectorAll<HTMLElement>(".layer[data-layer]:not(.ghost)") ?? [])].reverse();
+    for (const el of els) {
+      const r = el.getBoundingClientRect();
+      if (!inRect(r, x, y)) continue;
+      const i = Number(el.dataset.layer);
+      let part: string | undefined;
+      let box = r;
+      const ctl = el.querySelector("layer-card-control");
+      if (ctl?.shadowRoot) {
+        // The smallest part under the pointer: a handle wins over the track it sits on.
+        let best: { el: Element; r: DOMRect } | undefined;
+        for (const p of ctl.shadowRoot.querySelectorAll("[data-part]")) {
+          const pr = p.getBoundingClientRect();
+          if (inRect(pr, x, y) && (!best || pr.width * pr.height < best.r.width * best.r.height)) best = { el: p, r: pr };
+        }
+        if (best) {
+          part = best.el.getAttribute("data-part") ?? undefined;
+          box = best.r;
+        }
+      }
+      const info = ed?.dropInfo?.(i, part);
+      if (info) return { i, part: info.part, label: info.label, box };
+    }
+    return undefined;
+  };
+  let hovered: ReturnType<typeof hitLayer>;
+  const showTarget = (h: ReturnType<typeof hitLayer>) => {
+    hovered = h;
+    view.classList.toggle("on-layer", !!h);
+    if (!h) return;
+    const v = view.getBoundingClientRect();
+    Object.assign(target.style, { left: `${h.box.left - v.left}px`, top: `${h.box.top - v.top}px`, width: `${h.box.width}px`, height: `${h.box.height}px` });
+    target.querySelector("span")!.textContent = h.label;
+  };
   const endDrag = () => {
     dragDepth = 0;
     view.classList.remove("dropping");
+    showTarget(undefined);
   };
   dialog.addEventListener("dragenter", (e) => {
     if (!outside(e)) return;
@@ -443,13 +497,16 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
     if (t && /^(INPUT|TEXTAREA)$/.test(t.tagName) && t.getAttribute("type") !== "file") return;
     e.preventDefault();
     if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+    showTarget(view.contains(e.composedPath()[0] as Node) || (e.composedPath() as EventTarget[]).includes(view) ? hitLayer(e.clientX, e.clientY) : undefined);
   });
   dialog.addEventListener("drop", (e) => {
     endDrag();
     if (e.defaultPrevented || !outside(e)) return;
+    const hit = (e.composedPath() as EventTarget[]).includes(view) ? hitLayer(e.clientX, e.clientY) : undefined;
+    void hovered;
     const items = readTransfer(e.dataTransfer);
     e.preventDefault();
-    const ed = editor as (WorkEditor & { importDropped?: (i: Dropped[], at?: { x: number; y: number }) => Promise<void> }) | undefined;
+    const ed = editor as DropEd | undefined;
     if (!items.length || !ed?.importDropped) return;
     // Centred where it was dropped, when that is on the canvas.
     const cv = card?.shadowRoot?.querySelector(".canvas") as HTMLElement | null;
@@ -457,6 +514,8 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
     const at = r && r.width && r.height && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom
       ? { x: ((e.clientX - r.left) * 100) / r.width, y: ((e.clientY - r.top) * 100) / r.height }
       : undefined;
+    // Over a picture, a picture card or a control: ask whether to replace it or add a new layer.
+    if (hit && ed.dropOnLayer) return ed.dropOnLayer(items, hit.i, hit.part, e.clientX, e.clientY, at);
     void ed.importDropped(items, at);
   });
   window.addEventListener("dragend", endDrag);

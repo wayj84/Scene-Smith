@@ -368,6 +368,10 @@ export interface ControlConfig {
   label?: boolean;
   /** Shows only the icon: no words or numbers (the icon takes the value's place). */
   icon_only?: boolean;
+  /** Pictures for the control's parts, by part (see CONTROL_PARTS): a picture takes the place of that part's colour or drawing. */
+  images?: Record<string, string>;
+  /** Size of a handle picture, as a share of the control's height (sliders) or width (knobs), 0.05 to 1. */
+  image_size?: number;
 }
 
 export interface LayerConfig extends LayerSettings {

@@ -978,9 +978,12 @@ test("an entity link can be narrowed to one device's entities", async () => {
   const bind = ed.locator(".binding").first();
   await bind.waitFor();
   const dev = bind.locator("select").first();
-  // The device of the linked entity is picked already, so only its entities are offered.
-  assert.equal(await dev.inputValue(), "d1");
+  // Nothing narrows the list until a device is picked; then only its entities are offered.
   const opts = () => bind.locator("datalist option").evaluateAll((o) => o.map((x) => x.value).sort());
+  assert.equal(await dev.inputValue(), "");
+  assert.ok((await opts()).length >= 3);
+  await dev.selectOption("d1");
+  await page.waitForTimeout(100);
   assert.deepEqual(await opts(), ["media_player.deck", "sensor.deck_level"]);
   await dev.selectOption("d2");
   await page.waitForTimeout(100);
@@ -998,7 +1001,7 @@ test("text Align and In the box work over paragraph alignment, auto height and l
     { name: "Locked", text: { content: "Hi", size: 20, align: "right", valign: "bottom" }, x: 0, y: 50, width: 50, height: 25, lock_scale: { width: 200, height: 100 } },
   ] }, []);
   // Lock scale keeps the text's own box: it sits bottom right.
-  const lock = await page.evaluate(() => {
+  const gap = () => page.evaluate(() => {
     const t = window.card.shadowRoot.querySelectorAll(".text")[1];
     const L = t.closest(".layer").getBoundingClientRect();
     const r = document.createRange();
@@ -1006,6 +1009,12 @@ test("text Align and In the box work over paragraph alignment, auto height and l
     const b = r.getBoundingClientRect();
     return [Math.round(L.right - b.right), Math.round(L.bottom - b.bottom)];
   });
+  // The scale box is sized after the first frame: wait for it to settle.
+  let lock = await gap();
+  for (let k = 0; k < 20 && !(lock[0] <= 1 && lock[1] <= 4); k++) {
+    await page.waitForTimeout(100);
+    lock = await gap();
+  }
   assert.ok(lock[0] <= 1 && lock[1] <= 4, `lock scale text at ${lock}`);
   const ws = await openWorkspace(page);
   const ed = ws.locator("layer-card-editor");
@@ -1027,6 +1036,156 @@ test("text Align and In the box work over paragraph alignment, auto height and l
   }
   assert.equal(l.text.valign, "bottom");
   assert.match(String(l.height), /%$/);
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});
+
+test("a slider on a slow speaker sends one volume at a time and always the last one", async () => {
+  const page = await mount(
+    { layers: [{ name: "Volume", control: { type: "slider", entity: "media_player.deck" }, x: 0, y: 40, width: 100, height: 20 }] },
+    [["media_player.deck", "playing", { volume_level: 0.2, supported_features: 4 }]],
+  );
+  // The speaker takes 400 ms to answer each call.
+  await page.evaluate(() => {
+    window.inflight = 0;
+    window.maxInflight = 0;
+    // The same hass object the controls already hold: only its service call is slowed.
+    (window.card._hass ?? window.card.hass).callService = async (domain, service, data) => {
+      window.calls.push({ domain, service, data });
+      window.inflight++;
+      window.maxInflight = Math.max(window.maxInflight, window.inflight);
+      await new Promise((r) => setTimeout(r, 400));
+      window.inflight--;
+    };
+  });
+  const box = await page.locator("layer-card").locator('[role="slider"]').boundingBox();
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width * 0.2, y);
+  await page.mouse.down();
+  for (let k = 0; k <= 30; k++) {
+    await page.mouse.move(box.x + box.width * (0.2 + (0.6 * k) / 30), y);
+    await page.waitForTimeout(20);
+  }
+  await page.mouse.up();
+  await page.waitForTimeout(1500);
+  const r = await page.evaluate(() => ({ calls: window.calls.filter((c) => c.service === "volume_set").map((c) => c.data.volume_level), max: window.maxInflight }));
+  assert.equal(r.max, 1, "never more than one call waiting on the speaker");
+  assert.ok(r.calls.length <= 5, `few calls: ${r.calls}`);
+  assert.equal(r.calls.at(-1), 0.8);
+  await page.close();
+});
+
+test("switches, buttons and choices show the tap at once and send one call at a time, last tap wins", async () => {
+  const page = await mount(
+    { layers: [
+      { name: "Sw", control: { type: "toggle", entity: "switch.fan" }, x: 0, y: 0, width: 30, height: 20 },
+      { name: "Btn", control: { type: "button", entity: "light.lamp", text: "Lamp" }, x: 40, y: 0, width: 30, height: 20 },
+      { name: "Pick", control: { type: "select", entity: "input_select.mode", style: "pill" }, x: 0, y: 50, width: 100, height: 20 },
+    ] },
+    [["switch.fan", "off"], ["light.lamp", "off"], ["input_select.mode", "Home", { options: ["Home", "Away", "Night"] }]],
+  );
+  await page.evaluate(() => {
+    window.inflight = 0;
+    window.maxInflight = 0;
+    (window.card._hass ?? window.card.hass).callService = async (domain, service, data) => {
+      window.calls.push({ domain, service, data });
+      window.inflight++;
+      window.maxInflight = Math.max(window.maxInflight, window.inflight);
+      await new Promise((r) => setTimeout(r, 400));
+      window.inflight--;
+    };
+  });
+  const card = page.locator("layer-card");
+  const sw = card.locator('[role="switch"]');
+  // Three quick taps: on, off, on. It shows on at once, and ends on.
+  await sw.click();
+  assert.equal(await sw.getAttribute("aria-checked"), "true");
+  await sw.click();
+  await sw.click();
+  assert.equal(await sw.getAttribute("aria-checked"), "true");
+  await card.locator("button.btn").click();
+  assert.match(await card.locator("button.btn").getAttribute("class"), /\bon\b/);
+  await card.locator('[role="radio"]', { hasText: "Night" }).click();
+  assert.equal(await card.locator('[role="radio"]', { hasText: "Night" }).getAttribute("aria-checked"), "true");
+  await page.waitForTimeout(1500);
+  const r = await page.evaluate(() => ({ calls: window.calls.map((c) => `${c.domain}.${c.service}:${c.data.entity_id}${c.data.option ? `=${c.data.option}` : ""}`), max: window.maxInflight }));
+  const fan = r.calls.filter((c) => c.endsWith("switch.fan"));
+  assert.ok(fan.length <= 2, `few switch calls: ${fan}`);
+  assert.equal(fan.at(-1), "homeassistant.turn_on:switch.fan");
+  assert.ok(r.calls.includes("homeassistant.turn_on:light.lamp"));
+  assert.ok(r.calls.includes("input_select.select_option:input_select.mode=Night"));
+  await page.close();
+});
+
+/** Drags a small red picture file in from outside and lets go at (x, y) on the page. */
+async function dropPicture(page, x, y) {
+  await page.evaluate(async ([x, y]) => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 8;
+    const g = c.getContext("2d");
+    g.fillStyle = "red";
+    g.fillRect(0, 0, 8, 8);
+    const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+    const dt = new DataTransfer();
+    dt.items.add(new File([blob], "red.png", { type: "image/png" }));
+    // The deepest element there, through shadow roots (the workspace lives in one).
+    let at = document.elementFromPoint(x, y);
+    while (at?.shadowRoot) {
+      const inner = at.shadowRoot.elementFromPoint(x, y);
+      if (!inner || inner === at) break;
+      at = inner;
+    }
+    for (const type of ["dragenter", "dragover", "drop"])
+      at.dispatchEvent(new DragEvent(type, { dataTransfer: dt, clientX: x, clientY: y, bubbles: true, composed: true, cancelable: true }));
+  }, [x, y]);
+}
+
+test("dropping a picture on a picture layer or a control part offers to replace it", async () => {
+  const blue = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="blue"/></svg>');
+  const page = await mount({ design: { width: 400, height: 400 }, layers: [
+    { name: "Photo", picture: { url: blue, fit: "stretch" }, x: 0, y: 0, width: 50, height: 50 },
+    { name: "Vol", control: { type: "slider", entity: "light.a", thickness: 6 }, x: 0, y: 60, width: 100, height: 10 },
+  ] }, [["light.a", "on", { brightness: 128 }]]);
+  const ws = await openWorkspace(page);
+  const ed = ws.locator("layer-card-editor");
+  const card = ws.locator("layer-card");
+  // Over the photo: it lights up with its name.
+  const photo = await card.locator('.layer[data-layer="0"]').boundingBox();
+  await dropPicture(page, photo.x + photo.width / 2, photo.y + photo.height / 2);
+  const menu = ed.locator(".drop-menu");
+  await menu.waitFor();
+  await menu.getByRole("button", { name: "Replace picture" }).click();
+  let l;
+  for (let k = 0; k < 30 && !String(l?.picture?.url).startsWith("data:image/png"); k++) {
+    l = (await wsConfig(ws)).layers[0];
+    await page.waitForTimeout(100);
+  }
+  assert.match(l.picture.url, /^data:image\/png/);
+  assert.deepEqual([l.x, l.y, l.width, l.height, l.picture.fit], [0, 0, 50, 50, "stretch"]);
+  // Over the slider's handle: the handle is the part offered first.
+  const thumb = await card.locator("layer-card-control").locator(".thumb").boundingBox();
+  await dropPicture(page, thumb.x + thumb.width / 2, thumb.y + thumb.height / 2);
+  await menu.waitFor();
+  assert.match(await menu.locator("button.on").innerText(), /handle/i);
+  await menu.locator("button.on").click();
+  let c;
+  for (let k = 0; k < 30 && !c?.images?.thumb; k++) {
+    c = (await wsConfig(ws)).layers[1].control;
+    await page.waitForTimeout(100);
+  }
+  assert.match(c.images.thumb, /^data:image\/png/);
+  // The handle now shows the picture.
+  assert.match(await card.locator("layer-card-control").locator(".slider").getAttribute("style"), /--thumb:url\("data:image\/png/);
+  // "Add as a new layer" still adds one.
+  await dropPicture(page, photo.x + photo.width / 2, photo.y + photo.height / 2);
+  await menu.waitFor();
+  await menu.getByRole("button", { name: "Add as a new layer" }).click();
+  let n = 2;
+  for (let k = 0; k < 30 && n === 2; k++) {
+    n = (await wsConfig(ws)).layers.length;
+    await page.waitForTimeout(100);
+  }
+  assert.equal(n, 3);
   assert.deepEqual(await page.evaluate(() => window.errors), []);
   await page.close();
 });

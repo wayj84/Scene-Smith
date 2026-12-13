@@ -9,27 +9,38 @@ interface Target {
   step: number;
   unit: string;
   on: boolean;
-  /** Sends a new value. */
-  set: (v: number) => void;
-  toggle: () => void;
+  /** Sends a new value; resolves once Home Assistant has handled it, where the caller can tell. */
+  set: (v: number) => unknown;
+  toggle: () => unknown;
+  /** Turns it on or off outright (not a toggle), so repeated taps can't cancel each other out. */
+  setOn: (on: boolean) => unknown;
 }
 
 const num = (v: unknown, d: number) => (Number.isFinite(Number(v)) ? Number(v) : d);
 
 /** What a control changes for an entity, and how: picked from the entity's kind unless the config says otherwise. */
-export function controlTarget(c: ControlConfig, st: HassEntity | undefined, call: (domain: string, service: string, data: Record<string, unknown>) => void): Target | undefined {
+export function controlTarget(c: ControlConfig, st: HassEntity | undefined, call: (domain: string, service: string, data: Record<string, unknown>) => unknown): Target | undefined {
   if (!st) return undefined;
   const id = st.entity_id;
   const domain = id.split(".")[0];
   const a = st.attributes ?? {};
   const on = !["off", "closed", "idle", "paused", "standby", "unavailable", "unknown", "locked"].includes(st.state);
   const toggle = () => {
-    if (domain === "media_player") call("media_player", "media_play_pause", { entity_id: id });
-    else if (domain === "cover") call("cover", "toggle", { entity_id: id });
-    else if (domain === "lock") call("lock", on ? "lock" : "unlock", { entity_id: id });
-    else call("homeassistant", "toggle", { entity_id: id });
+    if (domain === "media_player") return call("media_player", "media_play_pause", { entity_id: id });
+    if (domain === "cover") return call("cover", "toggle", { entity_id: id });
+    if (domain === "lock") return call("lock", on ? "lock" : "unlock", { entity_id: id });
+    return call("homeassistant", "toggle", { entity_id: id });
   };
-  const base = { on, toggle };
+  const setOn = (want: boolean) => {
+    const e = { entity_id: id };
+    if (domain === "media_player") return st.state === "off" ? call("media_player", want ? "turn_on" : "turn_off", e) : call("media_player", want ? "media_play" : "media_pause", e);
+    if (domain === "cover") return call("cover", want ? "open_cover" : "close_cover", e);
+    if (domain === "valve") return call("valve", want ? "open_valve" : "close_valve", e);
+    if (domain === "lock") return call("lock", want ? "unlock" : "lock", e);
+    if (domain === "vacuum") return call("vacuum", want ? "start" : "return_to_base", e);
+    return call("homeassistant", want ? "turn_on" : "turn_off", e);
+  };
+  const base = { on, toggle, setOn };
   const attr = c.attribute;
   if (domain === "light" && (!attr || attr === "brightness"))
     return { ...base, value: on ? Math.round((num(a.brightness, 0) / 255) * 100) : 0, min: 0, max: 100, step: c.step ?? 1, unit: "%",
@@ -62,6 +73,23 @@ export function controlTarget(c: ControlConfig, st: HassEntity | undefined, call
 }
 
 /** The looks each control type offers; the first is the default. */
+/** The parts of each control that can show a picture, with their names in the editor. */
+export const CONTROL_PARTS: Record<string, [string, string][]> = {
+  slider: [["track", "Track"], ["fill", "Filled part"], ["thumb", "Handle"]],
+  knob: [["face", "Face (stays still)"], ["knob", "Knob (turns with the value)"], ["thumb", "Handle"]],
+  toggle: [["track", "Background, off"], ["track_on", "Background, on"], ["thumb", "Handle, off"], ["thumb_on", "Handle, on"]],
+  button: [["background", "Background, off"], ["background_on", "Background, on"], ["icon", "Icon, off"], ["icon_on", "Icon, on"]],
+  gauge: [["face", "Face"], ["needle", "Needle (turns with the value)"], ["fill", "Filled part"]],
+  stepper: [["background", "Background"], ["minus", "Minus button"], ["plus", "Plus button"]],
+  select: [["background", "Background"], ["option_on", "Chosen option"]],
+};
+
+/** A picture as a CSS background: stretched to the part, or fitted inside it. */
+export function picBg(url: string, fit: "fill" | "contain" = "fill"): string {
+  const u = url.replace(/["\\\n]/g, (m) => encodeURIComponent(m));
+  return `url("${u}") center / ${fit === "fill" ? "100% 100%" : "contain"} no-repeat`;
+}
+
 export const CONTROL_STYLES: Record<ControlConfig["type"], [string, string][]> = {
   slider: [["classic", "Classic"], ["pill", "Pill"], ["flat", "Flat"], ["neon", "Neon"], ["line", "Line"]],
   knob: [["arc", "Arc"], ["ring", "Ring"], ["dial", "Dial"], ["segments", "Segments"], ["neon", "Neon"]],
@@ -77,7 +105,7 @@ export function controlChoices(
   c: ControlConfig,
   st: HassEntity | undefined,
   call: (domain: string, service: string, data: Record<string, unknown>) => void,
-): { options: string[]; current: string; pick: (o: string) => void } | undefined {
+): { options: string[]; current: string; pick: (o: string) => unknown } | undefined {
   if (!st) return undefined;
   const id = st.entity_id;
   const domain = id.split(".")[0];
@@ -85,7 +113,7 @@ export function controlChoices(
   const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
   let options: string[] = [];
   let current = st.state;
-  let pick: (o: string) => void = () => undefined;
+  let pick: (o: string) => unknown = () => undefined;
   if (domain === "input_select" || domain === "select") {
     options = list(a.options);
     pick = (o) => call(domain, "select_option", { entity_id: id, option: o });
@@ -130,6 +158,8 @@ export class LayerCardControl extends LitElement {
     hass: { attribute: false },
     editing: { type: Boolean },
     _drag: { state: true },
+    _want: { state: true },
+    _choice: { state: true },
   };
 
   config!: ControlConfig;
@@ -137,6 +167,76 @@ export class LayerCardControl extends LitElement {
   /** While editing the card, the control doesn't change anything (so dragging moves the layer). */
   editing = false;
   private _drag?: number;
+  /** On or off as tapped, shown at once until Home Assistant reports it. */
+  private _want?: boolean;
+  /** The choice picked, shown at once until Home Assistant reports it. */
+  private _choice?: string;
+  private _gates = new Map<string, { busy: boolean; next?: () => unknown }>();
+
+  /**
+   * One call of a kind at a time, newest wins: a tap while one is still on its way waits and replaces any
+   * other waiting one, so slow devices never build a queue and always end up where the last tap said.
+   */
+  private _latest(key: string, fn: () => unknown): void {
+    let g = this._gates.get(key);
+    if (!g) this._gates.set(key, (g = { busy: false }));
+    if (g.busy) {
+      g.next = fn;
+      return;
+    }
+    g.busy = true;
+    const started = performance.now();
+    let done = false;
+    const gate = g;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      window.setTimeout(() => {
+        gate.busy = false;
+        const n = gate.next;
+        gate.next = undefined;
+        if (n) this._latest(key, n);
+      }, Math.max(0, 80 - (performance.now() - started)));
+    };
+    const r = fn();
+    if (r && typeof (r as Promise<unknown>).then === "function") {
+      (r as Promise<unknown>).then(finish, finish);
+      window.setTimeout(finish, 2000);
+    } else finish();
+  }
+
+  /** Clears a shown-early value once Home Assistant agrees, or after a while if it never does. */
+  private _expire(which: "_want" | "_choice", v: unknown): void {
+    window.setTimeout(() => {
+      if (this[which] === v && !this._gates.get(which)?.busy) (this as unknown as Record<string, unknown>)[which] = undefined;
+    }, 6000);
+  }
+
+  protected willUpdate(changed: Map<string, unknown>): void {
+    if (!changed.has("hass")) return;
+    const st = this.hass?.states?.[this.config?.entity];
+    if (this._want !== undefined && !this._gates.get("_want")?.busy && !this._gates.get("_want")?.next) {
+      const on = this.config?.type === "button" ? this._buttonOn(st) : this._target?.on;
+      if (on === this._want) this._want = undefined;
+    }
+    if (this._choice !== undefined && !this._gates.get("_choice")?.busy) {
+      const ch = this.config?.type === "select" ? controlChoices(this.config, st, () => undefined) : undefined;
+      if (ch?.current === this._choice) this._choice = undefined;
+    }
+  }
+
+  /** Switch the entity on or off as tapped: shown now, sent one at a time. */
+  private _flip(now: boolean): void {
+    const want = !(this._want ?? now);
+    this._want = want;
+    this._latest("_want", () => this._target?.setOn(want));
+    this._expire("_want", want);
+  }
+
+  private _buttonOn(st: HassEntity | undefined): boolean {
+    const c = this.config;
+    return !!st && !["off", "closed", "idle", "paused", "standby", "unavailable", "unknown", "locked", "not_home"].includes(st.state) && !/^(scene|script|button|input_button)\./.test(c.entity);
+  }
   /** The pointer that is dragging; only a held button moves the control. */
   private _pointer?: number;
   private _lastSend = 0;
@@ -144,7 +244,7 @@ export class LayerCardControl extends LitElement {
 
   private _call = (domain: string, service: string, data: Record<string, unknown>) => {
     const h = this.hass as unknown as { callService?: (d: string, s: string, data: unknown) => Promise<unknown> } | undefined;
-    h?.callService?.(domain, service, data);
+    return h?.callService?.(domain, service, data);
   };
 
   private get _target() {
@@ -176,15 +276,44 @@ export class LayerCardControl extends LitElement {
     return Math.round(Math.round(v / s) * s * 1000) / 1000;
   }
 
-  private _send(v: number, now = false): void {
+  /** A value is on its way to Home Assistant: newer ones wait, so slow devices (speakers) never build a queue. */
+  private _busy = false;
+  /** The last value sent. */
+  private _sent?: number;
+
+  /**
+   * Sends a value. One call at a time: while one is on its way the newest value waits and goes as soon as it is
+   * done, so the device follows the drag as fast as it can answer, and the last value always arrives.
+   */
+  private _send(v: number): void {
     const t = this._target;
     if (!t) return;
-    const time = performance.now();
-    if (now || time - this._lastSend > 250) {
-      this._lastSend = time;
-      this._pending = undefined;
-      t.set(v);
-    } else this._pending = v;
+    if (this._busy) {
+      this._pending = v;
+      return;
+    }
+    this._busy = true;
+    this._pending = undefined;
+    this._sent = v;
+    this._lastSend = performance.now();
+    let done = false;
+    const next = () => {
+      if (done) return;
+      done = true;
+      // A short gap between calls keeps fast devices from being flooded too.
+      const wait = Math.max(0, 80 - (performance.now() - this._lastSend));
+      window.setTimeout(() => {
+        this._busy = false;
+        const p = this._pending;
+        if (p !== undefined) this._send(p);
+      }, wait);
+    };
+    const r = t.set(v);
+    if (r && typeof (r as Promise<unknown>).then === "function") {
+      (r as Promise<unknown>).then(next, next);
+      // Never wait on a call that doesn't answer.
+      window.setTimeout(next, 2000);
+    } else next();
   }
 
   private _down = (e: PointerEvent): void => {
@@ -193,7 +322,7 @@ export class LayerCardControl extends LitElement {
     if (!t) return;
     e.stopPropagation();
     if (this.config.type === "toggle") {
-      t.toggle();
+      this._flip(t.on);
       return;
     }
     e.preventDefault();
@@ -234,13 +363,37 @@ export class LayerCardControl extends LitElement {
     if (this._pointer === undefined || this._pointer !== e.pointerId) return;
     this._pointer = undefined;
     if (this._drag === undefined) return;
-    this._send(this._pending ?? this._drag, true);
-    // Keep showing the dragged value until Home Assistant reports the new state.
-    const shown = this._drag;
-    window.setTimeout(() => {
-      if (this._drag === shown) this._drag = undefined;
-    }, 1500);
+    if (this._busy) this._pending = this._drag;
+    else if (this._sent !== this._drag) this._send(this._drag);
+    this._holdShown();
   };
+
+  private _lastValue(): number | undefined {
+    return this._target?.value;
+  }
+
+  /**
+   * Keep showing the dragged value until Home Assistant reports it (speakers can take a few seconds),
+   * so the handle doesn't jump back to the old value and then forward again.
+   */
+  private _holdShown(): void {
+    const shown = this._drag;
+    const started = performance.now();
+    const check = () => {
+      if (this._drag !== shown || this._pointer !== undefined) return;
+      const now = this._lastValue();
+      const t = this._target;
+      const close = now !== undefined && t && Math.abs(now - (shown ?? 0)) <= Math.max(t.step || 1, (t.max - t.min) / 100);
+      if (close || performance.now() - started > 6000) {
+        if (!this._busy && this._pending === undefined) {
+          this._drag = undefined;
+          return;
+        }
+      }
+      window.setTimeout(check, 250);
+    };
+    window.setTimeout(check, 250);
+  }
 
   /** One step up or down (steppers, and the mouse wheel on sliders and knobs). */
   private _nudge(dir: number, step?: number): void {
@@ -255,11 +408,7 @@ export class LayerCardControl extends LitElement {
     window.clearTimeout(this._wheelTimer);
     this._wheelTimer = window.setTimeout(() => {
       // Only the last value still waiting needs sending.
-      if (this._pending !== undefined) this._send(this._pending, true);
-      const shown = this._drag;
-      window.setTimeout(() => {
-        if (this._drag === shown && this._pointer === undefined) this._drag = undefined;
-      }, 1500);
+      this._holdShown();
     }, 300);
   }
 
@@ -275,7 +424,7 @@ export class LayerCardControl extends LitElement {
       if (e.key === " " || e.key === "Enter") {
         e.preventDefault();
         e.stopPropagation();
-        t.toggle();
+        this._flip(t.on);
       }
       return;
     }
@@ -336,8 +485,29 @@ export class LayerCardControl extends LitElement {
     if (domain === "scene" || domain === "script") this._call(domain, "turn_on", { entity_id: c.entity });
     else if (domain === "button" || domain === "input_button") this._call(domain, "press", { entity_id: c.entity });
     else if (domain === "automation") this._call("automation", "trigger", { entity_id: c.entity });
-    else this._target?.toggle();
+    else if (this._target) this._flip(this._buttonOn(this.hass?.states?.[c.entity]));
   };
+
+  /** A part's picture as a CSS background, when the control has one. */
+  private _pic(k: string, fit: "fill" | "contain" = "fill"): string | undefined {
+    const u = this.config?.images?.[k];
+    return u ? picBg(u, fit) : undefined;
+  }
+
+  /** A slider's track and filled bar; a picture for the filled part is shown whole and uncovered as the value grows. */
+  private _track(fillPic: string | undefined, trackPart = "track") {
+    const v = this.config.vertical;
+    return html`<div class="track" data-part=${trackPart}><div class="bar" data-part="fill" style=${fillPic ? "background:transparent" : ""}></div>${fillPic
+      ? html`<div class="fillimg" data-part="fill" style="background:${fillPic};clip-path:${v ? "inset(calc(100% - var(--f)) 0 0 0)" : "inset(0 calc(100% - var(--f)) 0 0)"}"></div>`
+      : nothing}</div>`;
+  }
+
+  /** An SVG picture for a part: square, centred on (cx, cy), turned by `deg` (0 = as drawn). */
+  private _svgPic(k: string, cx: number, cy: number, size: number, deg = 0) {
+    const u = this.config?.images?.[k];
+    if (!u) return nothing;
+    return svg`<image href=${u} data-part=${k} x=${cx - size / 2} y=${cy - size / 2} width=${size} height=${size} preserveAspectRatio="xMidYMid meet" transform=${deg ? `rotate(${deg} ${cx} ${cy})` : ""} />`;
+  }
 
   private _icon(icon: string | undefined) {
     if (!icon) return nothing;
@@ -353,31 +523,47 @@ export class LayerCardControl extends LitElement {
     const fill = c.color ?? "var(--primary-color, #03a9f4)";
     const track = c.track ?? "rgba(127,127,127,0.35)";
     const thumb = c.thumb ?? "#fff";
+    const im = c.images ?? {};
+    const pic = (k: string, fit: "fill" | "contain" = "fill") => this._pic(k, fit);
     const vars = `--fill:${fill};--track:${track};--thumb:${thumb}`;
     const style = c.style ?? CONTROL_STYLES[c.type]?.[0]?.[0] ?? "";
     const io = !!c.icon_only;
     const ic = this._icon(c.icon);
     if (c.type === "button") {
       if (!st && !c.action) return html`<div class="msg">Pick an entity or an action</div>`;
-      const on = !!st && !["off", "closed", "idle", "paused", "standby", "unavailable", "unknown", "locked", "not_home"].includes(st.state) && !/^(scene|script|button|input_button)\./.test(c.entity);
+      const on = this._want ?? this._buttonOn(st);
       const text = c.text ?? (st ? String(st.attributes?.friendly_name ?? c.entity) : "");
-      return html`<button class="hit btn s-${style} ${on ? "on" : ""}" style=${vars} @pointerdown=${this._stop} @click=${this._press}
+      const bgOff = pic("background");
+      const bgOn = pic("background_on") ?? bgOff;
+      const bv = `${vars}${bgOff ? `;--track:${bgOff}` : ""}${bgOn ? `;--fill:${bgOn}` : ""}`;
+      const iconPic = on ? im.icon_on ?? im.icon : im.icon;
+      const iconPart = on && im.icon_on ? "icon_on" : "icon";
+      return html`<button class="hit btn s-${style} ${on ? "on" : ""} ${bgOff || bgOn ? "pic" : ""}" style=${bv} data-part=${on ? "background_on" : "background"}
+        @pointerdown=${this._stop} @click=${this._press}
         tabindex=${this.editing ? "-1" : "0"} aria-label=${io || !text ? this._name() : nothing} aria-pressed=${st && !c.action && /^(light|switch|fan|input_boolean|siren|humidifier)\./.test(c.entity) ? (on ? "true" : "false") : nothing}>
-        <span class="btn-in ${io ? "io" : ""}">${this._icon(c.icon)}${text && !io ? html`<span class="tx">${text}</span>` : nothing}</span>
+        <span class="btn-in ${io ? "io" : ""}">${iconPic ? html`<img class="ic pimg" alt="" draggable="false" src=${iconPic} data-part=${iconPart} />` : html`<span class="icw" data-part=${iconPart}>${this._icon(c.icon)}</span>`}${text && !io ? html`<span class="tx">${text}</span>` : nothing}</span>
       </button>`;
     }
     if (c.type === "select") {
       const ch = controlChoices(c, st, this._call);
       if (!ch) return html`<div class="msg">${c.entity ? `${c.entity} not found` : "Pick an entity"}</div>`;
       if (!ch.options.length) return html`<div class="msg">${c.entity} has no options to pick from</div>`;
-      const pick = (o: string) => !this.editing && ch.pick(o);
+      const pick = (o: string) => {
+        if (this.editing) return;
+        this._choice = o;
+        this._latest("_choice", () => ch.pick(o));
+        this._expire("_choice", o);
+      };
+      ch.current = this._choice ?? ch.current;
       if (style === "dropdown")
         return html`<select class="hit dd" style=${vars} ?disabled=${this.editing} @pointerdown=${this._stop} aria-label=${this._name()}
           @change=${(e: Event) => pick((e.target as HTMLSelectElement).value)}>
           ${ch.options.map((o) => html`<option value=${o} ?selected=${o === ch.current}>${nice(o)}</option>`)}
         </select>`;
-      return html`<div class="hit seg s-${style}" style=${vars} role="radiogroup" aria-label=${this._name()}>
-        ${ch.options.map((o) => html`<button class="opt ${o === ch.current ? "on" : ""}" role="radio" aria-checked=${o === ch.current ? "true" : "false"} tabindex=${this.editing ? "-1" : "0"} @pointerdown=${this._stop} @click=${(e: Event) => { e.stopPropagation(); pick(o); }}>${nice(o)}</button>`)}
+      const segBg = pic("background");
+      const optOn = pic("option_on");
+      return html`<div class="hit seg s-${style}" style="${vars}${segBg ? `;--track:${segBg}` : ""}" role="radiogroup" aria-label=${this._name()} data-part="background">
+        ${ch.options.map((o) => html`<button class="opt ${o === ch.current ? "on" : ""}" style=${o === ch.current && optOn ? `background:${optOn}` : ""} data-part=${o === ch.current ? "option_on" : "background"} role="radio" aria-checked=${o === ch.current ? "true" : "false"} tabindex=${this.editing ? "-1" : "0"} @pointerdown=${this._stop} @click=${(e: Event) => { e.stopPropagation(); pick(o); }}>${nice(o)}</button>`)}
       </div>`;
     }
     const t = this._target;
@@ -387,11 +573,18 @@ export class LayerCardControl extends LitElement {
     const label = `${Math.round(value * 10) / 10}${t.unit}`;
     const handlers = { down: this._down, move: this._move, up: this._up };
     if (c.type === "toggle") {
-      return html`<div class="hit toggle s-${style} ${t.on ? "on" : ""}" @pointerdown=${handlers.down} @keydown=${this._key}
-          tabindex=${this.editing ? "-1" : "0"} aria-label=${this._name()}
-          style=${vars} role="switch" aria-checked=${t.on ? "true" : "false"}>
-        ${style === "label" && !io ? html`<span class="tl">${t.on ? "ON" : "OFF"}</span>` : nothing}
-        ${style === "checkbox" ? html`<div class="box">${io && c.icon ? ic : t.on ? "✓" : ""}</div>` : html`<div class="knobdot">${io ? ic : nothing}</div>`}
+      const on = this._want ?? t.on;
+      const tOff = pic("track");
+      const tOn = pic("track_on") ?? tOff;
+      const dot = on ? pic("thumb_on", "contain") ?? pic("thumb", "contain") : pic("thumb", "contain");
+      const tv = `${vars}${tOff ? `;--track:${tOff}` : ""}${tOn ? `;--fill:${tOn}` : ""}`;
+      return html`<div class="hit toggle s-${style} ${on ? "on" : ""}" @pointerdown=${handlers.down} @keydown=${this._key}
+          tabindex=${this.editing ? "-1" : "0"} aria-label=${this._name()} data-part=${on ? "track_on" : "track"}
+          style=${tv} role="switch" aria-checked=${on ? "true" : "false"}>
+        ${style === "label" && !io ? html`<span class="tl">${on ? "ON" : "OFF"}</span>` : nothing}
+        ${style === "checkbox"
+          ? html`<div class="box" data-part=${on ? "thumb_on" : "thumb"} style=${dot ? `background:${dot};border-color:transparent` : ""}>${dot ? nothing : io && c.icon ? ic : on ? "✓" : ""}</div>`
+          : html`<div class="knobdot ${dot ? "pic" : ""}" data-part=${on ? "thumb_on" : "thumb"} style=${dot ? `background:${dot}` : ""}>${io && !dot ? ic : nothing}</div>`}
       </div>`;
     }
     if (c.type === "stepper") {
@@ -401,11 +594,16 @@ export class LayerCardControl extends LitElement {
       };
       const [minus, plus] = style === "minimal" ? ["‹", "›"] : ["−", "+"];
       const ar = this._aria(t, value, label);
-      return html`<div class="hit stepper s-${style}" style=${vars} @pointerdown=${this._stop} @wheel=${this._wheel} @keydown=${this._key}
+      const sbg = pic("background");
+      const btn = (k: "minus" | "plus", d: number, txt: string, al: string) => {
+        const p = pic(k, "contain");
+        return html`<button class="sb ${p ? "pic" : ""}" tabindex="-1" @click=${step(d)} aria-label=${al} data-part=${k} style=${p ? `background:${p}` : ""}>${p ? nothing : txt}</button>`;
+      };
+      return html`<div class="hit stepper s-${style}" style=${sbg ? `${vars};background:${sbg}` : vars} data-part="background" @pointerdown=${this._stop} @wheel=${this._wheel} @keydown=${this._key}
         role="spinbutton" tabindex=${ar.tabindex} aria-label=${ar.label} aria-valuemin=${ar.min} aria-valuemax=${ar.max} aria-valuenow=${ar.now} aria-valuetext=${ar.text}>
-        <button class="sb" tabindex="-1" @click=${step(-1)} aria-label="Down">${minus}</button>
+        ${btn("minus", -1, minus, "Down")}
         <span class="sv">${io ? ic : label}</span>
-        <button class="sb" tabindex="-1" @click=${step(1)} aria-label="Up">${plus}</button>
+        ${btn("plus", 1, plus, "Up")}
       </div>`;
     }
     if (c.type === "gauge") return html`<div class="hit ro" role="meter" aria-label=${this._name()} aria-valuemin=${t.min} aria-valuemax=${t.max} aria-valuenow=${value} aria-valuetext=${label}>${this._gauge(style, f, label, vars, fill, track)}</div>`;
@@ -416,12 +614,16 @@ export class LayerCardControl extends LitElement {
     const inl = io ? (c.icon ? html`<span class="inlabel">${ic}</span>` : nothing) : c.label ? html`<span class="inlabel">${label}</span>` : nothing;
     const thick = Math.max(2, num(c.thickness, style === "pill" ? 40 : style === "line" ? 2 : 8));
     const pct = `${f * 100}%`;
-    return html`<div class="hit slider s-${style} ${c.vertical ? "v" : "h"}" style="${vars};--t:${thick}px;--k:${thick > 14 ? 0.75 : style === "line" ? 6 : 2.2};--f:${pct}"
+    const sTrack = pic("track");
+    const sThumb = pic("thumb", "contain");
+    const isz = Math.max(0.05, Math.min(1, num(c.image_size, 0)));
+    const sv = `${vars};--t:${thick}px;--k:${thick > 14 ? 0.75 : style === "line" ? 6 : 2.2};--f:${pct}${sTrack ? `;--track:${sTrack}` : ""}${sThumb ? `;--thumb:${sThumb}` : ""}${sThumb && c.image_size ? `;--ts:${isz * 100}${c.vertical ? "cqw" : "cqh"}` : ""}`;
+    return html`<div class="hit slider s-${style} ${c.vertical ? "v" : "h"} ${sThumb ? "thumb-pic" : ""}" style=${sv}
         @pointerdown=${handlers.down} @pointermove=${handlers.move} @pointerup=${handlers.up} @pointercancel=${handlers.up} @lostpointercapture=${handlers.up} @wheel=${this._wheel}
         @keydown=${this._key} role="slider" tabindex=${ar.tabindex} aria-label=${ar.label} aria-valuemin=${ar.min} aria-valuemax=${ar.max}
         aria-valuenow=${ar.now} aria-valuetext=${ar.text} aria-orientation=${c.vertical ? "vertical" : "horizontal"}>
-      <div class="track"><div class="bar"></div></div>
-      ${style === "flat" || style === "pill" ? nothing : html`<div class="thumb">${tip}</div>`}
+      ${this._track(pic("fill"))}
+      ${style === "flat" || style === "pill" ? nothing : html`<div class="thumb" data-part="thumb">${tip}</div>`}
       ${style === "pill" || style === "flat" ? inl : nothing}
     </div>`;
   }
@@ -480,14 +682,20 @@ export class LayerCardControl extends LitElement {
     } else {
       body = svg`<path d=${this._arc(R, start, start + sweep - 0.01)} fill="none" stroke=${track} stroke-width=${w} stroke-linecap=${cap} stroke-dasharray=${dash} />
         ${f > 0.001 ? svg`<path class=${style === "neon" ? "glow" : ""} d=${this._arc(R, start, end)} fill="none" stroke=${fill} stroke-width=${w} stroke-linecap=${cap} stroke-dasharray=${dash} />` : nothing}
-        ${ring || style === "segments" ? nothing : svg`<circle cx=${hx} cy=${hy} r=${w * 0.62} fill=${thumb} stroke="rgba(0,0,0,0.25)" stroke-width="0.6" />`}
+        ${ring || style === "segments" ? nothing : c.images?.thumb
+          ? this._svgPic("thumb", hx, hy, c.image_size ? Math.max(5, Math.min(100, c.image_size * 100)) : w * 2)
+          : svg`<circle cx=${hx} cy=${hy} r=${w * 0.62} fill=${thumb} stroke="rgba(0,0,0,0.25)" stroke-width="0.6" data-part="thumb" />`}
         ${this._valOrIcon(label, 50, 50, ring ? "big" : "", 34)}`;
     }
-    return html`<svg class="hit" viewBox="0 0 100 100" style="--fill:${fill}" @pointerdown=${h.down} @pointermove=${h.move} @pointerup=${h.up} @pointercancel=${h.up} @lostpointercapture=${h.up} @wheel=${this._wheel}>${body}</svg>`;
+    // Pictures: a face that stays still, and a knob inside the arc that turns with the value (drawn pointing up).
+    const inner = 100 - 2 * (w + 3);
+    const pics = svg`${this._svgPic("face", 50, 50, 100)}${this._svgPic("knob", 50, 50, inner, end)}`;
+    return html`<svg class="hit" viewBox="0 0 100 100" style="--fill:${fill}" @pointerdown=${h.down} @pointermove=${h.move} @pointerup=${h.up} @pointercancel=${h.up} @lostpointercapture=${h.up} @wheel=${this._wheel}>${pics}${body}</svg>`;
   }
 
   private _gauge(style: string, f: number, label: string, vars: string, fill: string, track: string) {
     const c = this.config;
+    const pic = (k: string, fit: "fill" | "contain" = "fill") => this._pic(k, fit);
     if (style === "ring" || style === "speedometer") {
       const semi = style === "speedometer";
       const start = semi ? 270 : 0;
@@ -496,22 +704,27 @@ export class LayerCardControl extends LitElement {
       const R = 50 - w / 2 - 1;
       const end = start + sweep * f;
       const r = ((end - 90) * Math.PI) / 180;
+      const faceUrl = c.images?.face;
+      const needle = c.images?.needle;
       return html`<svg class="hit ro" viewBox=${semi ? "0 0 100 66" : "0 0 100 100"}>
+        ${faceUrl ? svg`<image href=${faceUrl} data-part="face" x="0" y="0" width="100" height=${semi ? 66 : 100} preserveAspectRatio="none" />` : nothing}
         ${svg`<path d=${this._arc(R, start, start + sweep - 0.01)} fill="none" stroke=${track} stroke-width=${w} stroke-linecap=${semi ? "butt" : "round"} />
           ${f > 0.001 ? svg`<path d=${this._arc(R, start, end)} fill="none" stroke=${fill} stroke-width=${w} stroke-linecap=${semi ? "butt" : "round"} />` : nothing}
-          ${semi ? svg`<line x1="50" y1="50" x2=${50 + (R - w) * Math.cos(r)} y2=${50 + (R - w) * Math.sin(r)} stroke="currentColor" stroke-width="2.5" stroke-linecap="round" /><circle cx="50" cy="50" r="3.5" fill="currentColor" />` : nothing}
+          ${needle ? this._svgPic("needle", 50, 50, 2 * R, end) : nothing}
+          ${semi && !needle ? svg`<line x1="50" y1="50" x2=${50 + (R - w) * Math.cos(r)} y2=${50 + (R - w) * Math.sin(r)} stroke="currentColor" stroke-width="2.5" stroke-linecap="round" /><circle cx="50" cy="50" r="3.5" fill="currentColor" />` : nothing}
           ${this._valOrIcon(label, 50, semi ? 59 : 50, semi ? "small" : "big", semi ? 16 : 34)}`}
       </svg>`;
     }
     if (style === "battery") {
       const col = c.color ? fill : f < 0.2 ? "#e53935" : f < 0.5 ? "#fb8c00" : "#43a047";
       return html`<div class="hit ro battery" style=${vars}>
-        <div class="cell"><div class="level" style="width:${f * 100}%;background:${col}"></div>${this._inl(label)}</div>
+        <div class="cell" data-part="face" style=${pic("face") ? `background:${pic("face")}` : ""}><div class="level" data-part="fill" style="width:${f * 100}%;background:${col}${pic("fill") ? `;background:${pic("fill")};background-size:${f > 0 ? 100 / f : 100}% 100%;background-position:left center` : ""}"></div>${this._inl(label)}</div>
         <div class="nub"></div>
       </div>`;
     }
-    return html`<div class="hit ro slider s-flat ${c.vertical ? "v" : "h"}" style="${vars};--t:100%;--f:${f * 100}%">
-      <div class="track"><div class="bar"></div></div>${this._inl(label)}
+    const face = pic("face");
+    return html`<div class="hit ro slider s-flat ${c.vertical ? "v" : "h"}" style="${vars};--t:100%;--f:${f * 100}%${face ? `;--track:${face}` : ""}">
+      ${this._track(pic("fill"), "face")}${this._inl(label)}
     </div>`;
   }
 
@@ -579,6 +792,41 @@ export class LayerCardControl extends LitElement {
     .slider .bar {
       position: absolute;
       background: var(--fill);
+    }
+    .slider .fillimg {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    /* A handle picture: no circle or shadow, its own size when one is set. */
+    .slider.thumb-pic .thumb {
+      border-radius: 0;
+      box-shadow: none;
+      width: var(--ts, calc(var(--t) * var(--k, 2.2)));
+      height: var(--ts, calc(var(--t) * var(--k, 2.2)));
+    }
+    .knobdot.pic {
+      border-radius: 0;
+      box-shadow: none;
+    }
+    .btn.pic {
+      box-shadow: none;
+    }
+    .sb.pic {
+      border-radius: 0 !important;
+    }
+    img.pimg {
+      width: 1.6em;
+      height: 1.6em;
+      object-fit: contain;
+      pointer-events: none;
+    }
+    .btn-in.io img.pimg {
+      width: 70cqmin;
+      height: 70cqmin;
+    }
+    .icw {
+      display: contents;
     }
     .slider.h .track {
       left: 0;

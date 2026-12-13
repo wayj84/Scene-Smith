@@ -13,7 +13,7 @@ import { cameraOf } from "./camera";
 import { isBinding, type Binding, type BindableKey } from "./bind";
 import type { ActionConfig, AdjustConfig, Condition, Hass, LayerCardConfig, LayerConfig, LayerSettings, Length, ControlConfig, Override, TransitionConfig, VideoConfig } from "./types";
 import { isStreamName, videoKind } from "./video";
-import { CONTROL_STYLES, controlChoices, controlTarget } from "./control";
+import { CONTROL_PARTS, CONTROL_STYLES, controlChoices, controlTarget } from "./control";
 import "./iconpicker";
 import { entitySelector, haSelector, haSelectorReady, loadHaSelector } from "./haselect";
 import { activeState, applyChange, nudge, r2, stripAlign } from "./edithelp";
@@ -134,6 +134,7 @@ export class LayerCardEditor extends LitElement {
     _fxMenu: { state: true },
     _fxOpen: { state: true },
     _menu: { state: true },
+    _dropMenu: { state: true },
     _ai: { state: true },
     _imp: { state: true },
     _new: { state: true },
@@ -199,6 +200,8 @@ export class LayerCardEditor extends LitElement {
   private _registered = false;
   /** Right-click menu at a screen position, for a layer (or -1 for the empty canvas). */
   private _menu?: { index: number; x: number; y: number; under?: number[] };
+  /** A picture was dropped on a layer that can take it: what to do with it. */
+  private _dropMenu?: { items: Dropped[]; index: number; part?: string; x: number; y: number; at?: { x: number; y: number } };
   /** Pop-up: the card editor, adding a layer (or changing a layer's card), or a shared space's options. */
   /** Describe-it AI builder. */
   private _ai: { text: string; area: string; entity: string; mode: "replace" | "add"; busy?: boolean; error?: string; notes?: string[] } = {
@@ -1136,20 +1139,19 @@ export class LayerCardEditor extends LitElement {
   /** The device picked to narrow a layer's entity list (not saved in the card: it only helps pick). */
   private _devicePick = new Map<number | string, string>();
 
-  private _deviceEntities(i: number | string, entity?: string): string[] | undefined {
-    const ents = (this._hass as unknown as { entities?: Record<string, { device_id?: string }> })?.entities ?? {};
-    // Until a device is picked (or "Any device" is), the linked entity's own device narrows the list.
-    const dev = this._devicePick.has(i) ? this._devicePick.get(i) : entity ? ents[entity]?.device_id : undefined;
+  private _deviceEntities(i: number | string): string[] | undefined {
+    // Only a device the user picked narrows the list: starting on the entity's own device hid every other device's entities.
+    const dev = this._devicePick.get(i);
     if (!dev) return undefined;
+    const ents = (this._hass as unknown as { entities?: Record<string, { device_id?: string }> })?.entities ?? {};
     return Object.keys(ents).filter((e) => ents[e]?.device_id === dev);
   }
 
   /** Optional "Device" picker above an entity field: pick the device first, then only its entities show. */
-  private _deviceField(i: number | string, entity?: string): TemplateResult {
+  private _deviceField(i: number | string): TemplateResult {
     const devs = (this._hass as unknown as { devices?: Record<string, { name?: string; name_by_user?: string }> })?.devices ?? {};
     if (!Object.keys(devs).length) return html``;
-    const ents = (this._hass as unknown as { entities?: Record<string, { device_id?: string }> })?.entities ?? {};
-    const cur = (this._devicePick.has(i) ? this._devicePick.get(i) : entity ? ents[entity]?.device_id : undefined) ?? "";
+    const cur = this._devicePick.get(i) ?? "";
     const setDev = (v: unknown) => {
       this._devicePick.set(i, typeof v === "string" ? v : "");
       this.requestUpdate();
@@ -1465,6 +1467,7 @@ export class LayerCardEditor extends LitElement {
         </div>
         ${this._renderFloats()}
         ${this._menu ? this._renderMenu() : nothing}
+        ${this._dropMenu ? this._renderDropMenu() : nothing}
         ${this._modal ? this._renderModal() : nothing}
         ${this._inline ? this._renderInlineText() : nothing}
       </div>
@@ -3267,9 +3270,9 @@ export class LayerCardEditor extends LitElement {
           ${styles.map(([k, n]) => html`<option value=${k} ?selected=${(c.style ?? styles[0]?.[0]) === k}>${n}</option>`)}
         </select></label>
       </div>
-      ${this._deviceField(i, c.entity)}
+      ${this._deviceField(i)}
       ${this._entityField(ty === "button" ? "Entity (optional with an action)" : "Entity", c.entity, (id) => set({ entity: id }), okDomains,
-        ty === "gauge" ? "sensor.lounge_temperature" : ty === "select" ? "input_select.mode" : "light.lounge", this._deviceEntities(i, c.entity))}
+        ty === "gauge" ? "sensor.lounge_temperature" : ty === "select" ? "input_select.mode" : "light.lounge", this._deviceEntities(i))}
       <div class="muted">${{ toggle: "Shows things that switch on and off.", slider: "Shows things with a level: brightness, volume, position, temperature.", knob: "Shows things with a level: brightness, volume, position, temperature.", stepper: "Shows things with a level you step up and down.", button: "Shows things you can press, switch or run.", select: "Shows things with a list of choices.", gauge: "Shows things with a reading or level." }[ty] ?? ""}</div>
       ${t && valued
         ? html`<div class="muted">${ty === "gauge" ? "Shows" : "Changes"} ${{ light: "brightness", fan: "speed", cover: "position", media_player: "volume", climate: "target temperature", water_heater: "temperature", input_number: "the number", number: "the number", sensor: "the reading", counter: "the count" }[c.entity.split(".")[0]] ?? "on and off"} · now ${Math.round(t.value * 10) / 10}${t.unit} (${t.min} to ${t.max})</div>`
@@ -3340,8 +3343,46 @@ export class LayerCardEditor extends LitElement {
         ? html`<label>Step <input type="number" .value=${c.step === undefined ? "" : String(c.step)} placeholder=${String(t?.step ?? 1)}
             @change=${(e: Event) => set({ step: (e.target as HTMLInputElement).value === "" ? undefined : Number((e.target as HTMLInputElement).value) })} /></label>`
         : nothing}
+      ${this._controlPictures(c, set)}
       <div class="muted">Drawn by the card, so it matches your design: give it effects, rotate it, or clip a picture to it. It works on the dashboard; while editing, dragging moves the layer.</div>
     </div>`;
+  }
+
+  /** The parts of a control that can show a picture, for its type and style. */
+  static controlParts(c: ControlConfig): [string, string][] {
+    const all = CONTROL_PARTS[c.type] ?? [];
+    const st = c.style ?? CONTROL_STYLES[c.type]?.[0]?.[0];
+    return all.filter(([k]) => {
+      if (c.type === "gauge") return k === "face" || (k === "needle" ? st === "ring" || st === "speedometer" : st === "bar" || st === "battery");
+      if (c.type === "select" && st === "dropdown") return false;
+      if (c.type === "slider" && k === "thumb") return st !== "flat" && st !== "pill";
+      if (c.type === "knob" && k === "thumb") return st !== "ring" && st !== "segments";
+      return true;
+    });
+  }
+
+  /** Pictures for a control's parts: drop one on a field (or on the part on the canvas) or upload it. */
+  private _controlPictures(c: ControlConfig, set: (p: Partial<ControlConfig>) => void): TemplateResult {
+    const parts = LayerCardEditor.controlParts(c);
+    if (!parts.length) return html``;
+    const im = c.images ?? {};
+    const n = parts.filter(([k]) => im[k]).length;
+    const setImg = (k: string, u: string) => {
+      const next = { ...im, [k]: u || undefined } as Record<string, string | undefined>;
+      for (const key of Object.keys(next)) if (!next[key]) delete next[key];
+      set({ images: Object.keys(next).length ? (next as Record<string, string>) : undefined });
+    };
+    const handle = (c.type === "slider" || c.type === "knob") && im.thumb;
+    return html`<details class="section" ?open=${n > 0}>
+      <summary>Pictures ${n ? html`<span class="badge">${n}</span>` : nothing}</summary>
+      <div class="muted">Use your own pictures for the parts of this control. Drop a picture on a field below, or drag it onto the part on the canvas.
+        Pictures that turn (knob, needle) should point straight up.</div>
+      ${parts.map(([k, label]) => html`<div class="part-pic">
+        ${this._pictureField(label, im[k] ?? "", "No picture: drawn by the card", (u) => setImg(k, u))}
+        ${im[k] ? html`<button class="upload-btn" title="Go back to the drawn ${label.toLowerCase()}" @click=${() => setImg(k, "")}>✕ Remove</button>` : nothing}
+      </div>`)}
+      ${handle ? this._range("Handle picture size", Math.round((c.image_size ?? 0) * 100), 0, 100, 1, "%", (v) => set({ image_size: v ? v / 100 : undefined })) : nothing}
+    </details>`;
   }
 
   /** Uploads a video into Home Assistant's media (Media → My media) and returns its media-source address. */
@@ -3870,8 +3911,8 @@ export class LayerCardEditor extends LitElement {
         <b>${label}</b> follows an entity
         <button class="unlink" title="Stop following the entity" @click=${() => this._patchLayer(i, { [key]: undefined })}>Unlink</button>
       </div>
-      ${this._deviceField(`bind:${i}:${key}`, b.entity)}
-      ${this._entityField("Entity", b.entity, (id) => set({ entity: id }), undefined, "", this._deviceEntities(`bind:${i}:${key}`, b.entity))}
+      ${this._deviceField(`bind:${i}:${key}`)}
+      ${this._entityField("Entity", b.entity, (id) => set({ entity: id }), undefined, "", this._deviceEntities(`bind:${i}:${key}`))}
       ${haSelector(this._hass, { attribute: { entity_id: b.entity } }, b.attribute || undefined, (v) => set({ attribute: (typeof v === "string" && v) || undefined }), {
         label: "Attribute (optional, empty uses the state)",
         fallback: () => html`<label>Attribute (optional) <input type="text" .value=${b.attribute ?? ""} placeholder="state"
@@ -4610,6 +4651,76 @@ export class LayerCardEditor extends LitElement {
                 setLayout("");
               }}>Remove layout</button>`
           : html`<span class="muted">${ls.length ? "Pick a layout to move and resize layers for it." : "Add phone or tablet layouts: one card, laid out per device."}</span>`}
+      </div>`;
+  }
+
+  // ---------- a picture dropped on a layer ----------
+
+  /** Whether a dragged picture can go into layer `i` (picture, picture card or control part), and what to call it. */
+  dropInfo(i: number, part?: string): { label: string; part?: string } | undefined {
+    const l = this._layers[i];
+    if (!l || l.locked || l.hidden || l.folder || l.share) return undefined;
+    const name = l.name ?? l.card?.type ?? "Layer";
+    if (l.picture) return { label: `Replace picture: ${name}` };
+    if (l.card && (typeof (l.card as { image?: unknown }).image === "string" || /^picture/.test(String(l.card.type)))) return { label: `Card picture: ${name}` };
+    if (l.control) {
+      const parts = LayerCardEditor.controlParts(l.control);
+      if (!parts.length) return undefined;
+      const p = parts.find(([k]) => k === part) ?? parts[0];
+      return { label: `${name}: ${p[1]}`, part: p[0] };
+    }
+    return undefined;
+  }
+
+  /** A picture was let go over layer `i`: ask what to do (replace it, or add it as a new layer). */
+  dropOnLayer(items: Dropped[], index: number, part: string | undefined, x: number, y: number, at?: { x: number; y: number }): void {
+    if (!items.length) return;
+    this._dropMenu = { items, index, part: this.dropInfo(index, part)?.part, x, y, at };
+  }
+
+  private async _replaceWith(d: Dropped, i: number, part?: string): Promise<void> {
+    const l = this._layers[i];
+    if (!l) return;
+    this._note = "Adding the picture…";
+    this.requestUpdate();
+    try {
+      const { url, linked } = await this._resolvePicture(d);
+      const cur = this._layers[i];
+      if (cur.picture) this._patchLayer(i, { picture: { ...cur.picture, url } });
+      else if (cur.card) this._patchLayer(i, { card: { ...cur.card, image: url } });
+      else if (cur.control && part) this._patchLayer(i, { control: { ...cur.control, images: { ...(cur.control.images ?? {}), [part]: url } } });
+      this._select(i);
+      this._note = `Picture replaced${linked ? "; it's linked to the web address, because that site doesn't allow copying" : ""}`;
+    } catch (e) {
+      this._note = `Couldn't use that picture (${(e as Error).message})`;
+    }
+    this.requestUpdate();
+  }
+
+  private _renderDropMenu(): TemplateResult {
+    const m = this._dropMenu!;
+    const l = this._layers[m.index];
+    const close = () => (this._dropMenu = undefined);
+    if (!l) return html``;
+    const go = (fn: () => unknown) => () => {
+      close();
+      void fn();
+    };
+    const x = Math.min(m.x, window.innerWidth - 240);
+    const pos = m.y > window.innerHeight / 2 ? `bottom:${Math.max(4, window.innerHeight - m.y)}px` : `top:${Math.max(4, m.y)}px`;
+    const name = l.name ?? l.card?.type ?? "Layer";
+    const parts = l.control ? LayerCardEditor.controlParts(l.control) : [];
+    const first = m.items[0];
+    return html`<div class="menu-back" @pointerdown=${close} @contextmenu=${(e: Event) => { e.preventDefault(); close(); }}></div>
+      <div class="ctx-menu drop-menu" style="left:${x}px;${pos}" @keydown=${(e: KeyboardEvent) => e.key === "Escape" && close()}>
+        <div class="ctx-title">${name}</div>
+        ${l.control
+          ? html`${parts.map(([k, label]) => html`<button class=${k === m.part ? "on" : ""} @click=${go(() => this._replaceWith(first, m.index, k))}>
+              ${k === m.part ? "● " : ""}Use for ${label.toLowerCase()}</button>`)}`
+          : html`<button class="on" @click=${go(() => this._replaceWith(first, m.index))}>Replace picture</button>`}
+        <hr />
+        <button @click=${go(() => this.importDropped(m.items, m.at))}>Add as a new layer</button>
+        <button @click=${close}>Cancel</button>
       </div>`;
   }
 

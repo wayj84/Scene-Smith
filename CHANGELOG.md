@@ -2,6 +2,14 @@
 
 All notable changes to Layer Card. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.6.0
+
+- **Drop a picture onto a layer to replace it**. Drag a picture in from your computer, a web page or another app. A picture layer, a picture card or a control lights up with its name under the pointer. Let go and choose **Replace picture** (size, place, crop, effects and states stay), **Add as a new layer**, or Cancel. On empty canvas it adds a layer as before.
+- **Pictures for control parts**. Sliders (track, filled part, handle), knobs (face, knob that turns with the value, handle), toggles (background and handle, off and on), buttons (background and icon, off and on), gauges (face, needle that turns, filled part), steppers (background, minus, plus) and choices (background, chosen option). Set them in the control's new **Pictures** section, or drag a picture onto the part on the canvas: the part under the pointer (a handle, a track…) lights up. Pictures that turn should point straight up. Handle pictures have their own size.
+- **Controls keep up with slow devices**. Sliders and knobs send one value at a time and always the newest, so a speaker's volume follows the drag instead of catching up for seconds afterwards. Switches, buttons and choices show the tap at once and send on/off outright (not toggle), so quick taps can't cancel out or queue up. The new value stays shown until Home Assistant reports it.
+- Fixed: the Device field on entity pickers started on the current entity's device, which hid every other device's entities (like media players on a new slider). It now narrows the list only after you pick a device.
+- Starter designs load from GitHub first, so a new pack shows within minutes of a release (the jsDelivr copy could lag up to 12 hours).
+
 ## 1.5.2
 
 - **Device picker on entity links**. A 🔗 linked setting now has a Device field above Entity: pick a device and only its entities are offered. It starts on the linked entity's own device; choose "Any device" to see everything.
