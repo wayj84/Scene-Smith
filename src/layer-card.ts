@@ -46,7 +46,7 @@ function textStyle(t: NonNullable<LayerConfig["text"]>): string {
   ].filter(Boolean).join(";");
 }
 
-export const CARD_VERSION = "1.5.0";
+export const CARD_VERSION = "1.5.1";
 
 interface CardHelpers {
   createCardElement(config: unknown): LovelaceCard;
@@ -1653,8 +1653,18 @@ export class LayerCard extends LitElement {
     const b = this._clipBase(i);
     const base = this._config?.layers[b];
     const bv = this._views[b];
-    const box = this._clipBoxes.get(i);
-    if (!base || !bv || !box || !box.w || !box.h) return undefined;
+    const box0 = this._clipBoxes.get(i);
+    if (!base || !bv || !box0 || !box0.w || !box0.h) return undefined;
+    // A cropped base: its content (picture, shape, text) may reach past its box (a finished crop), and only part
+    // of it shows. The mask covers the whole content and is cut to the part that shows.
+    const fr = (s: { top?: number; right?: number; bottom?: number; left?: number } | undefined) =>
+      [s?.top, s?.right, s?.bottom, s?.left].map((n) => Math.max(0, Math.min(100, Number(n) || 0)) / 100);
+    const [bt, br, bb, bl] = fr(bv.settings.bleed);
+    const [ct, cr, cb, cl] = fr(bv.settings.crop);
+    const box = { ...box0, x: box0.x - bl * box0.w, y: box0.y - bt * box0.h, w: box0.w * (1 + bl + br), h: box0.h * (1 + bt + bb) };
+    const cut = bt || br || bb || bl || ct || cr || cb || cl
+      ? `, linear-gradient(#000, #000) ${(bl + cl) * box0.w}px ${(bt + ct) * box0.h}px / ${Math.max(0, box0.w * (1 - cl - cr))}px ${Math.max(0, box0.h * (1 - ct - cb))}px no-repeat`
+      : "";
     let mask: string | undefined;
     if (base.shape) mask = shapeMask(base.shape, box.w, box.h);
     else if (base.picture && bv.picture) mask = pictureMask(base.picture, bv.picture);
@@ -1670,7 +1680,11 @@ export class LayerCard extends LitElement {
     } catch {
       /* a transform the browser can't invert here: the clipped layer turns with its base */
     }
-    return { ...box, mask, t, inv };
+    // The base turns around its own anchor point, in its own box.
+    const og = originOf(bv.settings.origin);
+    const ax = box0.x + (box0.w * og.x) / 100;
+    const ay = box0.y + (box0.h * og.y) / 100;
+    return { ...box, mask: mask + cut, composite: cut ? ";-webkit-mask-composite:source-in;mask-composite:intersect" : "", t, inv, ax, ay };
   }
 
   /** Measures each clipped layer's base after rendering; renders again when one moved. */
@@ -1783,10 +1797,8 @@ export class LayerCard extends LitElement {
         // The clipped layer's blend mode goes on the masked group, so it still mixes with the base and everything
         // under it (inside the group it would only have itself to blend with).
         const blend = v.settings.blend_mode && v.settings.blend_mode !== "normal" ? `;mix-blend-mode:${v.settings.blend_mode}` : "";
-        // The base turns around its own anchor point.
-        const og = originOf(this._views[this._clipBase(i)]?.settings.origin);
-        return html`<div class="cm" data-clip=${i} style="left:${m.x}px;top:${m.y}px;width:${m.w}px;height:${m.h}px;z-index:${i + 1};transform-origin:${og.x}% ${og.y}%;transform:${m.t};-webkit-mask:${m.mask};mask:${m.mask}${blend}${v.visible && !v.settings.hidden ? "" : ";display:none"}">
-          <div class="cm-in" style="left:${-m.x}px;top:${-m.y}px;width:${m.pw}px;height:${m.ph}px;transform-origin:${m.x + (m.w * og.x) / 100}px ${m.y + (m.h * og.y) / 100}px;transform:${m.inv}">${inner}</div>
+        return html`<div class="cm" data-clip=${i} style="left:${m.x}px;top:${m.y}px;width:${m.w}px;height:${m.h}px;z-index:${i + 1};transform-origin:${m.ax - m.x}px ${m.ay - m.y}px;transform:${m.t};-webkit-mask:${m.mask};mask:${m.mask}${m.composite}${blend}${v.visible && !v.settings.hidden ? "" : ";display:none"}">
+          <div class="cm-in" style="left:${-m.x}px;top:${-m.y}px;width:${m.pw}px;height:${m.ph}px;transform-origin:${m.ax}px ${m.ay}px;transform:${m.inv}">${inner}</div>
         </div>`;
       }
     }

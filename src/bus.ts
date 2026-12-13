@@ -30,7 +30,7 @@ export interface EditBus extends EventTarget {
   rects: Rect[];
   canvas: { width: number; height: number };
   /** Canvas tool mode: normal handles, Free Transform (Ctrl+T) or Crop (C). */
-  mode: "move" | "transform" | "crop";
+  mode: "move" | "transform" | "crop" | "anchor";
   /** The gradient being edited in the side panel, so the canvas shows its handles. */
   gradEdit?: { index: number; key: GradKey };
   /** Workspace only: show every layer, ignoring visibility conditions. */
