@@ -24,7 +24,7 @@ import { deconstruct } from "./deconstruct";
 import { readPsdFile, readSvgFile, type ImportResult } from "./importfile";
 import { aiEntities, aiPrompt, aiTaskEntities, cleanAiDesign, runAiTask } from "./ai";
 import { areaOf, assetFile, designConfig, designFileName, entitiesIn, exportDesign, parseDesign, renameIds, replaceEntities, slotsFor, suggestEntities, type DesignFile } from "./design";
-import { BUILTIN_TEMPLATES, mergeTemplates, remoteTemplates } from "./templates";
+import { BUILTIN_TEMPLATES, mergeTemplates, remoteTemplates, templatePacks } from "./templates";
 import { BLENDABLE, BLEND_MODES, OUTER_FX, EFFECTS, layerEffects, newEffect, overlayGradient, param, type Effect, type EffectType, type ParamDef } from "./effects";
 
 const fire = (el: HTMLElement, type: string, detail: unknown) =>
@@ -4507,16 +4507,18 @@ export class LayerCardEditor extends LitElement {
             <div class="section-title">Starter designs</div>`
         : nothing}
       <div class="muted">Pick a design, then choose which of your entities it uses. Previews use your own entities.</div>
-      <div class="gallery-grid">
-        ${this._templates.map((t) => {
-          const key = `g:${t.id ?? t.name}`;
-          return html`<button class="design-tile" @click=${() => this._openDesign(t)}>
-            <div class="design-thumb">${this._designThumb(key, this._previewConfig(t, suggestEntities(t.slots, this._hass)))}</div>
-            <b>${t.name}</b>
-            ${t.description ? html`<span class="muted">${t.description}</span>` : nothing}
-          </button>`;
-        })}
-      </div>
+      ${templatePacks(this._templates).map(([pack, list]) => html`
+        ${pack ? html`<div class="section-title">${pack}</div>` : nothing}
+        <div class="gallery-grid">
+          ${list.map((t) => {
+            const key = `g:${t.id ?? t.name}`;
+            return html`<button class="design-tile" @click=${() => this._openDesign(t)}>
+              <div class="design-thumb">${this._designThumb(key, this._previewConfig(t, suggestEntities(t.slots, this._hass)))}</div>
+              <b>${t.name}</b>
+              ${t.description ? html`<span class="muted">${t.description}</span>` : nothing}
+            </button>`;
+          })}
+        </div>`)}
       <div class="actions">
         <button @click=${() => this._pickDesignFile()}>⤒ Open a design file…</button>
         <span class="muted">${this._note || "Made something nice? File › Export shares it as a file, File › Save as my design keeps it here."}</span>

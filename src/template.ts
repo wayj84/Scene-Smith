@@ -13,7 +13,7 @@ const ENTITY = /^(?:states\(\s*['"]([a-z_]+\.[\w]+)['"]\s*\)|([a-z_]+\.[\w]+)(?:
 const FILTER = /^(\w+)(?:\((.*)\))?$/;
 const FILTERS = new Set([
   "round", "unit", "upper", "lower", "title", "default", "ago", "time", "date", "datetime", "number",
-  "multiply", "divide", "add", "subtract", "abs", "map", "replace",
+  "multiply", "divide", "add", "subtract", "abs", "map", "replace", "digit",
 ]);
 
 /** Splits on | outside quotes and brackets. */
@@ -246,6 +246,15 @@ export function renderTemplate(t: string, hass: Hass | undefined, escape = false
           for (let k = 0; k + 1 < list.length; k += 2) if (list[k] === s) hit = list[k + 1];
           if (hit === undefined && list.length % 2 === 1) hit = list[list.length - 1];
           if (hit !== undefined) v = hit;
+          break;
+        }
+        case "digit": {
+          // One digit of the whole number, counted from the right (0 = units): for nixie tubes and
+          // odometers, one layer per digit. Places past the number's start are blank.
+          if (!isFinite(n)) break;
+          const ds = String(Math.round(Math.abs(n)));
+          const k = Math.max(0, Math.floor(Number(a0) || 0));
+          v = k < ds.length ? ds[ds.length - 1 - k] : "";
           break;
         }
         case "replace":

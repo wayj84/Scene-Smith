@@ -72,6 +72,12 @@ Photoshop-style editor that fills the window:
 
 **Starter designs:** an empty card opens a gallery of ready-made designs (room photo with status pills, music player, weather, blinds, cameras and security), also in **+ Add › Starter design** and the Card tab. Previews use your own entities. Pick one, check which of your entities it uses (it suggests them) and add your own photos; optional entities left empty leave their layers out. On a card that has layers already, a design goes on top in its own folder, or replaces the card. New designs come from the repository's [templates](templates/) folder without a card update.
 
+**Cold War control panel pack:** five starter designs drawn as vintage hardware: a climate station, a lighting board,
+a perimeter annunciator, a presence radar and a power console. Needles follow your sensors, nixie tubes glow with
+your numbers, lamps light, switches flip and the alarm's arm switch has a red cover to lift first.
+
+<img src="docs/images/coldwar-climate.jpg" width="49%"> <img src="docs/images/coldwar-radar.jpg" width="49%">
+
 **Design files:** **⤓ Export design** in the Card tab saves the whole card in one file, with the pictures and videos you uploaded to Home Assistant packed inside. **⤒ Import design** opens one on any Home Assistant: it asks which entities to use and uploads the pictures again. A plain Layer Card YAML-as-JSON config opens too.
 
 **Video:** **+ Add › Video** plays a file or link (MP4, WebM, transparent WebM too), a video you upload to Home Assistant's media, YouTube, a camera entity (Home Assistant's own stream, which is how RTSP cameras get in: browsers can't play `rtsp://`) or a WebRTC/go2rtc page. Loop or play once, sound, controls, tap to play or pause, play only while conditions pass, trim, speed, fit and a poster. **Green screen** makes green, blue or red see-through. Videos pause off screen. The card and any layer can have a video background too.
@@ -224,6 +230,7 @@ Text layers (and picture and video addresses) can show live values. The card wor
 | `{{ sensor.next_alarm \| datetime }}` | A date and time from a state |
 | `{{ sensor.power \| number(1) }}` | A number in your language: 1,234.5 or 1.234,5 |
 | `{{ sensor.power \| divide(1000) \| round(2) }} kW` | Maths: `multiply`, `divide`, `add`, `subtract`, `abs` |
+| `{{ sensor.temp \| multiply(10) \| digit(1) }}` | One digit of the whole number, counted from the right (0 = units), blank past the number's start: one layer per nixie tube or odometer wheel |
 | `{{ cover.garage \| map('open', 'Open!', 'closed', 'Shut') }}` | Other words for states (a last odd value is the fallback) |
 | `{{ sensor.x \| round(1) \| unit }}`, `upper`, `lower`, `title`, `default('n/a')`, `replace('a', 'b')` | As before |
 
