@@ -1074,3 +1074,45 @@ test("a slider on a slow speaker sends one volume at a time and always the last 
   assert.equal(r.calls.at(-1), 0.8);
   await page.close();
 });
+
+test("switches, buttons and choices show the tap at once and send one call at a time, last tap wins", async () => {
+  const page = await mount(
+    { layers: [
+      { name: "Sw", control: { type: "toggle", entity: "switch.fan" }, x: 0, y: 0, width: 30, height: 20 },
+      { name: "Btn", control: { type: "button", entity: "light.lamp", text: "Lamp" }, x: 40, y: 0, width: 30, height: 20 },
+      { name: "Pick", control: { type: "select", entity: "input_select.mode", style: "pill" }, x: 0, y: 50, width: 100, height: 20 },
+    ] },
+    [["switch.fan", "off"], ["light.lamp", "off"], ["input_select.mode", "Home", { options: ["Home", "Away", "Night"] }]],
+  );
+  await page.evaluate(() => {
+    window.inflight = 0;
+    window.maxInflight = 0;
+    (window.card._hass ?? window.card.hass).callService = async (domain, service, data) => {
+      window.calls.push({ domain, service, data });
+      window.inflight++;
+      window.maxInflight = Math.max(window.maxInflight, window.inflight);
+      await new Promise((r) => setTimeout(r, 400));
+      window.inflight--;
+    };
+  });
+  const card = page.locator("layer-card");
+  const sw = card.locator('[role="switch"]');
+  // Three quick taps: on, off, on. It shows on at once, and ends on.
+  await sw.click();
+  assert.equal(await sw.getAttribute("aria-checked"), "true");
+  await sw.click();
+  await sw.click();
+  assert.equal(await sw.getAttribute("aria-checked"), "true");
+  await card.locator("button.btn").click();
+  assert.match(await card.locator("button.btn").getAttribute("class"), /\bon\b/);
+  await card.locator('[role="radio"]', { hasText: "Night" }).click();
+  assert.equal(await card.locator('[role="radio"]', { hasText: "Night" }).getAttribute("aria-checked"), "true");
+  await page.waitForTimeout(1500);
+  const r = await page.evaluate(() => ({ calls: window.calls.map((c) => `${c.domain}.${c.service}:${c.data.entity_id}${c.data.option ? `=${c.data.option}` : ""}`), max: window.maxInflight }));
+  const fan = r.calls.filter((c) => c.endsWith("switch.fan"));
+  assert.ok(fan.length <= 2, `few switch calls: ${fan}`);
+  assert.equal(fan.at(-1), "homeassistant.turn_on:switch.fan");
+  assert.ok(r.calls.includes("homeassistant.turn_on:light.lamp"));
+  assert.ok(r.calls.includes("input_select.select_option:input_select.mode=Night"));
+  await page.close();
+});

@@ -11,7 +11,9 @@ interface Target {
   on: boolean;
   /** Sends a new value; resolves once Home Assistant has handled it, where the caller can tell. */
   set: (v: number) => unknown;
-  toggle: () => void;
+  toggle: () => unknown;
+  /** Turns it on or off outright (not a toggle), so repeated taps can't cancel each other out. */
+  setOn: (on: boolean) => unknown;
 }
 
 const num = (v: unknown, d: number) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -24,12 +26,21 @@ export function controlTarget(c: ControlConfig, st: HassEntity | undefined, call
   const a = st.attributes ?? {};
   const on = !["off", "closed", "idle", "paused", "standby", "unavailable", "unknown", "locked"].includes(st.state);
   const toggle = () => {
-    if (domain === "media_player") call("media_player", "media_play_pause", { entity_id: id });
-    else if (domain === "cover") call("cover", "toggle", { entity_id: id });
-    else if (domain === "lock") call("lock", on ? "lock" : "unlock", { entity_id: id });
-    else call("homeassistant", "toggle", { entity_id: id });
+    if (domain === "media_player") return call("media_player", "media_play_pause", { entity_id: id });
+    if (domain === "cover") return call("cover", "toggle", { entity_id: id });
+    if (domain === "lock") return call("lock", on ? "lock" : "unlock", { entity_id: id });
+    return call("homeassistant", "toggle", { entity_id: id });
   };
-  const base = { on, toggle };
+  const setOn = (want: boolean) => {
+    const e = { entity_id: id };
+    if (domain === "media_player") return st.state === "off" ? call("media_player", want ? "turn_on" : "turn_off", e) : call("media_player", want ? "media_play" : "media_pause", e);
+    if (domain === "cover") return call("cover", want ? "open_cover" : "close_cover", e);
+    if (domain === "valve") return call("valve", want ? "open_valve" : "close_valve", e);
+    if (domain === "lock") return call("lock", want ? "unlock" : "lock", e);
+    if (domain === "vacuum") return call("vacuum", want ? "start" : "return_to_base", e);
+    return call("homeassistant", want ? "turn_on" : "turn_off", e);
+  };
+  const base = { on, toggle, setOn };
   const attr = c.attribute;
   if (domain === "light" && (!attr || attr === "brightness"))
     return { ...base, value: on ? Math.round((num(a.brightness, 0) / 255) * 100) : 0, min: 0, max: 100, step: c.step ?? 1, unit: "%",
@@ -77,7 +88,7 @@ export function controlChoices(
   c: ControlConfig,
   st: HassEntity | undefined,
   call: (domain: string, service: string, data: Record<string, unknown>) => void,
-): { options: string[]; current: string; pick: (o: string) => void } | undefined {
+): { options: string[]; current: string; pick: (o: string) => unknown } | undefined {
   if (!st) return undefined;
   const id = st.entity_id;
   const domain = id.split(".")[0];
@@ -85,7 +96,7 @@ export function controlChoices(
   const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
   let options: string[] = [];
   let current = st.state;
-  let pick: (o: string) => void = () => undefined;
+  let pick: (o: string) => unknown = () => undefined;
   if (domain === "input_select" || domain === "select") {
     options = list(a.options);
     pick = (o) => call(domain, "select_option", { entity_id: id, option: o });
@@ -130,6 +141,8 @@ export class LayerCardControl extends LitElement {
     hass: { attribute: false },
     editing: { type: Boolean },
     _drag: { state: true },
+    _want: { state: true },
+    _choice: { state: true },
   };
 
   config!: ControlConfig;
@@ -137,6 +150,76 @@ export class LayerCardControl extends LitElement {
   /** While editing the card, the control doesn't change anything (so dragging moves the layer). */
   editing = false;
   private _drag?: number;
+  /** On or off as tapped, shown at once until Home Assistant reports it. */
+  private _want?: boolean;
+  /** The choice picked, shown at once until Home Assistant reports it. */
+  private _choice?: string;
+  private _gates = new Map<string, { busy: boolean; next?: () => unknown }>();
+
+  /**
+   * One call of a kind at a time, newest wins: a tap while one is still on its way waits and replaces any
+   * other waiting one, so slow devices never build a queue and always end up where the last tap said.
+   */
+  private _latest(key: string, fn: () => unknown): void {
+    let g = this._gates.get(key);
+    if (!g) this._gates.set(key, (g = { busy: false }));
+    if (g.busy) {
+      g.next = fn;
+      return;
+    }
+    g.busy = true;
+    const started = performance.now();
+    let done = false;
+    const gate = g;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      window.setTimeout(() => {
+        gate.busy = false;
+        const n = gate.next;
+        gate.next = undefined;
+        if (n) this._latest(key, n);
+      }, Math.max(0, 80 - (performance.now() - started)));
+    };
+    const r = fn();
+    if (r && typeof (r as Promise<unknown>).then === "function") {
+      (r as Promise<unknown>).then(finish, finish);
+      window.setTimeout(finish, 2000);
+    } else finish();
+  }
+
+  /** Clears a shown-early value once Home Assistant agrees, or after a while if it never does. */
+  private _expire(which: "_want" | "_choice", v: unknown): void {
+    window.setTimeout(() => {
+      if (this[which] === v && !this._gates.get(which)?.busy) (this as unknown as Record<string, unknown>)[which] = undefined;
+    }, 6000);
+  }
+
+  protected willUpdate(changed: Map<string, unknown>): void {
+    if (!changed.has("hass")) return;
+    const st = this.hass?.states?.[this.config?.entity];
+    if (this._want !== undefined && !this._gates.get("_want")?.busy && !this._gates.get("_want")?.next) {
+      const on = this.config?.type === "button" ? this._buttonOn(st) : this._target?.on;
+      if (on === this._want) this._want = undefined;
+    }
+    if (this._choice !== undefined && !this._gates.get("_choice")?.busy) {
+      const ch = this.config?.type === "select" ? controlChoices(this.config, st, () => undefined) : undefined;
+      if (ch?.current === this._choice) this._choice = undefined;
+    }
+  }
+
+  /** Switch the entity on or off as tapped: shown now, sent one at a time. */
+  private _flip(now: boolean): void {
+    const want = !(this._want ?? now);
+    this._want = want;
+    this._latest("_want", () => this._target?.setOn(want));
+    this._expire("_want", want);
+  }
+
+  private _buttonOn(st: HassEntity | undefined): boolean {
+    const c = this.config;
+    return !!st && !["off", "closed", "idle", "paused", "standby", "unavailable", "unknown", "locked", "not_home"].includes(st.state) && !/^(scene|script|button|input_button)\./.test(c.entity);
+  }
   /** The pointer that is dragging; only a held button moves the control. */
   private _pointer?: number;
   private _lastSend = 0;
@@ -222,7 +305,7 @@ export class LayerCardControl extends LitElement {
     if (!t) return;
     e.stopPropagation();
     if (this.config.type === "toggle") {
-      t.toggle();
+      this._flip(t.on);
       return;
     }
     e.preventDefault();
@@ -324,7 +407,7 @@ export class LayerCardControl extends LitElement {
       if (e.key === " " || e.key === "Enter") {
         e.preventDefault();
         e.stopPropagation();
-        t.toggle();
+        this._flip(t.on);
       }
       return;
     }
@@ -385,7 +468,7 @@ export class LayerCardControl extends LitElement {
     if (domain === "scene" || domain === "script") this._call(domain, "turn_on", { entity_id: c.entity });
     else if (domain === "button" || domain === "input_button") this._call(domain, "press", { entity_id: c.entity });
     else if (domain === "automation") this._call("automation", "trigger", { entity_id: c.entity });
-    else this._target?.toggle();
+    else if (this._target) this._flip(this._buttonOn(this.hass?.states?.[c.entity]));
   };
 
   private _icon(icon: string | undefined) {
@@ -408,7 +491,7 @@ export class LayerCardControl extends LitElement {
     const ic = this._icon(c.icon);
     if (c.type === "button") {
       if (!st && !c.action) return html`<div class="msg">Pick an entity or an action</div>`;
-      const on = !!st && !["off", "closed", "idle", "paused", "standby", "unavailable", "unknown", "locked", "not_home"].includes(st.state) && !/^(scene|script|button|input_button)\./.test(c.entity);
+      const on = this._want ?? this._buttonOn(st);
       const text = c.text ?? (st ? String(st.attributes?.friendly_name ?? c.entity) : "");
       return html`<button class="hit btn s-${style} ${on ? "on" : ""}" style=${vars} @pointerdown=${this._stop} @click=${this._press}
         tabindex=${this.editing ? "-1" : "0"} aria-label=${io || !text ? this._name() : nothing} aria-pressed=${st && !c.action && /^(light|switch|fan|input_boolean|siren|humidifier)\./.test(c.entity) ? (on ? "true" : "false") : nothing}>
@@ -419,7 +502,13 @@ export class LayerCardControl extends LitElement {
       const ch = controlChoices(c, st, this._call);
       if (!ch) return html`<div class="msg">${c.entity ? `${c.entity} not found` : "Pick an entity"}</div>`;
       if (!ch.options.length) return html`<div class="msg">${c.entity} has no options to pick from</div>`;
-      const pick = (o: string) => !this.editing && ch.pick(o);
+      const pick = (o: string) => {
+        if (this.editing) return;
+        this._choice = o;
+        this._latest("_choice", () => ch.pick(o));
+        this._expire("_choice", o);
+      };
+      ch.current = this._choice ?? ch.current;
       if (style === "dropdown")
         return html`<select class="hit dd" style=${vars} ?disabled=${this.editing} @pointerdown=${this._stop} aria-label=${this._name()}
           @change=${(e: Event) => pick((e.target as HTMLSelectElement).value)}>
@@ -436,11 +525,12 @@ export class LayerCardControl extends LitElement {
     const label = `${Math.round(value * 10) / 10}${t.unit}`;
     const handlers = { down: this._down, move: this._move, up: this._up };
     if (c.type === "toggle") {
-      return html`<div class="hit toggle s-${style} ${t.on ? "on" : ""}" @pointerdown=${handlers.down} @keydown=${this._key}
+      const on = this._want ?? t.on;
+      return html`<div class="hit toggle s-${style} ${on ? "on" : ""}" @pointerdown=${handlers.down} @keydown=${this._key}
           tabindex=${this.editing ? "-1" : "0"} aria-label=${this._name()}
-          style=${vars} role="switch" aria-checked=${t.on ? "true" : "false"}>
-        ${style === "label" && !io ? html`<span class="tl">${t.on ? "ON" : "OFF"}</span>` : nothing}
-        ${style === "checkbox" ? html`<div class="box">${io && c.icon ? ic : t.on ? "✓" : ""}</div>` : html`<div class="knobdot">${io ? ic : nothing}</div>`}
+          style=${vars} role="switch" aria-checked=${on ? "true" : "false"}>
+        ${style === "label" && !io ? html`<span class="tl">${on ? "ON" : "OFF"}</span>` : nothing}
+        ${style === "checkbox" ? html`<div class="box">${io && c.icon ? ic : on ? "✓" : ""}</div>` : html`<div class="knobdot">${io ? ic : nothing}</div>`}
       </div>`;
     }
     if (c.type === "stepper") {
