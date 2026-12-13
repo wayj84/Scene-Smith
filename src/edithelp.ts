@@ -52,3 +52,22 @@ export function applyChange(target: LayerConfig, before: LayerConfig, after: Lay
   }
   return t as unknown as LayerConfig;
 }
+
+/** The state that means "active" for an entity's domain: what a new State's condition starts with. */
+export function activeState(entity: string): string {
+  const domain = entity.split(".")[0];
+  const map: Record<string, string> = {
+    media_player: "playing", cover: "open", lock: "unlocked", person: "home", device_tracker: "home",
+    alarm_control_panel: "armed_away", vacuum: "cleaning", climate: "heat", water_heater: "on", sun: "above_horizon",
+    lawn_mower: "mowing", valve: "open", timer: "active", update: "on",
+  };
+  return map[domain] ?? "on";
+}
+
+/** Rich text without any per-paragraph alignment, so the layer's own Align applies to every line. */
+export function stripAlign(content: string | undefined): string | undefined {
+  if (!content || !/text-align/i.test(content)) return content;
+  return content
+    .replace(/\s*text-align\s*:\s*[a-z-]+\s*;?/gi, "")
+    .replace(/\sstyle=(["'])\s*\1/gi, "");
+}

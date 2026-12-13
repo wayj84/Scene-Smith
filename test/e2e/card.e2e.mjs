@@ -936,3 +936,97 @@ test("a clipping mask follows a cropped base, finished crops included", async ()
   assert.deepEqual(await page.evaluate(() => window.errors), []);
   await page.close();
 });
+
+test("duplicate puts the copy in the exact same spot; a new state starts from the entity's active state", async () => {
+  const page = await mount({ design: { width: 400, height: 400 }, layers: [{ name: "Arm", entity: "media_player.deck", shape: { type: "rectangle" }, x: 12, y: 34, width: 20, height: 30, rotation: 15 }] }, []);
+  const ws = await openWorkspace(page);
+  const ed = ws.locator("layer-card-editor");
+  await ed.getByText("Arm", { exact: true }).first().click();
+  await ed.locator('button[title="Duplicate (Ctrl+D)"]').click();
+  let ls;
+  for (let k = 0; k < 20 && (ls?.length ?? 0) < 2; k++) {
+    ls = (await wsConfig(ws)).layers;
+    if (ls.length < 2) await page.waitForTimeout(100);
+  }
+  assert.equal(ls.length, 2);
+  for (const l of ls) assert.deepEqual([l.x, l.y, l.width, l.height, l.rotation], [12, 34, 20, 30, 15]);
+  await ed.locator(".tabs button", { hasText: "When" }).first().click();
+  await ed.getByRole("button", { name: "+ Add state" }).click();
+  let o;
+  for (let k = 0; k < 20 && !o; k++) {
+    const c = await wsConfig(ws);
+    o = c.layers.find((l) => l.overrides?.length)?.overrides[0];
+    if (!o) await page.waitForTimeout(100);
+  }
+  assert.deepEqual(o.conditions, [{ condition: "state", entity: "media_player.deck", state: "playing" }]);
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});
+
+test("an entity link can be narrowed to one device's entities", async () => {
+  const page = await mount({ design: { width: 400, height: 400 }, layers: [{ name: "Arm", shape: { type: "rectangle" }, rotation: { entity: "sensor.deck_level" } }] },
+    [["sensor.deck_level", "3"], ["media_player.deck", "playing"], ["light.lamp", "on"]]);
+  await page.evaluate(() => {
+    const h = { ...window.card.hass, devices: { d1: { name: "Turntable" }, d2: { name: "Lamp" } },
+      entities: { "sensor.deck_level": { device_id: "d1" }, "media_player.deck": { device_id: "d1" }, "light.lamp": { device_id: "d2" } } };
+    window.card.hass = h;
+  });
+  const ws = await openWorkspace(page);
+  const ed = ws.locator("layer-card-editor");
+  await ed.getByText("Arm", { exact: true }).first().click();
+  await ed.locator(".tabs button", { hasText: "Layer" }).first().click();
+  const bind = ed.locator(".binding").first();
+  await bind.waitFor();
+  const dev = bind.locator("select").first();
+  // The device of the linked entity is picked already, so only its entities are offered.
+  assert.equal(await dev.inputValue(), "d1");
+  const opts = () => bind.locator("datalist option").evaluateAll((o) => o.map((x) => x.value).sort());
+  assert.deepEqual(await opts(), ["media_player.deck", "sensor.deck_level"]);
+  await dev.selectOption("d2");
+  await page.waitForTimeout(100);
+  assert.deepEqual(await opts(), ["light.lamp"]);
+  await dev.selectOption("");
+  await page.waitForTimeout(100);
+  assert.ok((await opts()).length >= 3);
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});
+
+test("text Align and In the box work over paragraph alignment, auto height and lock scale", async () => {
+  const page = await mount({ design: { width: 400, height: 400 }, layers: [
+    { name: "Para", text: { content: '<div style="text-align: left">Hello</div><div>World</div>', size: 20 }, x: 0, y: 0, width: 50, height: "auto" },
+    { name: "Locked", text: { content: "Hi", size: 20, align: "right", valign: "bottom" }, x: 0, y: 50, width: 50, height: 25, lock_scale: { width: 200, height: 100 } },
+  ] }, []);
+  // Lock scale keeps the text's own box: it sits bottom right.
+  const lock = await page.evaluate(() => {
+    const t = window.card.shadowRoot.querySelectorAll(".text")[1];
+    const L = t.closest(".layer").getBoundingClientRect();
+    const r = document.createRange();
+    r.selectNodeContents(t);
+    const b = r.getBoundingClientRect();
+    return [Math.round(L.right - b.right), Math.round(L.bottom - b.bottom)];
+  });
+  assert.ok(lock[0] <= 1 && lock[1] <= 4, `lock scale text at ${lock}`);
+  const ws = await openWorkspace(page);
+  const ed = ws.locator("layer-card-editor");
+  await ed.getByText("Para", { exact: true }).first().click();
+  await ed.locator(".tabs button", { hasText: "Text" }).first().click();
+  await ed.locator('.align-row button[title="Right"]').click();
+  let t;
+  for (let k = 0; k < 20 && t?.align !== "right"; k++) {
+    t = (await wsConfig(ws)).layers[0].text;
+    if (t.align !== "right") await page.waitForTimeout(100);
+  }
+  assert.equal(t.content, "<div>Hello</div><div>World</div>");
+  // An auto-height box gets room to move the text in.
+  await ed.locator('.align-row button[title="Bottom"]').click();
+  let l;
+  for (let k = 0; k < 20 && l?.text.valign !== "bottom"; k++) {
+    l = (await wsConfig(ws)).layers[0];
+    if (l.text.valign !== "bottom") await page.waitForTimeout(100);
+  }
+  assert.equal(l.text.valign, "bottom");
+  assert.match(String(l.height), /%$/);
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});
