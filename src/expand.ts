@@ -1,4 +1,5 @@
 import { bus, emit } from "./bus";
+import { mayHoldPicture, readTransfer, type Dropped } from "./dropimport";
 import type { Hass, LayerCardConfig } from "./types";
 import { designFor, pageHeight, pageWidth } from "./layout";
 import { analysePerformance } from "./perf";
@@ -61,6 +62,10 @@ const STYLE = `
 .lc-ws .tools button.on { background: #555; border-color: #666; }
 .lc-ws .view { position: relative; overflow: hidden; background: #262626; }
 .lc-ws .view > layer-card { position: absolute; inset: 0; color: var(--primary-text-color, #212121); font-size: 14px; }
+.lc-ws .drop-hint { position: absolute; inset: 8px; z-index: 50; display: none; align-items: center; justify-content: center; pointer-events: none;
+  border: 2px dashed #4aa3ff; border-radius: 10px; background: rgba(40,110,200,.18); }
+.lc-ws .drop-hint span { background: rgba(20,20,20,.85); color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 15px; }
+.lc-ws .view.dropping .drop-hint { display: flex; }
 .lc-ws .view.hand, .lc-ws .view.hand * { cursor: grab !important; }
 .lc-ws .view.panning, .lc-ws .view.panning * { cursor: grabbing !important; }
 .lc-ws .view.zoom, .lc-ws .view.zoom * { cursor: zoom-in !important; }
@@ -399,6 +404,50 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
     const r = view.getBoundingClientRect();
     return [e.clientX - r.left, e.clientY - r.top] as const;
   };
+
+  // ---------- pictures dragged in from anywhere ----------
+  const hint = document.createElement("div");
+  hint.className = "drop-hint";
+  hint.innerHTML = "<span>Drop to add as a picture layer</span>";
+  view.appendChild(hint);
+  let dragDepth = 0;
+  const outside = (e: DragEvent) => mayHoldPicture(e.dataTransfer) && !(e.dataTransfer?.types ?? []).includes("text/x-layer-card");
+  const endDrag = () => {
+    dragDepth = 0;
+    view.classList.remove("dropping");
+  };
+  dialog.addEventListener("dragenter", (e) => {
+    if (!outside(e)) return;
+    dragDepth++;
+    view.classList.add("dropping");
+  });
+  dialog.addEventListener("dragleave", () => {
+    if (--dragDepth <= 0) endDrag();
+  });
+  dialog.addEventListener("dragover", (e) => {
+    if (!outside(e)) return;
+    // Text boxes take dropped text as usual.
+    const t = e.composedPath()[0] as HTMLElement | undefined;
+    if (t && /^(INPUT|TEXTAREA)$/.test(t.tagName) && t.getAttribute("type") !== "file") return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+  });
+  dialog.addEventListener("drop", (e) => {
+    endDrag();
+    if (e.defaultPrevented || !outside(e)) return;
+    const items = readTransfer(e.dataTransfer);
+    e.preventDefault();
+    const ed = editor as (WorkEditor & { importDropped?: (i: Dropped[], at?: { x: number; y: number }) => Promise<void> }) | undefined;
+    if (!items.length || !ed?.importDropped) return;
+    // Centred where it was dropped, when that is on the canvas.
+    const cv = card?.shadowRoot?.querySelector(".canvas") as HTMLElement | null;
+    const r = cv?.getBoundingClientRect();
+    const at = r && r.width && r.height && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom
+      ? { x: ((e.clientX - r.left) * 100) / r.width, y: ((e.clientY - r.top) * 100) / r.height }
+      : undefined;
+    void ed.importDropped(items, at);
+  });
+  window.addEventListener("dragend", endDrag);
 
   // Hand and zoom take the pointer before the layer handles see it.
   let pan: { x: number; y: number; id: number } | undefined;
@@ -768,6 +817,7 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
   window.addEventListener("keydown", down, true);
   window.addEventListener("keyup", up, true);
   cleanup = () => {
+    window.removeEventListener("dragend", endDrag);
     window.removeEventListener("keydown", down, true);
     window.removeEventListener("keyup", up, true);
     b.removeEventListener("select", onSelect);

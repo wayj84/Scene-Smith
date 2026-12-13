@@ -15,6 +15,24 @@ The Cold War control panel pack: five starter designs drawn as vintage hardware,
 - Text in any Google font now uses the font's real weights: thin and bold no longer fall back to faked ones.
 - Designs can name a `pack`; the gallery shows each pack under its own heading.
 
+## 1.3.0
+
+Drag pictures in from anywhere, and remove picture backgrounds.
+
+- **✂ Remove background** on a picture layer's Picture tab. Three ways, with a before and after preview on a see-through checkerboard:
+  - *Auto: anything*: an AI cut-out (BiRefNet lite, MIT) that suits objects, devices, furniture, logos and people. Downloads 115 MB the first time.
+  - *Auto: people and pets*: a fast portrait cut-out (MODNet, Apache-2.0). Downloads 26 MB the first time.
+  - *Solid colour*: takes out the colour around the edge, for plain backgrounds. Instant and works offline, with a tolerance slider and an option to keep the same colour inside the subject.
+  The AI runs in your browser, so the picture never leaves it. The tool (Transformers.js) loads from cdn.jsdelivr.net and the models from huggingface.co. "Use this" uploads the cut-out as a PNG to Home Assistant and swaps it in, and Undo brings the old picture back. The last method you used is remembered.
+
+- Drop picture files from the desktop, Explorer, Finder, Photos or any other app onto the workspace, or drag a picture straight out of a web page. Each becomes a picture layer centred where you let go, sized to fit. Several at once are added together in one undo step.
+- Ctrl+V pastes a copied picture (a screenshot, a picture copied in a browser or an image editor) as a picture layer. Copied layers still paste as before. Edit › Paste reads pictures from the clipboard too, where the browser allows it.
+- Drop a picture onto any picture field (picture layer, backgrounds) to upload it and fill the field.
+- Pictures are uploaded to Home Assistant. WebP, AVIF, SVG, BMP and the like become PNG, and pictures over 4096 px or 10 MB are made smaller, because Home Assistant's upload takes only PNG, JPEG and GIF up to 10 MB. GIFs stay animated.
+- A picture from a site that won't let other pages copy it is linked by its address instead, and the editor says so. Pictures already on your Home Assistant are linked as a path, so they work from remote access too.
+- Dropping a PSD opens the Photoshop import, and a design file (.json) opens the design import.
+- File › Picture can pick several pictures at once.
+
 ## 1.2.2
 
 - Pinch to zoom in the workspace is smooth: the spot between your fingers stays under them. Zooming used a slightly different placement than drawing, so once the canvas grew taller than the screen it jumped about.

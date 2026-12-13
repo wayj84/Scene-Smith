@@ -214,7 +214,7 @@ function blobToDataUrl(b: Blob): Promise<string> {
   });
 }
 
-async function fetchLocal(url: string, hass: Fetcher): Promise<Blob> {
+export async function fetchLocal(url: string, hass: Fetcher): Promise<Blob> {
   let path = url;
   if (url.startsWith("media-source://")) {
     if (!hass.callWS) throw new Error("no connection");
