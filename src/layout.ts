@@ -44,6 +44,32 @@ export function inScene(l: LayerConfig, scene: string | undefined): LayerConfig 
   return g ? ({ ...l, ...g } as LayerConfig) : l;
 }
 
+/** Settings a state (conditional override) can hold, and which editing it routes there. */
+export const STATE_KEYS = [
+  "x", "y", "width", "height", "rotation", "opacity", "hidden", "background", "background_gradient", "background_image", "background_opacity",
+  "color", "tint", "effects", "shadow", "blur", "backdrop_blur", "blend_mode", "radius", "mask", "skew_x", "skew_y", "warp", "crop",
+  "transition", "animation", "origin", "font", "font_scale", "auto_color", "text_shadow", "interactive", "overflow", "css",
+] as const;
+
+/** While a layer's state is being edited, changes to what a state can hold go into that state. */
+export function routeRule(l: LayerConfig | undefined, patch: Partial<LayerConfig>, rule: number | undefined): Partial<LayerConfig> {
+  if (rule === undefined || rule < 0 || !l?.overrides?.[rule]) return patch;
+  const own: Record<string, unknown> = {};
+  const rest: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(patch)) ((STATE_KEYS as readonly string[]).includes(k) ? own : rest)[k] = v;
+  if (!Object.keys(own).length) return patch;
+  const set = { ...(l.overrides[rule].set ?? {}), ...own } as Record<string, unknown>;
+  for (const k of Object.keys(set)) if (set[k] === undefined) delete set[k];
+  const overrides = l.overrides.map((o, j) => (j === rule ? { ...o, set: set as LayerSettings } : o));
+  return { ...rest, overrides } as Partial<LayerConfig>;
+}
+
+/** The layer as one of its states sees it: the state's settings over the layer's own. */
+export function inRule(l: LayerConfig, rule: number | undefined): LayerConfig {
+  const o = rule !== undefined && rule >= 0 ? l.overrides?.[rule] : undefined;
+  return o?.set ? ({ ...l, ...o.set } as LayerConfig) : l;
+}
+
 /** The design size for a layout (its own, or the card's). */
 export function designFor(c: LayerCardConfig, layout: string | undefined): LayerCardConfig["design"] {
   const own = layout ? c.layouts?.find((x) => x.id === layout)?.design : undefined;

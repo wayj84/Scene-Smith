@@ -608,3 +608,184 @@ test("remove background: solid colour and the AI cut-out make a transparent PNG 
   assert.deepEqual(await page.evaluate(() => window.errors), []);
   await page.close();
 });
+
+/** Opens the workspace editor for the mounted card. */
+async function openWorkspace(page) {
+  await page.evaluate(async () => {
+    const ed = await customElements.get("layer-card").getConfigElement();
+    ed.hass = window.card._hass ?? window.card.hass;
+    ed.setConfig(JSON.parse(window.card.configJson));
+    document.body.appendChild(ed);
+  });
+  await page.locator("layer-card-editor").locator("button.edit-btn").click();
+  const ws = page.locator("dialog.lc-ws");
+  await ws.waitFor();
+  await ws.locator("layer-card-overlay").waitFor();
+  return ws;
+}
+const wsConfig = (ws) => ws.locator("layer-card-editor").evaluate((e) => JSON.parse(JSON.stringify(e._config)));
+const busSel = (page) => page.evaluate(() => window.__layerCardBus.selected);
+const boxCentre = async (ws, i) => {
+  const b = await ws.locator(`layer-card-overlay .box[data-i="${i}"]`).boundingBox();
+  return [b.x + b.width / 2, b.y + b.height / 2];
+};
+
+test("a locked layer lets clicks through to the layer under it, even while it is selected", async () => {
+  const page = await mount(
+    {
+      design: { width: 800, height: 400 },
+      layers: [
+        { name: "Under", shape: { type: "rectangle", fill: "blue" }, x: 10, y: 10, width: 60, height: 60 },
+        { name: "Glass", shape: { type: "rectangle", fill: "#ffffff40" }, x: 0, y: 0, width: 100, height: 100, locked: true },
+      ],
+    },
+    [],
+  );
+  const ws = await openWorkspace(page);
+  await ws.locator("layer-card-editor").getByText("Glass", { exact: true }).first().click();
+  await page.waitForFunction(() => window.__layerCardBus.selected === 1);
+  const [x, y] = await boxCentre(ws, 0);
+  await page.mouse.click(x, y);
+  await page.waitForFunction(() => window.__layerCardBus.selected === 0);
+  assert.equal(await busSel(page), 0);
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});
+
+test("a selected folder gets a box that moves and scales everything in it", async () => {
+  const page = await mount(
+    {
+      design: { width: 800, height: 400 },
+      layers: [
+        { name: "Group", id: "g", folder: {} },
+        { name: "A", parent: "g", shape: { type: "rectangle", fill: "red" }, x: 10, y: 10, width: 10, height: 20 },
+        { name: "B", parent: "g", text: { content: "Hi", size: 20 }, x: 30, y: 30, width: 20, height: 20 },
+      ],
+    },
+    [],
+  );
+  const ws = await openWorkspace(page);
+  await ws.locator("layer-card-editor").getByText("Group", { exact: true }).first().click();
+  const box = ws.locator('layer-card-overlay .box.folder[data-i="0"]');
+  await box.waitFor();
+  const b = await box.boundingBox();
+  // Move: drag the folder's box by a tenth of the canvas width.
+  const canvas = await ws.locator("layer-card-overlay .overlay").boundingBox();
+  const dx = canvas.width / 10;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2 + dx / 2, b.y + b.height / 2, { steps: 3 });
+  await page.mouse.move(b.x + b.width / 2 + dx, b.y + b.height / 2, { steps: 3 });
+  await page.mouse.up();
+  let c = await wsConfig(ws);
+  assert.ok(Math.abs(c.layers[1].x - 20) < 1.5, `A moved: ${c.layers[1].x}`);
+  assert.ok(Math.abs(c.layers[2].x - 40) < 1.5, `B moved: ${c.layers[2].x}`);
+  assert.equal(c.layers[0].x, undefined, "the folder itself has no place");
+  // Scale: drag the bottom-right handle out to double the box.
+  const se = await ws.locator('layer-card-overlay .box.folder[data-i="0"] .handle.se').boundingBox();
+  const b2 = await box.boundingBox();
+  await page.mouse.move(se.x + se.width / 2, se.y + se.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(se.x + se.width / 2 + b2.width / 2, se.y + se.height / 2 + b2.height / 2, { steps: 3 });
+  await page.mouse.move(se.x + se.width / 2 + b2.width, se.y + se.height / 2 + b2.height, { steps: 3 });
+  await page.mouse.up();
+  c = await wsConfig(ws);
+  assert.ok(Math.abs(c.layers[1].width - 20) < 2, `A scaled: ${c.layers[1].width}`);
+  assert.ok(Math.abs(c.layers[2].width - 40) < 3, `B scaled: ${c.layers[2].width}`);
+  assert.ok(c.layers[2].text.size > 30, `text scaled: ${c.layers[2].text.size}`);
+  assert.ok(Math.abs(c.layers[1].x - 20) < 1.5, `top-left corner stays: ${c.layers[1].x}`);
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});
+
+test("states: edit one on the canvas, then the layer animates into it when the entity changes", async () => {
+  const page = await mount(
+    {
+      design: { width: 800, height: 400 },
+      layers: [
+        {
+          name: "Door", shape: { type: "rectangle", fill: "grey" }, x: 10, y: 10, width: 20, height: 40,
+          overrides: [{ name: "Open", conditions: [{ condition: "state", entity: "binary_sensor.door", state: "on" }], set: { transition: { duration: 600, easing: "ease-in-out" } } }],
+        },
+      ],
+    },
+    [["binary_sensor.door", "off"]],
+  );
+  const ws = await openWorkspace(page);
+  const ed = ws.locator("layer-card-editor");
+  await ed.getByText("Door", { exact: true }).first().click();
+  await ed.locator(".tabs button", { hasText: "When" }).click();
+  await ed.getByRole("button", { name: "✎ Edit on canvas" }).click();
+  await page.waitForFunction(() => window.__layerCardBus.ruleEdit?.rule === 0);
+  // Drag the layer: the move goes into the state, not the layer.
+  const [x, y] = await boxCentre(ws, 0);
+  const canvas = await ws.locator("layer-card-overlay .overlay").boundingBox();
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + canvas.width / 4, y, { steps: 4 });
+  await page.mouse.move(x + canvas.width / 2, y, { steps: 4 });
+  await page.mouse.up();
+  const c = await wsConfig(ws);
+  assert.equal(c.layers[0].x, 10, "the layer stays");
+  assert.ok(Math.abs(c.layers[0].overrides[0].set.x - 60) < 1.5, `the state moved: ${c.layers[0].overrides[0].set.x}`);
+  assert.deepEqual(c.layers[0].overrides[0].set.transition, { duration: 600, easing: "ease-in-out" });
+  await ed.getByRole("button", { name: "✓ Done" }).click();
+  await page.waitForFunction(() => !window.__layerCardBus.ruleEdit);
+  await page.locator("dialog.lc-ws").evaluate((d) => d.close?.());
+  // On the dashboard card: the entity turns on and the layer glides over.
+  await page.evaluate((c) => window.card.setConfig(c), c);
+  const left = () => page.evaluate(() => window.card.shadowRoot.querySelector('[data-layer="0"]').getBoundingClientRect().left - window.card.shadowRoot.querySelector(".canvas").getBoundingClientRect().left);
+  const start = await left();
+  await setState(page, "binary_sensor.door", "on");
+  await page.waitForTimeout(250);
+  const mid = await left();
+  await page.waitForTimeout(700);
+  const end = await left();
+  assert.ok(mid > start + 5 && end > mid + 5, `glides: ${start} → ${mid} → ${end}`);
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});
+
+test("anchor point: picking one keeps a turned layer in place and shows its target on the canvas", async () => {
+  const page = await mount(
+    { design: { width: 800, height: 400 }, layers: [{ name: "Arm", shape: { type: "rectangle", fill: "red" }, x: 40, y: 20, width: 20, height: 40, rotation: 45 }] },
+    [],
+  );
+  const ws = await openWorkspace(page);
+  const ed = ws.locator("layer-card-editor");
+  await ed.getByText("Arm", { exact: true }).first().click();
+  await ed.locator(".tabs button", { hasText: "Layer" }).first().click();
+  const rect = () => ws.locator('layer-card [data-layer="0"]').first().evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return [r.left, r.top, r.width, r.height].map(Math.round);
+  });
+  const before = await rect();
+  await ed.getByRole("button", { name: "Bottom right", exact: true }).first().click();
+  await page.waitForTimeout(200);
+  const c = await wsConfig(ws);
+  assert.equal(c.layers[0].origin, "bottom right");
+  const after = await rect();
+  for (let k = 0; k < 4; k++) assert.ok(Math.abs(after[k] - before[k]) <= 2, `stays put: ${before} → ${after}`);
+  const style = await ws.locator('layer-card [data-layer="0"]').first().getAttribute("style");
+  assert.match(style, /transform-origin: 100% 100%/);
+  const anchor = ws.locator("layer-card-overlay .anchor");
+  await anchor.waitFor();
+  // Turning by the handle pivots around the anchor: the target stays where it is.
+  const centre = async (loc) => {
+    const b = await loc.boundingBox();
+    return [b.x + b.width / 2, b.y + b.height / 2];
+  };
+  const a0 = await centre(anchor);
+  const h = await centre(ws.locator("layer-card-overlay .box.selected .rotate"));
+  await page.mouse.move(h[0], h[1]);
+  await page.mouse.down();
+  await page.mouse.move(h[0] + 20, h[1] + 30, { steps: 4 });
+  await page.mouse.move(h[0] + 40, h[1] + 60, { steps: 4 });
+  await page.mouse.up();
+  const turned = await wsConfig(ws);
+  assert.notEqual(turned.layers[0].rotation, 45, "turned");
+  const a1 = await centre(anchor);
+  assert.ok(Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) < 3, `anchor stays: ${a0} → ${a1}`);
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});

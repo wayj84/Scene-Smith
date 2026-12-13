@@ -94,8 +94,16 @@ export interface LayerSettings {
   blend_mode?: string;
   /** Rounds the layer's corners and clips its content; a bare number is px. */
   radius?: Length;
-  /** Smooth changes: milliseconds for position, size, rotation, opacity and colour changes to ease in. */
-  transition?: number;
+  /**
+   * Smooth changes: milliseconds for position, size, rotation, opacity and colour changes to ease in, or
+   * { duration, easing, delay }. Set inside a state (override) it is how the layer animates into that state.
+   */
+  transition?: number | TransitionConfig;
+  /**
+   * The anchor point rotation, scaling, slant and loop animations turn around: "center" (default), "top left",
+   * "bottom", … or "x% y%" measured from the layer's top-left corner.
+   */
+  origin?: string;
   /** A looping animation, such as a spinning fan or a pulsing alert. Make it conditional with an override. */
   animation?: AnimationConfig;
   /** Fades or cuts out part of the layer. */
@@ -107,6 +115,16 @@ export interface LayerSettings {
   /** Pin to screen: on a scrolling page the layer stays where it is on screen while the rest scrolls. */
   pinned?: boolean;
   css?: string;
+}
+
+/** How a layer animates when its settings change (entering or leaving a state). */
+export interface TransitionConfig {
+  /** Milliseconds. */
+  duration?: number;
+  /** ease, linear, ease-in, ease-out, ease-in-out, spring, snappy, bounce or any CSS easing. */
+  easing?: string;
+  /** Milliseconds to wait before it starts. */
+  delay?: number;
 }
 
 export interface AnimationConfig {
@@ -251,7 +269,10 @@ export interface SceneDef {
 /** What a scene can change on a layer; the layers glide between scenes. */
 export type SceneSettings = Pick<LayerSettings, "x" | "y" | "width" | "height" | "rotation" | "opacity" | "hidden" | "background" | "color" | "radius" | "blur">;
 
+/** A state (conditional override): while its conditions pass, its settings replace the layer's own. */
 export interface Override {
+  /** A name for the state, shown in the editor. */
+  name?: string;
   conditions: Condition[];
   set: LayerSettings;
 }

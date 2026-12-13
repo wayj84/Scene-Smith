@@ -19,13 +19,13 @@ import "./control";
 import { renderTemplate } from "./template";
 import { checkConditions, TEMPLATE_EVENT } from "./conditions";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
-import { containers, descendants, designFor, inLayout, inScene, layerTree, pageHeight, pageWidth, routeLayout, routeScene, warpMatrix } from "./layout";
+import { containers, descendants, designFor, inLayout, inRule, inScene, layerTree, pageHeight, pageWidth, routeLayout, routeRule, routeScene, warpMatrix } from "./layout";
 import { attachMap, clampView, mapLimits, startView, zoomAt, type MapBox, type MapView } from "./mapview";
 import { templateEntities, templateTimed } from "./template";
 import { cameraOf } from "./camera";
 import { luminance, parseColor, pictureLuminance } from "./color";
 import type { Rect } from "./geometry";
-import { computeLayer, localKey } from "./style";
+import { computeLayer, localKey, originOf } from "./style";
 import type { ActionConfig, Hass, LayerCardConfig, LayerConfig, LovelaceCard } from "./types";
 import { toAspectRatio, toCssLength } from "./units";
 
@@ -46,7 +46,7 @@ function textStyle(t: NonNullable<LayerConfig["text"]>): string {
   ].filter(Boolean).join(";");
 }
 
-export const CARD_VERSION = "1.4.0";
+export const CARD_VERSION = "1.5.0";
 
 interface CardHelpers {
   createCardElement(config: unknown): LovelaceCard;
@@ -432,6 +432,16 @@ export class LayerCard extends LitElement {
   private _onBusState = (): void => {
     // The scene being edited changed: glide there.
     if (this.preview && this._config?.scenes?.length && (bus().scene || undefined) !== (this._scene ?? undefined)) this._recompute(true);
+    // A state being edited changed: show it, animating the way it will on the dashboard.
+    const re = this._ruleEdit();
+    const rk = re ? `${re.layer}:${re.rule}` : "";
+    if (rk !== this._ruleKey) {
+      this._ruleKey = rk;
+      if (this._config) {
+        this._playStates();
+        this._recompute(true);
+      }
+    }
     const editing = bus().active > 0;
     if (editing !== this._editorOpen) {
       this._editorOpen = editing;
@@ -850,7 +860,13 @@ export class LayerCard extends LitElement {
     }
     const lay = this._layoutId();
     const sc = this.preview ? bus().scene || undefined : undefined;
-    if (sc) {
+    const re = this._ruleEdit();
+    if (re && (re.layer === d.index || d.more?.some((m) => m.index === re.layer))) {
+      // Editing a layer's state: what a state can hold goes into it.
+      const ls = this._config.layers;
+      const r = (index: number, patch: PatchDetail["patch"]) => (index === re.layer ? (routeRule(ls[index], patch, re.rule) as PatchDetail["patch"]) : patch);
+      d = { ...d, patch: r(d.index, d.patch), more: d.more?.map((m) => ({ index: m.index, patch: r(m.index, m.patch) })) };
+    } else if (sc) {
       // Editing a scene: position and size go into the scene.
       const ls = this._config.layers;
       d = {
@@ -944,8 +960,9 @@ export class LayerCard extends LitElement {
   private _overlayLayers(): OverlayLayer[] {
     const lay = this._layoutId();
     const sc = this._sceneId();
+    const re = this._ruleEdit();
     return (this._config?.layers ?? []).map((l0, i) => {
-      const l = inScene(inLayout(l0, lay), sc);
+      const l = inRule(inScene(inLayout(l0, lay), sc), re && re.layer === i ? re.rule : undefined);
       const bound = BINDABLE.filter((k) => isBinding(l[k]));
       if (!bound.length) return l as OverlayLayer;
       const s = this._views[i]?.settings ?? {};
@@ -1117,8 +1134,9 @@ export class LayerCard extends LitElement {
       if (this._scene !== null && (this._scene ?? undefined) !== scene && this._views.length) this._startMorph();
       this._scene = scene ?? undefined;
       const fading = this._morph && now < this._morph.until ? this._morph.shown : undefined;
+      const re = this._ruleEdit();
       const one = (l: LayerConfig, i: number, color?: string) =>
-        computeLayer(l, i, hass, this._matcher, this._fxPrefix, { layout, scene, fadeHidden: fading?.has(i), now, color, showAll, onPicture, shownPicture: pics.get(i), local: this._local });
+        computeLayer(l, i, hass, this._matcher, this._fxPrefix, { layout, scene, rule: re && re.layer === i ? re.rule : undefined, fadeHidden: fading?.has(i), now, color, showAll, onPicture, shownPicture: pics.get(i), local: this._local });
       views = this._config.layers.map((l, i) => one(l, i));
       this._config.layers.forEach((l, i) => {
         if (l.auto_color !== true) return;
@@ -1332,6 +1350,25 @@ export class LayerCard extends LitElement {
     requestAnimationFrame(() => this._measureFolders());
     if (this._editing) requestAnimationFrame(() => this._measureEdit());
     else requestAnimationFrame(() => this._layout());
+  }
+
+  /** The layer state being edited in the open editor, if any. */
+  private _ruleEdit(): { layer: number; rule: number } | undefined {
+    const r = this.preview && bus().active > 0 ? bus().ruleEdit : undefined;
+    return r && this._config?.layers[r.layer]?.overrides?.[r.rule] ? r : undefined;
+  }
+
+  /** Last state shown for editing, to notice a switch and play its transition. */
+  private _ruleKey = "";
+  private _playTimer = 0;
+
+  /** The editor switched between a layer's states: let the layers animate as they will on the dashboard. */
+  private _playStates(): void {
+    const canvas = this.renderRoot?.querySelector(".canvas") as HTMLElement | null;
+    if (!canvas) return;
+    canvas.classList.add("play");
+    window.clearTimeout(this._playTimer);
+    this._playTimer = window.setTimeout(() => canvas.classList.remove("play"), 3000);
   }
 
   /** Scene showing: the one being edited, the one a tap picked, or the first whose conditions pass. */
@@ -1761,21 +1798,26 @@ export class LayerCard extends LitElement {
       warped = true;
       const sz = this._sizes.get(i);
       const m = sz ? warpMatrix(sz.w, sz.h, warp) : undefined;
-      if (m) style += `; transform: ${v.transform} translate(${-sz!.w / 2}px, ${-sz!.h / 2}px) ${m} translate(${sz!.w / 2}px, ${sz!.h / 2}px)`;
+      // The perspective matrix works in the box's own pixels; move it to the anchor point the layer turns around.
+      const og = originOf(v.settings.origin);
+      const ox = m ? (sz!.w * og.x) / 100 : 0;
+      const oy = m ? (sz!.h * og.y) / 100 : 0;
+      if (m) style += `; transform: ${v.transform} translate(${-ox}px, ${-oy}px) ${m} translate(${ox}px, ${oy}px)`;
     }
     const kids = tree.kids.get(i) ?? [];
     if (l.folder) {
       // Rotation, slant and perspective turn everything in the folder as one, around the box its contents fill.
       const b = this._folderBoxes.get(i);
+      const og = originOf(v.settings.origin);
       if (b && folderTransformed(v.settings)) {
-        const cx = b.x + b.w / 2;
-        const cy = b.y + b.h / 2;
+        const cx = b.x + (b.w * og.x) / 100;
+        const cy = b.y + (b.h * og.y) / 100;
         const m = warp?.some((n) => Number(n)) ? warpMatrix(b.w, b.h, warp) : undefined;
-        const t = `${v.transform}${m ? ` translate(${-b.w / 2}px, ${-b.h / 2}px) ${m} translate(${b.w / 2}px, ${b.h / 2}px)` : ""}`;
+        const t = `${v.transform}${m ? ` translate(${-(cx - b.x)}px, ${-(cy - b.y)}px) ${m} translate(${cx - b.x}px, ${cy - b.y}px)` : ""}`;
         style += `; transform-origin: ${cx}px ${cy}px; transform: ${t.trim() || "none"}`;
       } else {
         // An animated folder sways, pulses or spins around the middle of what it holds.
-        if (b) style += `; transform-origin: ${b.x + b.w / 2}px ${b.y + b.h / 2}px`;
+        if (b) style += `; transform-origin: ${b.x + (b.w * og.x) / 100}px ${b.y + (b.h * og.y) / 100}px`;
         style += "; transform: none";
       }
       const tf = !!b && folderTransformed(v.settings);
@@ -2493,6 +2535,20 @@ export class LayerCard extends LitElement {
     }
     ha-card.editing .layer {
       transition: none !important;
+    }
+    /* The editor switched a layer's state: play its transition, as the dashboard will. */
+    ha-card.editing .canvas.play .layer {
+      transition-property: left, top, width, height, transform, transform-origin, opacity, filter, backdrop-filter, color, background, border-radius, box-shadow !important;
+      transition-duration: var(--lc-td, 0ms) !important;
+      transition-timing-function: var(--lc-te, ease) !important;
+      transition-delay: var(--lc-tl, 0ms) !important;
+    }
+    /* Shapes and text change colour with their layer's transition. */
+    .layer .shape,
+    .layer .shape polygon,
+    .layer .text {
+      transition: background var(--lc-td, 0ms) var(--lc-te, ease) var(--lc-tl, 0ms), fill var(--lc-td, 0ms) var(--lc-te, ease) var(--lc-tl, 0ms),
+        border-radius var(--lc-td, 0ms) var(--lc-te, ease) var(--lc-tl, 0ms), color var(--lc-td, 0ms) var(--lc-te, ease) var(--lc-tl, 0ms);
     }
     @keyframes lc-spin {
       to {

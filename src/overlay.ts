@@ -1,5 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
-import { angleFrom, fromPx, snapRect, unitOf, type Rect } from "./geometry";
+import { angleFrom, fromPx, originShift, snapRect, unitOf, type Rect } from "./geometry";
+import { originOf, originValue } from "./style";
+import { descendants } from "./layout";
 import type { LayerConfig, LayerSettings, ResolvedSettings } from "./types";
 import type { GradientConfig } from "./shape";
 import { layerEffects, overlayGradient } from "./effects";
@@ -25,6 +27,8 @@ interface DragState {
   moved?: boolean;
   /** Finger moves this much per pixel: a drag away from the layer moves it finer (phone). */
   factor?: number;
+  /** Rotating: the pointer's angle around the anchor when the drag started. */
+  angle0?: number;
 }
 
 /**
@@ -95,6 +99,29 @@ export class LayerCardOverlay extends LitElement {
     }
   }
 
+  /** Locked, or inside a locked folder: can't be picked or moved on the canvas (clicks go through it). */
+  private _locked(i: number): boolean {
+    let l: OverlayLayer | undefined = this.layers[i];
+    for (let hops = 0; l && hops < 50; hops++) {
+      if (l.locked) return true;
+      if (l.parent === undefined) return false;
+      l = this.layers.find((x) => x.id === l!.parent) as OverlayLayer | undefined;
+    }
+    return false;
+  }
+
+  /** The anchor point layers turn and scale around, in % of their box. */
+  private _origin(l: OverlayLayer | undefined): { x: number; y: number } {
+    return originOf(l?.origin as string | undefined);
+  }
+
+  /** The layers a folder's box moves and scales: everything inside it that has a box of its own. */
+  private _folderMembers(i: number): { index: number; rect: Rect; layer: OverlayLayer }[] {
+    return descendants(this.layers as LayerConfig[], i)
+      .filter((j) => this.layers[j] && !this.layers[j].folder && !this._locked(j) && this.rects[j]?.width)
+      .map((j) => ({ index: j, rect: { ...this.rects[j] }, layer: { ...this.layers[j] } }));
+  }
+
   private _setMulti(m: number[]) {
     const next = m.length > 1 ? [...new Set(m)].sort((a, b) => a - b) : [];
     if (JSON.stringify(next) === JSON.stringify(this.multi)) return;
@@ -142,14 +169,21 @@ export class LayerCardOverlay extends LitElement {
     this._select(index);
     (this.renderRoot.querySelector(".overlay") as HTMLElement)?.focus();
     const layer = this.layers[index];
-    if (!layer || layer.locked) return;
+    if (!layer || this._locked(index)) return;
     (this.renderRoot.querySelector(".overlay") as HTMLElement).setPointerCapture(e.pointerId);
-    const others = mode === "move"
-      ? this.multi
-          .filter((i) => i !== index && this.layers[i] && !this.layers[i].locked && this.rects[i]?.width)
-          .map((i) => ({ index: i, rect: { ...this.rects[i] }, layer: { ...this.layers[i] } }))
-      : [];
+    // A folder's box moves and scales everything in it.
+    const others = layer.folder && mode !== "rotate"
+      ? this._folderMembers(index)
+      : mode === "move"
+        ? this.multi
+            .filter((i) => i !== index && this.layers[i] && !this._locked(i) && this.rects[i]?.width)
+            .map((i) => ({ index: i, rect: { ...this.rects[i] }, layer: { ...this.layers[i] } }))
+        : [];
     this._drag = { index, mode, startX: e.clientX, startY: e.clientY, rect: { ...this.rects[index] }, layer: { ...layer }, pointerId: e.pointerId, others };
+    if (mode === "rotate") {
+      const [cx, cy] = this._anchorOnScreen(index);
+      this._drag.angle0 = angleFrom(cx, cy, e.clientX, e.clientY);
+    }
     // Touch: holding still on a layer opens its menu, like a right-click.
     clearTimeout(this._press);
     if (e.pointerType === "touch" && mode === "move") {
@@ -180,6 +214,78 @@ export class LayerCardOverlay extends LitElement {
 
   private _press = 0;
 
+  /** Where a layer's anchor point is on screen (it stays put while the layer turns). */
+  private _anchorOnScreen(i: number, r = this.rects[i]): [number, number] {
+    const s = this.scale || 1;
+    const o = (this.renderRoot.querySelector(".overlay") as HTMLElement).getBoundingClientRect();
+    const og = this._origin(this.layers[i]);
+    return [o.left + (r.left + (r.width * og.x) / 100) * s, o.top + (r.top + (r.height * og.y) / 100) * s];
+  }
+
+  /**
+   * The patch that moves a layer's anchor point to (x%, y%) without the layer moving on screen: a rotated layer
+   * would swing round the new point, so its position makes up for it.
+   */
+  private _anchorPatch(i: number, x: number, y: number, rect = this.rects[i], from?: { x: number; y: number }): Partial<LayerSettings> {
+    const l = this.layers[i];
+    const patch: Partial<LayerSettings> = { origin: originValue(x, y) };
+    if (!l || l.folder || !rect?.width) return patch;
+    const { dx, dy } = originShift(rect, Number(l.rotation) || 0, from ?? this._origin(l), { x, y });
+    if (dx || dy) {
+      patch.x = fromPx(rect.left + dx, this.W, l.x);
+      patch.y = fromPx(rect.top + dy, this.H, l.y);
+    }
+    return patch;
+  }
+
+  /** Drag the anchor point (the small target) to where the layer should turn and scale around; it snaps to the nine points. */
+  private _anchorDrag(e: PointerEvent, i: number) {
+    const l = this.layers[i];
+    const r0 = { ...this.rects[i] };
+    const og0 = this._origin(l);
+    const rad = ((Number(l?.rotation) || 0) * Math.PI) / 180;
+    const c = Math.cos(rad);
+    const sn = Math.sin(rad);
+    const s = this.scale || 1;
+    const ov = this.renderRoot.querySelector(".overlay") as HTMLElement;
+    const o = ov.getBoundingClientRect();
+    e.stopPropagation();
+    e.preventDefault();
+    ov.setPointerCapture(e.pointerId);
+    let last: Partial<LayerSettings> = {};
+    const at = (ev: PointerEvent) => {
+      // The pointer in the layer's own (unturned) box, measured from its top-left corner.
+      const ax = r0.left + (r0.width * og0.x) / 100;
+      const ay = r0.top + (r0.height * og0.y) / 100;
+      const px = (ev.clientX - o.left) / s - ax;
+      const py = (ev.clientY - o.top) / s - ay;
+      const lx = (r0.width * og0.x) / 100 + px * c + py * sn;
+      const ly = (r0.height * og0.y) / 100 - px * sn + py * c;
+      let x = (lx / (r0.width || 1)) * 100;
+      let y = (ly / (r0.height || 1)) * 100;
+      if (!ev.ctrlKey && !ev.metaKey) {
+        const near = (v: number, size: number) => [0, 50, 100].find((t) => Math.abs(((v - t) / 100) * size) < 8 / s);
+        x = near(x, r0.width) ?? x;
+        y = near(y, r0.height) ?? y;
+      }
+      x = Math.round(x * 10) / 10;
+      y = Math.round(y * 10) / 10;
+      this._readout = { left: r0.left, top: r0.top + r0.height, text: `Anchor ${x}% × ${y}%` };
+      return this._anchorPatch(i, x, y, r0, og0);
+    };
+    this._op = {
+      id: e.pointerId,
+      move: (ev) => {
+        last = at(ev);
+        this._emit("lc-patch", { index: i, patch: last, commit: false });
+      },
+      end: () => {
+        void last;
+        this._emit("lc-patch", { index: i, patch: {}, commit: true });
+      },
+    };
+  }
+
   /** Stops a drag and puts the layers back where they were (a second finger for pinch, or a long press). */
   cancelDrag(): void {
     clearTimeout(this._press);
@@ -188,7 +294,7 @@ export class LayerCardOverlay extends LitElement {
     this._drag = undefined;
     this._guides = { x: [], y: [] };
     this._readout = undefined;
-    const back = (l: Partial<LayerSettings>) => ({ x: l.x, y: l.y, width: l.width, height: l.height, rotation: l.rotation });
+    const back = (l: OverlayLayer) => ({ x: l.x, y: l.y, width: l.width, height: l.height, rotation: l.rotation, ...(l.text ? { text: l.text } : {}) }) as Partial<LayerSettings>;
     if (d.moved) {
       this._emit("lc-patch", { index: d.index, patch: back(d.layer), commit: false });
       d.others.forEach((o) => this._emit("lc-patch", { index: o.index, patch: back(o.layer), commit: false }));
@@ -239,8 +345,11 @@ export class LayerCardOverlay extends LitElement {
         top = sn.top;
         this._guides = { x: sn.guidesX, y: sn.guidesY };
       } else this._guides = { x: [], y: [] };
-      patch.x = fromPx(left, W, l.x);
-      patch.y = fromPx(top, H, l.y);
+      // A folder has no place of its own: its contents move.
+      if (!l.folder) {
+        patch.x = fromPx(left, W, l.x);
+        patch.y = fromPx(top, H, l.y);
+      }
       this._readout = { left: left, top: top + r.height, text: `x ${Math.round(left)}  y ${Math.round(top)} px` };
       const mx = left - r.left;
       const my = top - r.top;
@@ -251,10 +360,12 @@ export class LayerCardOverlay extends LitElement {
       this._emit("lc-patch", { index: d.index, patch, commit: false, more });
       return;
     } else if (d.mode === "rotate") {
-      const o = (this.renderRoot.querySelector(".overlay") as HTMLElement).getBoundingClientRect();
-      const cx = o.left + (r.left + r.width / 2) * s;
-      const cy = o.top + (r.top + r.height / 2) * s;
-      patch.rotation = angleFrom(cx, cy, e.clientX, e.clientY, e.shiftKey ? 15 : undefined);
+      // Turns around the layer's anchor point, by however far the pointer has gone round it.
+      const [cx, cy] = this._anchorOnScreen(d.index, r);
+      let deg = (Number(l.rotation) || 0) + angleFrom(cx, cy, e.clientX, e.clientY) - (d.angle0 ?? 0);
+      deg = ((((deg + 180) % 360) + 360) % 360) - 180;
+      if (e.shiftKey) deg = Math.round(deg / 15) * 15;
+      patch.rotation = Math.round(deg);
       this._readout = { left: r.left, top: r.top + r.height, text: `${Math.round(Number(patch.rotation))}°` };
     } else {
       let { left, top, width, height } = r;
@@ -309,16 +420,39 @@ export class LayerCardOverlay extends LitElement {
         top = r.top + (r.height - height) / 2;
       }
       if (rad) {
-        // Keep the opposite corner or edge where it is on screen: move the centre by the change,
-        // turned back into canvas axes.
-        const cdx = left + width / 2 - (r.left + r.width / 2);
-        const cdy = top + height / 2 - (r.top + r.height / 2);
-        const cx = r.left + r.width / 2 + cdx * cos - cdy * sin;
-        const cy = r.top + r.height / 2 + cdx * sin + cdy * cos;
-        left = cx - width / 2;
-        top = cy - height / 2;
+        // Keep the opposite corner or edge where it is on screen. The layer turns around its anchor point,
+        // which moves with the box as it changes size.
+        const og = this._origin(l);
+        const ox = og.x / 100;
+        const oy = og.y / 100;
+        const fx = e.altKey ? 0.5 : d.mode.includes("w") ? 1 : d.mode.includes("e") ? 0 : 0.5;
+        const fy = e.altKey ? 0.5 : d.mode.includes("n") ? 1 : d.mode.includes("s") ? 0 : 0.5;
+        const turn = (x: number, y: number): [number, number] => [x * cos - y * sin, x * sin + y * cos];
+        const [ax, ay] = turn((fx - ox) * r.width, (fy - oy) * r.height);
+        const [bx, by] = turn((fx - ox) * width, (fy - oy) * height);
+        left = r.left + ox * r.width + ax - ox * width - bx;
+        top = r.top + oy * r.height + ay - oy * height - by;
       }
       this._readout = { left, top: top + height, text: `${Math.round(width)} × ${Math.round(height)} px` };
+      if (l.folder) {
+        // A folder scales everything in it: places and sizes, and text sizes with them.
+        const sx = width / (r.width || 1);
+        const sy = height / (r.height || 1);
+        const k = Math.sqrt(sx * sy);
+        const more = d.others.map((o) => {
+          const p: Record<string, unknown> = {
+            x: fromPx(left + (o.rect.left - r.left) * sx, W, o.layer.x),
+            y: fromPx(top + (o.rect.top - r.top) * sy, H, o.layer.y),
+            width: fromPx(o.rect.width * sx, W, o.layer.width ?? "100%"),
+          };
+          if (unitOf(o.layer.height, "auto") !== "auto") p.height = fromPx(o.rect.height * sy, H, o.layer.height);
+          const t = o.layer.text;
+          if (t && Number(t.size) > 0) p.text = { ...t, size: Math.max(1, Math.round(Number(t.size) * k * 10) / 10) };
+          return { index: o.index, patch: this._strip(o.index, p as Partial<LayerSettings>) };
+        });
+        this._emit("lc-patch", { index: d.index, patch: {}, commit: false, more });
+        return;
+      }
       if (left !== r.left) patch.x = fromPx(left, W, l.x);
       if (top !== r.top) patch.y = fromPx(top, H, l.y);
       if (width !== r.width) patch.width = fromPx(width, W, l.width ?? "100%");
@@ -360,7 +494,7 @@ export class LayerCardOverlay extends LitElement {
   private _key = (e: KeyboardEvent) => {
     const i = this.selected;
     const l = this.layers[i];
-    if (!l || l.locked) return;
+    if (!l || this._locked(i)) return;
     const step = e.shiftKey ? 10 : 1;
     const nudge = (v: ResolvedSettings["x"], by: number) => {
       if (unitOf(v) === "px") return `${Math.round(parseFloat(String(v)) + by)}px`;
@@ -375,10 +509,10 @@ export class LayerCardOverlay extends LitElement {
     e.stopPropagation();
     const patchFor = (ly: OverlayLayer): Partial<LayerSettings> =>
       d[0] ? { x: nudge(ly.x, d[0] * step) } : { y: nudge(ly.y, d[1] * step) };
-    const more = this.multi
-      .filter((j) => j !== i && this.layers[j] && !this.layers[j].locked)
-      .map((j) => ({ index: j, patch: this._strip(j, patchFor(this.layers[j])) }));
-    this._emit("lc-patch", { index: i, patch: patchFor(l), commit: true, more });
+    // A folder nudges what is in it.
+    const ids = l.folder ? this._folderMembers(i).map((o) => o.index) : this.multi.filter((j) => j !== i && this.layers[j] && !this._locked(j));
+    const more = ids.map((j) => ({ index: j, patch: this._strip(j, patchFor(this.layers[j])) }));
+    this._emit("lc-patch", { index: i, patch: l.folder ? {} : patchFor(l), commit: true, more });
   };
 
   /** Phone: a finger anywhere on the canvas drags the selected layers, at `factor` of its speed. */
@@ -386,11 +520,13 @@ export class LayerCardOverlay extends LitElement {
     const index = this.selected;
     const layer = this.layers[index];
     const rect = this.rects[index];
-    if (!layer || layer.locked || !rect?.width) return false;
+    if (!layer || this._locked(index) || !rect?.width) return false;
     (this.renderRoot.querySelector(".overlay") as HTMLElement)?.setPointerCapture(e.pointerId);
-    const others = this.multi
-      .filter((i) => i !== index && this.layers[i] && !this.layers[i].locked && this.rects[i]?.width)
-      .map((i) => ({ index: i, rect: { ...this.rects[i] }, layer: { ...this.layers[i] } }));
+    const others = layer.folder
+      ? this._folderMembers(index)
+      : this.multi
+          .filter((i) => i !== index && this.layers[i] && !this._locked(i) && this.rects[i]?.width)
+          .map((i) => ({ index: i, rect: { ...this.rects[i] }, layer: { ...this.layers[i] } }));
     this._drag = { index, mode: "move", startX: e.clientX, startY: e.clientY, rect: { ...rect }, layer: { ...layer }, pointerId: e.pointerId, others, factor };
     return true;
   }
@@ -410,11 +546,17 @@ export class LayerCardOverlay extends LitElement {
     const s = this.scale || 1;
     const o = (this.renderRoot.querySelector(".overlay") as HTMLElement).getBoundingClientRect();
     const r = i === -1 ? { left: 0, top: 0, width: this.W, height: this.H } : this.rects[i];
-    const px = (e.clientX - o.left) / s - (r.left + r.width / 2);
-    const py = (e.clientY - o.top) / s - (r.top + r.height / 2);
     const rad = (Number(this.layers[i]?.rotation ?? 0) * Math.PI) / 180;
     const c = Math.cos(rad);
     const sn = Math.sin(rad);
+    // The box turns around its anchor point, so its middle on screen is the anchor plus the turned offset.
+    const og = i === -1 ? { x: 50, y: 50 } : this._origin(this.layers[i]);
+    const ax = r.left + (r.width * og.x) / 100;
+    const ay = r.top + (r.height * og.y) / 100;
+    const ox = r.width * (0.5 - og.x / 100);
+    const oy = r.height * (0.5 - og.y / 100);
+    const px = (e.clientX - o.left) / s - (ax + ox * c - oy * sn);
+    const py = (e.clientY - o.top) / s - (ay + ox * sn + oy * c);
     return [px * c + py * sn, -px * sn + py * c];
   }
 
@@ -733,14 +875,27 @@ export class LayerCardOverlay extends LitElement {
         const r = this.rects[i];
         if (!r || !r.width) return nothing;
         const sel = i === this.selected;
-        // A folder only gets a box for Free Transform; otherwise its contents are moved themselves.
-        if (l.folder && !(sel && this.mode === "transform")) return nothing;
+        // A folder gets a box only while it is selected: dragging or scaling it moves and scales everything in it.
+        if (l.folder && !(sel && this.mode !== "crop")) return nothing;
         // While a folder is being transformed, its contents' own boxes would only get in the way.
         if (!sel && this.mode === "transform" && this.layers[this.selected]?.folder) return nothing;
+        const locked = this._locked(i);
+        const og = this._origin(l);
+        const anchor = sel && !locked && !l._bound?.includes("rotation") && (this.mode === "transform" || og.x !== 50 || og.y !== 50);
         return html`<div
-          class="box ${sel ? "selected" : ""} ${this.multi.includes(i) ? "multi" : ""} ${l.locked ? "locked" : ""}"
+          class="box ${sel ? "selected" : ""} ${this.multi.includes(i) ? "multi" : ""} ${locked ? "locked" : ""} ${l.folder ? "folder" : ""}"
           data-i=${i}
-          style="left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;z-index:${l.folder ? 10000 : sel ? 9000 : i + 1};transform:rotate(${Number(l.rotation ?? 0)}deg)"
+          style="left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;z-index:${l.folder ? 10000 : sel ? 9000 : i + 1};transform:rotate(${Number(l.rotation ?? 0)}deg);transform-origin:${og.x}% ${og.y}%"
+          @dblclick=${l.folder
+            ? (e: MouseEvent) => {
+                // Double-click inside a folder's box picks the layer under the pointer.
+                const under = this._under(e.clientX, e.clientY).filter((j) => j !== i && !this.layers[j]?.folder);
+                if (under.length) {
+                  e.stopPropagation();
+                  this._select(under[0]);
+                }
+              }
+            : undefined}
           title=${l.name ?? l.card?.type ?? l.shape?.type ?? (l.text ? "Text" : l.adjust ? "Adjustment" : "Layer")}
           @pointerdown=${(e: PointerEvent) => e.button !== 2 && this._start(e, i, "move")}
           @contextmenu=${(e: MouseEvent) => {
@@ -757,10 +912,18 @@ export class LayerCardOverlay extends LitElement {
             ? html`<button class="gear" title="Shared space options" @pointerdown=${(e: Event) => e.stopPropagation()}
                 @click=${(e: Event) => { e.stopPropagation(); this._emit("lc-share", i); }}>⚙</button>`
             : nothing}
-          ${sel && !l.locked && this.mode === "transform" ? this._renderTransform(i, l, r) : nothing}
-          ${sel && !l.locked && this.mode === "crop" ? this._renderCrop(i, l, r) : nothing}
-          ${sel && !l.locked && this.mode === "move" && this.gradEdit?.index === i ? this._renderGradient(i, l, r) : nothing}
-          ${sel && !l.locked && this.mode === "move"
+          ${sel && !locked && this.mode === "transform" ? this._renderTransform(i, l, r) : nothing}
+          ${sel && !locked && this.mode === "crop" ? this._renderCrop(i, l, r) : nothing}
+          ${sel && !locked && this.mode === "move" && this.gradEdit?.index === i ? this._renderGradient(i, l, r) : nothing}
+          ${anchor
+            ? html`<span class="anchor" style="left:${og.x}%;top:${og.y}%" title="Anchor point: the layer turns and scales around it. Drag to move (snaps to corners, edges and middle; Ctrl: no snap); double-click for the middle"
+                @pointerdown=${(e: PointerEvent) => this._anchorDrag(e, i)}
+                @dblclick=${(e: MouseEvent) => {
+                  e.stopPropagation();
+                  this._emit("lc-patch", { index: i, patch: this._anchorPatch(i, 50, 50), commit: true });
+                }}></span>`
+            : nothing}
+          ${sel && !locked && this.mode === "move"
             ? html`${HANDLES.map((h) => html`<span class="handle ${h}" @pointerdown=${(e: PointerEvent) => this._start(e, i, h)}></span>`)}${l._bound?.includes("rotation")
                 ? nothing
                 : html`<span class="rotate" @pointerdown=${(e: PointerEvent) => this._start(e, i, "rotate")}></span>`}`
@@ -886,9 +1049,44 @@ export class LayerCardOverlay extends LitElement {
       cursor: default;
       border-style: dotted;
     }
-    /* Locked layers let clicks through to the layers under them (select them in the list). */
-    .box.locked:not(.selected) {
+    /* Locked layers let clicks through to the layers under them, even while selected (select them in the list). */
+    .box.locked {
       pointer-events: none;
+    }
+    .box.folder.selected {
+      border-style: dashed;
+    }
+    /* The anchor point layers turn and scale around. */
+    .anchor {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      margin: -7px 0 0 -7px;
+      border-radius: 50%;
+      border: 2px solid var(--lc-accent);
+      background: color-mix(in srgb, var(--card-background-color, #fff) 70%, transparent);
+      box-sizing: border-box;
+      cursor: crosshair;
+      scale: calc(var(--inv, 1) * var(--lc-touch, 1));
+      z-index: 2;
+    }
+    .anchor::before,
+    .anchor::after {
+      content: "";
+      position: absolute;
+      background: var(--lc-accent);
+      left: 50%;
+      top: 50%;
+    }
+    .anchor::before {
+      width: 20px;
+      height: 2px;
+      margin: -1px 0 0 -10px;
+    }
+    .anchor::after {
+      width: 2px;
+      height: 20px;
+      margin: -10px 0 0 -1px;
     }
     .box.multi {
       border: calc(2px * var(--inv, 1)) dashed var(--lc-accent);

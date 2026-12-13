@@ -133,13 +133,15 @@ layers:
     background: transparent
     shadow: { x: 0, y: 4, blur: 12, color: "rgba(0,0,0,0.4)" }
     overrides:
-      - conditions:
+      - name: Off
+        conditions:
           - condition: state
             entity: light.lounge
             state: "off"
         set:
           opacity: 0.4
           blur: 2
+          transition: { duration: 400, easing: ease-in-out }
 ```
 
 ## Card options
@@ -193,7 +195,8 @@ Lengths: a bare number or `NN%` is a percentage of the canvas; `NNpx` is pixels.
 | `radius` | | Corner radius in px (or any CSS length). Clips the layer's content to rounded corners. |
 | `blend_mode` | `normal` | How the layer mixes with what is under it: `multiply`, `screen`, `overlay`, `darken`, `lighten`, `color-dodge`, `color-burn`, `hard-light`, `soft-light`, `difference`, `exclusion`, `hue`, `saturation`, `color`, `luminosity`. |
 | `mask` | | Fade or cut out part of the layer. `type`: `linear` (with `angle`), `radial`, `circle`, `ellipse` or `image` (with `url`). `start` and `end` set where the fade runs, in %. `invert: true` swaps the parts. As in Photoshop, the layer's effects and shadow follow the masked shape. |
-| `transition` | | Milliseconds for changes to ease in, such as a value from an entity or an override switching on. |
+| `transition` | | How changes ease in, such as a value from an entity or a state switching on: milliseconds, or `{ duration, easing, delay }` (ms). `easing` is `ease`, `ease-in-out`, `ease-out`, `ease-in`, `linear`, `spring`, `snappy`, `bounce` or any CSS easing. Inside a state it is how the layer animates into that state (and back out, when the layer has no `transition` of its own). |
+| `origin` | middle | The anchor point rotation, slant and animations (spin, pulse, wobble) turn and scale around: `top left`, `top`, `bottom right`… or `"25% 80%"` from the layer's top-left corner. |
 | `animation` | | A loop: `type` is `spin`, `spin_reverse`, `pulse`, `breathe`, `float`, `bounce`, `shake`, `wobble`, `blink`, `glow`, `ring` or `move`; `duration` is seconds per loop; `x`/`y` (% distance), `scale`, `angle` (degrees), `fade` (lowest opacity), `brightness`, `glow_size`, `glow_color`, `delay` (s), `easing` (`linear`, `ease-in-out`, `spring`, `steps`…), `direction` (`reverse`, `alternate`) and `repeat` (times; empty is forever) tune it; `when` is a list of conditions it plays under (motion, the doorbell, an alarm). |
 | `group` | | Older form of grouping: layers with the same group name are selected and moved together in the editor. Folders replace it. |
 | `shape` | | Instead of `card`: a drawn shape. `type` is `rectangle`, `ellipse`, `line`, `triangle`, `polygon` or `star`; `fill` a colour, or `gradient: { type: linear/radial/conic, angle, colors: [...], stops: [...] }` (`stops` are each colour's position in %); `stroke`, `stroke_width`, `radius` (rectangle) and `sides` (polygon, star). |
@@ -213,10 +216,10 @@ Lengths: a bare number or `NN%` is a percentage of the canvas; `NNpx` is pixels.
 | `overflow` | `visible` | When the card inside is bigger than the layer (say a calendar on a busy week): `visible` lets it spill out, `scroll` scrolls inside the layer, `clip` cuts it off. |
 | `hidden` | `false` | Hides the layer. |
 | `pinned` | `false` | On a scrolling page (`design.pages` above 1), the layer stays put on screen while the rest scrolls. |
-| `locked` | `false` | Editor only: stops the layer being dragged. |
+| `locked` | `false` | Editor only: stops the layer being dragged, and clicks on the canvas go through it to the layers under it (pick it in the layers panel). A locked folder locks everything in it. |
 | `css` | | Extra CSS declarations for the layer wrapper. |
 | `visibility` | | Conditions that must all pass for the layer to show. |
-| `overrides` | | Rules of `conditions` + `set`. For each setting, the first matching rule wins. |
+| `overrides` | | States: a list of `{ name, conditions, set }`. While a state's conditions pass, its `set` settings replace the layer's own; for each setting the first matching state wins. Give the state (or the layer) a `transition` and the layer animates between states; give the state an `animation` with `repeat: 1` to play it once as the state starts. In the editor, ✎ Edit on canvas shows a state so you can move, resize, turn, recolour or fade the layer into it. |
 
 ## Values in text
 

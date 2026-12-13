@@ -142,3 +142,18 @@ export function distributeRects(rects: Rect[], axis: "x" | "y"): Rect[] {
   }
   return out;
 }
+
+/**
+ * Moving a rotated layer's anchor point (transform-origin) would swing the layer to a new place on screen.
+ * This is how far to move its top-left corner (canvas px) so it stays exactly where it is. `from` and `to` are
+ * the anchor in % of the layer box.
+ */
+export function originShift(rect: { width: number; height: number }, deg: number, from: { x: number; y: number }, to: { x: number; y: number }): { dx: number; dy: number } {
+  const rad = ((Number(deg) || 0) * Math.PI) / 180;
+  if (!rad) return { dx: 0, dy: 0 };
+  const Dx = ((from.x - to.x) / 100) * rect.width;
+  const Dy = ((from.y - to.y) / 100) * rect.height;
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  return { dx: Dx - (Dx * c - Dy * s), dy: Dy - (Dx * s + Dy * c) };
+}

@@ -12,10 +12,14 @@ const SETTING_KEYS: (keyof LayerSettings)[] = [
   "x", "y", "width", "height", "rotation", "opacity", "background", "color", "tint", "effects",
   "shadow", "blur", "backdrop_blur", "blend_mode", "radius", "mask", "background_gradient", "background_image", "background_opacity",
   "background_video", "auto_color", "text_shadow", "skew_x", "skew_y", "warp", "crop", "transition", "animation", "interactive", "overflow", "hidden", "css",
+  "origin", "font", "font_scale",
 ];
 
-/** Base settings, then overrides: for each setting the first matching rule wins. */
-export function resolveSettings(layer: LayerConfig, hass: Hass, matchMedia?: MediaMatcher, layout?: string, scene?: string): LayerSettings {
+/**
+ * Base settings, then overrides: for each setting the first matching rule wins. `force` is a state (override index)
+ * shown whatever its conditions, the only one applied (the editor uses it while a state is being edited).
+ */
+export function resolveSettings(layer: LayerConfig, hass: Hass, matchMedia?: MediaMatcher, layout?: string, scene?: string, force?: number): LayerSettings {
   const resolved: LayerSettings = {};
   for (const k of SETTING_KEYS) {
     if (layer[k] !== undefined) (resolved as Record<string, unknown>)[k] = layer[k];
@@ -27,13 +31,19 @@ export function resolveSettings(layer: LayerConfig, hass: Hass, matchMedia?: Med
   const sc = scene ? layer.scenes?.[scene] : undefined;
   if (sc) for (const [k, v] of Object.entries(sc)) if (v !== undefined) (resolved as Record<string, unknown>)[k] = v;
   const taken = new Set<string>();
-  for (const rule of layer.overrides ?? []) {
-    if (!checkConditions(rule.conditions, hass, matchMedia)) continue;
+  const forced = force !== undefined && force >= 0 ? layer.overrides?.[force] : undefined;
+  for (const rule of forced ? [forced] : layer.overrides ?? []) {
+    if (!forced && !checkConditions(rule.conditions, hass, matchMedia)) continue;
     for (const [k, v] of Object.entries(rule.set ?? {})) {
       if (taken.has(k)) continue;
       taken.add(k);
       (resolved as Record<string, unknown>)[k] = v;
     }
+  }
+  // A state's transition also takes the layer back out of it when the layer has none of its own.
+  if (resolved.transition === undefined) {
+    const t = (layer.overrides ?? []).find((o) => o.set?.transition !== undefined)?.set.transition;
+    if (t !== undefined) resolved.transition = t;
   }
   return resolved;
 }
@@ -54,6 +64,8 @@ export function layerStyle(s: ResolvedSettings, visible: boolean, zIndex: number
   push("--lc-i", String(zIndex - 1));
   const tf = transformCss(s);
   if (tf) push("transform", tf);
+  const og = originOf(s.origin);
+  if (og.x !== 50 || og.y !== 50) push("transform-origin", `${og.x}% ${og.y}%`);
   if (s.opacity !== undefined && s.opacity !== null) push("opacity", String(Math.min(1, Math.max(0, Number(s.opacity)))));
 
   // Effects stack, in order. SVG-drawn effects point at filters the card renders with ids `${prefix}-N`.
@@ -125,9 +137,14 @@ export function layerStyle(s: ResolvedSettings, visible: boolean, zIndex: number
     push("overflow", "hidden");
     push("--ha-card-border-radius", r);
   }
-  if (s.transition && Number(s.transition) > 0) {
-    const ms = Number(s.transition);
-    push("transition", ["left", "top", "width", "height", "transform", "opacity", "filter", "color", "background"].map((p) => `${p} ${ms}ms ease`).join(", "));
+  const tr = transitionOf(s.transition);
+  if (tr) {
+    const t = `${tr.ms}ms ${tr.ease}${tr.delay ? ` ${tr.delay}ms` : ""}`;
+    push("transition", TRANSITION_PROPS.map((p) => `${p} ${t}`).join(", "));
+    // Shapes and text inside the layer change colour with the same timing.
+    push("--lc-td", `${tr.ms}ms`);
+    push("--lc-te", tr.ease);
+    push("--lc-tl", `${tr.delay}ms`);
   }
   const anim = animationCss(s.animation);
   if (anim) push("animation", anim);
@@ -156,6 +173,75 @@ export function layerStyle(s: ResolvedSettings, visible: boolean, zIndex: number
   let out = decl.join("; ");
   if (s.css) out += `; ${s.css}`;
   return out;
+}
+
+/** What a layer's transition animates. */
+const TRANSITION_PROPS = ["left", "top", "width", "height", "transform", "transform-origin", "opacity", "filter", "backdrop-filter", "color", "background", "border-radius", "box-shadow"];
+
+/** Easings offered for transitions, by name. */
+export const TRANSITION_EASINGS: Record<string, string> = {
+  ease: "Ease",
+  "ease-in-out": "Smooth",
+  "ease-out": "Slow down",
+  "ease-in": "Speed up",
+  linear: "Steady",
+  spring: "Springy (overshoots)",
+  snappy: "Snappy",
+  bounce: "Bouncy",
+};
+
+/** A named easing as CSS (any CSS easing passes through). */
+export function easingCss(e: string | undefined): string {
+  if (!e) return "ease";
+  if (e === "spring") return "cubic-bezier(0.34, 1.56, 0.64, 1)";
+  if (e === "snappy") return "cubic-bezier(0.7, 0, 0.3, 1)";
+  if (e === "bounce") return "linear(0, 0.063, 0.25, 0.563, 1 36.4%, 0.813, 0.75, 0.813, 1 72.7%, 0.953, 0.938, 0.953, 1 90.9%, 0.984, 1)";
+  return e;
+}
+
+/** A transition setting (milliseconds, or duration, easing and delay) in one shape; undefined when off. */
+export function transitionOf(t: LayerSettings["transition"] | undefined): { ms: number; ease: string; delay: number } | undefined {
+  if (t === undefined || t === null) return undefined;
+  const o = typeof t === "object" ? t : { duration: Number(t) };
+  const ms = Math.max(0, Number(o.duration) || 0);
+  if (!ms) return undefined;
+  return { ms, ease: easingCss(o.easing), delay: Math.max(0, Number(o.delay) || 0) };
+}
+
+const ORIGIN_WORDS: Record<string, [number | undefined, number | undefined]> = {
+  left: [0, undefined], right: [100, undefined], top: [undefined, 0], bottom: [undefined, 100], center: [undefined, undefined], centre: [undefined, undefined], middle: [undefined, undefined],
+};
+
+/** The anchor point as percentages of the layer box: "top left", "center", "25% 80%"… (default the middle). */
+export function originOf(o: string | undefined): { x: number; y: number } {
+  const out = { x: 50, y: 50 };
+  if (!o || typeof o !== "string") return out;
+  const parts = o.trim().toLowerCase().split(/[\s,]+/).filter(Boolean);
+  const nums: number[] = [];
+  for (const p of parts) {
+    const w = ORIGIN_WORDS[p];
+    if (w) {
+      if (w[0] !== undefined) out.x = w[0];
+      if (w[1] !== undefined) out.y = w[1];
+    } else if (/^-?\d+(\.\d+)?%?$/.test(p)) nums.push(parseFloat(p));
+  }
+  if (nums.length) {
+    out.x = nums[0];
+    out.y = nums.length > 1 ? nums[1] : out.y;
+  }
+  const r = (n: number) => Math.round(Math.max(-100, Math.min(200, n)) * 10) / 10;
+  return { x: r(out.x), y: r(out.y) };
+}
+
+/** An anchor point as the setting stores it: undefined for the middle, a word pair for the nine presets. */
+export function originValue(x: number, y: number): string | undefined {
+  const rx = Math.round(x * 10) / 10;
+  const ry = Math.round(y * 10) / 10;
+  if (rx === 50 && ry === 50) return undefined;
+  const h: Record<number, string> = { 0: "left", 50: "center", 100: "right" };
+  const v: Record<number, string> = { 0: "top", 50: "center", 100: "bottom" };
+  if (h[rx] && v[ry]) return rx === 50 ? v[ry] : ry === 50 ? h[rx] : `${v[ry]} ${h[rx]}`;
+  return `${rx}% ${ry}%`;
 }
 
 /** Rotation and Free Transform slant. Perspective (warp) is added by the card, which knows the layer's size. */
@@ -240,10 +326,10 @@ export function computeLayer(
   hass: Hass,
   matchMedia?: MediaMatcher,
   fxPrefix = "lc-fx",
-  opts: { layout?: string; scene?: string; fadeHidden?: boolean; color?: string; now?: number; showAll?: boolean; onPicture?: () => void; shownPicture?: string; local?: Map<string, boolean> } = {},
+  opts: { layout?: string; scene?: string; rule?: number; fadeHidden?: boolean; color?: string; now?: number; showAll?: boolean; onPicture?: () => void; shownPicture?: string; local?: Map<string, boolean> } = {},
 ) {
   const visible = opts.showAll || checkConditions(layer.visibility, hass, matchMedia);
-  const settings = resolveBindings(resolveSettings(layer, hass, matchMedia, opts.layout, opts.scene), hass) as ResolvedSettings;
+  const settings = resolveBindings(resolveSettings(layer, hass, matchMedia, opts.layout, opts.scene, opts.rule), hass) as ResolvedSettings;
   // Shown or hidden by a tap inside the card (a popup, a tab), until the page reloads.
   const key = localKey(layer);
   if (!opts.showAll && key && opts.local?.has(key)) settings.hidden = !opts.local.get(key);

@@ -2,6 +2,20 @@
 
 All notable changes to Layer Card. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.5.0
+
+States that animate, anchor points, folders you can move and scale as one, and locked layers that stay out of the way.
+
+- **States** (the Layer tab's *When* section, formerly conditional overrides): name each state, then press **✎ Edit on canvas** and move, resize, turn, recolour or fade the layer. Those changes go into the state, not the layer; press ✓ Done to go back. When the state's conditions change on the dashboard the layer animates between them, and the editor plays the same animation as you switch between editing a state and the layer.
+  - Each state has its own **Animate into this state** time, feel (Ease, Smooth, Slow down, Speed up, Steady, Springy, Snappy, Bouncy) and delay. The same animation takes the layer back out unless the layer has smooth changes of its own.
+  - **Animation in this state**: play pulse, shake, bounce, ring… once, a few times or on a loop while the state is on.
+  - New states start with a condition on the layer's entity when it has one.
+- **Smooth changes** (Motion) now has a feel and a delay too, and also animates shadows, corner radius, backdrop blur, the anchor point, and the colour of shapes and text. `transition` takes `{ duration, easing, delay }` as well as milliseconds.
+- **Anchor point** for rotation and scaling (Layer tab, under Rotation): a nine-point picker plus X and Y in %. Rotation, slant, perspective and loop animations (spin, pulse, wobble…) turn and scale around it. On the canvas a ⊕ target shows it in Free Transform (T), or whenever it is off-centre: drag it anywhere (it snaps to corners, edges and the middle; Ctrl to stop snapping), double-click it for the middle. Moving the anchor never moves a turned layer. Turning by the handle now pivots around the anchor, and resizing a turned layer keeps the opposite corner where it is. Stored as `origin`.
+- **Folders**: a selected folder now shows a box around everything in it. Drag it to move them all; drag a handle to scale them all together (places, sizes and text sizes). Arrow keys nudge the whole folder. Double-click inside the box to pick the layer under the pointer.
+- **Locked layers can't be picked on the canvas**: clicks go straight through to the layers under them, now even while the locked layer is selected, and layers inside a locked folder are locked too. Select them in the layers panel.
+- Fixed: a layer's *Font* and *Text size* for the cards inside it had no effect on the dashboard.
+
 ## 1.4.0
 
 The Cold War control panel pack: five starter designs drawn as vintage hardware, in the Starter designs gallery under their own heading.

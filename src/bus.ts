@@ -39,6 +39,8 @@ export interface EditBus extends EventTarget {
   layout: string;
   /** Scene being edited (Magic Move; "" = the base arrangement). */
   scene: string;
+  /** A layer's state (conditional override) being edited: the canvas shows it and changes go into it. */
+  ruleEdit?: { layer: number; rule: number };
 }
 
 /** Which gradient the canvas handles edit: a shape fill, a layer background, a gradient overlay effect, or the card. */
