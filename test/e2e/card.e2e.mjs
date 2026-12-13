@@ -998,7 +998,7 @@ test("text Align and In the box work over paragraph alignment, auto height and l
     { name: "Locked", text: { content: "Hi", size: 20, align: "right", valign: "bottom" }, x: 0, y: 50, width: 50, height: 25, lock_scale: { width: 200, height: 100 } },
   ] }, []);
   // Lock scale keeps the text's own box: it sits bottom right.
-  const lock = await page.evaluate(() => {
+  const gap = () => page.evaluate(() => {
     const t = window.card.shadowRoot.querySelectorAll(".text")[1];
     const L = t.closest(".layer").getBoundingClientRect();
     const r = document.createRange();
@@ -1006,6 +1006,12 @@ test("text Align and In the box work over paragraph alignment, auto height and l
     const b = r.getBoundingClientRect();
     return [Math.round(L.right - b.right), Math.round(L.bottom - b.bottom)];
   });
+  // The scale box is sized after the first frame: wait for it to settle.
+  let lock = await gap();
+  for (let k = 0; k < 20 && !(lock[0] <= 1 && lock[1] <= 4); k++) {
+    await page.waitForTimeout(100);
+    lock = await gap();
+  }
   assert.ok(lock[0] <= 1 && lock[1] <= 4, `lock scale text at ${lock}`);
   const ws = await openWorkspace(page);
   const ed = ws.locator("layer-card-editor");
