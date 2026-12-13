@@ -1039,3 +1039,38 @@ test("text Align and In the box work over paragraph alignment, auto height and l
   assert.deepEqual(await page.evaluate(() => window.errors), []);
   await page.close();
 });
+
+test("a slider on a slow speaker sends one volume at a time and always the last one", async () => {
+  const page = await mount(
+    { layers: [{ name: "Volume", control: { type: "slider", entity: "media_player.deck" }, x: 0, y: 40, width: 100, height: 20 }] },
+    [["media_player.deck", "playing", { volume_level: 0.2, supported_features: 4 }]],
+  );
+  // The speaker takes 400 ms to answer each call.
+  await page.evaluate(() => {
+    window.inflight = 0;
+    window.maxInflight = 0;
+    // The same hass object the controls already hold: only its service call is slowed.
+    (window.card._hass ?? window.card.hass).callService = async (domain, service, data) => {
+      window.calls.push({ domain, service, data });
+      window.inflight++;
+      window.maxInflight = Math.max(window.maxInflight, window.inflight);
+      await new Promise((r) => setTimeout(r, 400));
+      window.inflight--;
+    };
+  });
+  const box = await page.locator("layer-card").locator('[role="slider"]').boundingBox();
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width * 0.2, y);
+  await page.mouse.down();
+  for (let k = 0; k <= 30; k++) {
+    await page.mouse.move(box.x + box.width * (0.2 + (0.6 * k) / 30), y);
+    await page.waitForTimeout(20);
+  }
+  await page.mouse.up();
+  await page.waitForTimeout(1500);
+  const r = await page.evaluate(() => ({ calls: window.calls.filter((c) => c.service === "volume_set").map((c) => c.data.volume_level), max: window.maxInflight }));
+  assert.equal(r.max, 1, "never more than one call waiting on the speaker");
+  assert.ok(r.calls.length <= 5, `few calls: ${r.calls}`);
+  assert.equal(r.calls.at(-1), 0.8);
+  await page.close();
+});

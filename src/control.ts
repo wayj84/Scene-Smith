@@ -9,15 +9,15 @@ interface Target {
   step: number;
   unit: string;
   on: boolean;
-  /** Sends a new value. */
-  set: (v: number) => void;
+  /** Sends a new value; resolves once Home Assistant has handled it, where the caller can tell. */
+  set: (v: number) => unknown;
   toggle: () => void;
 }
 
 const num = (v: unknown, d: number) => (Number.isFinite(Number(v)) ? Number(v) : d);
 
 /** What a control changes for an entity, and how: picked from the entity's kind unless the config says otherwise. */
-export function controlTarget(c: ControlConfig, st: HassEntity | undefined, call: (domain: string, service: string, data: Record<string, unknown>) => void): Target | undefined {
+export function controlTarget(c: ControlConfig, st: HassEntity | undefined, call: (domain: string, service: string, data: Record<string, unknown>) => unknown): Target | undefined {
   if (!st) return undefined;
   const id = st.entity_id;
   const domain = id.split(".")[0];
@@ -144,7 +144,7 @@ export class LayerCardControl extends LitElement {
 
   private _call = (domain: string, service: string, data: Record<string, unknown>) => {
     const h = this.hass as unknown as { callService?: (d: string, s: string, data: unknown) => Promise<unknown> } | undefined;
-    h?.callService?.(domain, service, data);
+    return h?.callService?.(domain, service, data);
   };
 
   private get _target() {
@@ -176,15 +176,44 @@ export class LayerCardControl extends LitElement {
     return Math.round(Math.round(v / s) * s * 1000) / 1000;
   }
 
-  private _send(v: number, now = false): void {
+  /** A value is on its way to Home Assistant: newer ones wait, so slow devices (speakers) never build a queue. */
+  private _busy = false;
+  /** The last value sent. */
+  private _sent?: number;
+
+  /**
+   * Sends a value. One call at a time: while one is on its way the newest value waits and goes as soon as it is
+   * done, so the device follows the drag as fast as it can answer, and the last value always arrives.
+   */
+  private _send(v: number): void {
     const t = this._target;
     if (!t) return;
-    const time = performance.now();
-    if (now || time - this._lastSend > 250) {
-      this._lastSend = time;
-      this._pending = undefined;
-      t.set(v);
-    } else this._pending = v;
+    if (this._busy) {
+      this._pending = v;
+      return;
+    }
+    this._busy = true;
+    this._pending = undefined;
+    this._sent = v;
+    this._lastSend = performance.now();
+    let done = false;
+    const next = () => {
+      if (done) return;
+      done = true;
+      // A short gap between calls keeps fast devices from being flooded too.
+      const wait = Math.max(0, 80 - (performance.now() - this._lastSend));
+      window.setTimeout(() => {
+        this._busy = false;
+        const p = this._pending;
+        if (p !== undefined) this._send(p);
+      }, wait);
+    };
+    const r = t.set(v);
+    if (r && typeof (r as Promise<unknown>).then === "function") {
+      (r as Promise<unknown>).then(next, next);
+      // Never wait on a call that doesn't answer.
+      window.setTimeout(next, 2000);
+    } else next();
   }
 
   private _down = (e: PointerEvent): void => {
@@ -234,13 +263,37 @@ export class LayerCardControl extends LitElement {
     if (this._pointer === undefined || this._pointer !== e.pointerId) return;
     this._pointer = undefined;
     if (this._drag === undefined) return;
-    this._send(this._pending ?? this._drag, true);
-    // Keep showing the dragged value until Home Assistant reports the new state.
-    const shown = this._drag;
-    window.setTimeout(() => {
-      if (this._drag === shown) this._drag = undefined;
-    }, 1500);
+    if (this._busy) this._pending = this._drag;
+    else if (this._sent !== this._drag) this._send(this._drag);
+    this._holdShown();
   };
+
+  private _lastValue(): number | undefined {
+    return this._target?.value;
+  }
+
+  /**
+   * Keep showing the dragged value until Home Assistant reports it (speakers can take a few seconds),
+   * so the handle doesn't jump back to the old value and then forward again.
+   */
+  private _holdShown(): void {
+    const shown = this._drag;
+    const started = performance.now();
+    const check = () => {
+      if (this._drag !== shown || this._pointer !== undefined) return;
+      const now = this._lastValue();
+      const t = this._target;
+      const close = now !== undefined && t && Math.abs(now - (shown ?? 0)) <= Math.max(t.step || 1, (t.max - t.min) / 100);
+      if (close || performance.now() - started > 6000) {
+        if (!this._busy && this._pending === undefined) {
+          this._drag = undefined;
+          return;
+        }
+      }
+      window.setTimeout(check, 250);
+    };
+    window.setTimeout(check, 250);
+  }
 
   /** One step up or down (steppers, and the mouse wheel on sliders and knobs). */
   private _nudge(dir: number, step?: number): void {
@@ -255,11 +308,7 @@ export class LayerCardControl extends LitElement {
     window.clearTimeout(this._wheelTimer);
     this._wheelTimer = window.setTimeout(() => {
       // Only the last value still waiting needs sending.
-      if (this._pending !== undefined) this._send(this._pending, true);
-      const shown = this._drag;
-      window.setTimeout(() => {
-        if (this._drag === shown && this._pointer === undefined) this._drag = undefined;
-      }, 1500);
+      this._holdShown();
     }, 300);
   }
 
