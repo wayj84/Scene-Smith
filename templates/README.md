@@ -12,3 +12,9 @@ To add one:
 3. For pictures people should supply themselves (a photo of their room), use an asset with a `prompt`
    instead of `data`, e.g. `"room": { "prompt": "Photo of the room" }`, and `lc-asset:room` in the config.
 4. Add the file name to `index.json` and open a pull request.
+
+Designs with the same `"pack"` name show together under that heading in the gallery.
+
+The **Cold War control panel** pack (`coldwar-*.json`) is generated: its artwork is drawn in code by
+`tools/coldwar/art.mjs` and laid out by `tools/coldwar/build.mjs`. To change it, edit those and run
+`node tools/coldwar/fetch-fonts.mjs && node tools/coldwar/build.mjs` (needs `npm i --no-save opentype.js`).

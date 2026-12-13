@@ -117,12 +117,21 @@ export function ensureFonts(names: Iterable<string>): void {
   }
   if (!want.length) return;
   // One link per font: Google answers an error for the whole request if any one name is unknown.
-  for (const f of want) {
+  // All the weights a font has, so thin and bold text use the real ones (not ones the browser fakes).
+  // Google serves the ones of these a font has; if it refuses, the plain font loads instead.
+  const tries = ["wght@100;200;300;400;500;600;700;800;900", ""];
+  const load = (fam: string, i: number): void => {
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(f).replace(/%20/g, "+")}&display=swap`;
+    link.href = `https://fonts.googleapis.com/css2?family=${fam}${tries[i] ? ":" + tries[i] : ""}&display=swap`;
+    if (i < tries.length - 1)
+      link.onerror = () => {
+        link.remove();
+        load(fam, i + 1);
+      };
     document.head.appendChild(link);
-  }
+  };
+  for (const f of want) load(encodeURIComponent(f).replace(/%20/g, "+"), 0);
 }
 
 /** Font names used in text: the layer's own font plus any in the rich text. */

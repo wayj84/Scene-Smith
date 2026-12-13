@@ -44,6 +44,14 @@ describe("renderTemplate", () => {
     expect(renderTemplate("{{ binary_sensor.door | map('off', 'Closed', 'Unknown') }}", hass())).toBe("Unknown");
     expect(renderTemplate("{{ sensor.ts | replace('T', ' at ') }}", hass())).toBe("2026-03-04 at 05:06:00");
   });
+  it("picks one digit for nixie tubes", () => {
+    // 1234.567 W: units 5 (rounded), tens 3, thousands 1, then blank
+    expect(renderTemplate("{{ sensor.power | digit(0) }}", hass())).toBe("5");
+    expect(renderTemplate("{{ sensor.power | digit(1) }}", hass())).toBe("3");
+    expect(renderTemplate("{{ sensor.power | digit(3) }}", hass())).toBe("1");
+    expect(renderTemplate("{{ sensor.power | digit(4) }}", hass())).toBe("");
+    expect(renderTemplate("{{ sensor.power | divide(100) | multiply(10) | digit(0) }}", hass())).toBe("3");
+  });
   it("shows the time with now", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 0, 2, 14, 30));

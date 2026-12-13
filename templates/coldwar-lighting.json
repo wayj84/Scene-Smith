@@ -1,0 +1,1048 @@
+{
+ "layer_card_design": 1,
+ "id": "coldwar-lighting",
+ "name": "Lighting control board",
+ "description": "Cold War panel: six bat-handle switches with amber jewel lamps and Dymo labels. Flip a switch to toggle the light, hold it for details.",
+ "pack": "Cold War control panel",
+ "author": "Layer Card",
+ "config": {
+  "design": {
+   "preset": "custom",
+   "width": 800,
+   "height": 430
+  },
+  "background": "#20231f",
+  "layers": [
+   {
+    "name": "Panel",
+    "picture": {
+     "url": "lc-asset:panel_lighting",
+     "fit": "stretch"
+    },
+    "x": 0,
+    "y": 0,
+    "width": 100,
+    "height": 100,
+    "interactive": false
+   },
+   {
+    "name": "Circuit 1 number",
+    "text": {
+     "content": "CCT 01",
+     "size": 13,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 3,
+     "color": "#eeecdf"
+    },
+    "x": 6.88,
+    "y": 12.56,
+    "width": 10,
+    "height": 4.65,
+    "interactive": false
+   },
+   {
+    "name": "Light 1 lamp",
+    "picture": {
+     "url": "lc-asset:lamp_amber_off",
+     "fit": "stretch"
+    },
+    "x": 7.88,
+    "y": 17.67,
+    "width": 8,
+    "height": 14.88,
+    "interactive": false
+   },
+   {
+    "name": "Light 1 lamp lit",
+    "picture": {
+     "url": "lc-asset:lamp_amber_on",
+     "fit": "stretch"
+    },
+    "x": 7.88,
+    "y": 17.67,
+    "width": 8,
+    "height": 14.88,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "light.light_1",
+      "state": "on"
+     }
+    ]
+   },
+   {
+    "name": "Light 1 switch off",
+    "picture": {
+     "url": "lc-asset:sw_off",
+     "fit": "stretch"
+    },
+    "x": 5.63,
+    "y": 33.95,
+    "width": 12.5,
+    "height": 37.79,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "light.light_1",
+      "state_not": "on"
+     }
+    ]
+   },
+   {
+    "name": "Light 1 switch on",
+    "picture": {
+     "url": "lc-asset:sw_on",
+     "fit": "stretch"
+    },
+    "x": 5.63,
+    "y": 33.95,
+    "width": 12.5,
+    "height": 37.79,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "light.light_1",
+      "state": "on"
+     }
+    ]
+   },
+   {
+    "name": "Light 1 flip",
+    "shape": {
+     "type": "rectangle",
+     "fill": "transparent"
+    },
+    "x": 5.63,
+    "y": 33.95,
+    "width": 12.5,
+    "height": 37.79,
+    "tap_action": {
+     "action": "toggle",
+     "entity": "light.light_1"
+    },
+    "hold_action": {
+     "action": "more-info",
+     "entity": "light.light_1"
+    }
+   },
+   {
+    "name": "Light 1 label tape",
+    "picture": {
+     "url": "lc-asset:dymo",
+     "fit": "stretch"
+    },
+    "x": 5.13,
+    "y": 75.35,
+    "width": 13.5,
+    "height": 6.51,
+    "interactive": false,
+    "rotation": -1.5
+   },
+   {
+    "name": "Light 1 label",
+    "text": {
+     "content": "{{ light.light_1.friendly_name | default('Light 1') }}",
+     "size": 14,
+     "weight": 700,
+     "align": "center",
+     "valign": "middle",
+     "font": "PT Sans Narrow",
+     "letter_spacing": 3.5,
+     "color": "#f3f3ee",
+     "transform": "uppercase",
+     "fit": "shrink"
+    },
+    "x": 5.88,
+    "y": 75.35,
+    "width": 12,
+    "height": 6.51,
+    "interactive": false,
+    "rotation": -1.5,
+    "effects": [
+     {
+      "type": "drop_shadow",
+      "color": "rgba(255,255,255,0.55)",
+      "x": 0,
+      "y": -1,
+      "blur": 0,
+      "opacity": 1
+     },
+     {
+      "type": "drop_shadow",
+      "color": "rgba(0,0,0,0.9)",
+      "x": 0,
+      "y": 1,
+      "blur": 1,
+      "opacity": 1
+     }
+    ]
+   },
+   {
+    "name": "Circuit 2 number",
+    "text": {
+     "content": "CCT 02",
+     "size": 13,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 3,
+     "color": "#eeecdf"
+    },
+    "x": 22.13,
+    "y": 12.56,
+    "width": 10,
+    "height": 4.65,
+    "interactive": false
+   },
+   {
+    "name": "Light 2 lamp",
+    "picture": {
+     "url": "lc-asset:lamp_amber_off",
+     "fit": "stretch"
+    },
+    "x": 23.13,
+    "y": 17.67,
+    "width": 8,
+    "height": 14.88,
+    "interactive": false
+   },
+   {
+    "name": "Light 2 lamp lit",
+    "picture": {
+     "url": "lc-asset:lamp_amber_on",
+     "fit": "stretch"
+    },
+    "x": 23.13,
+    "y": 17.67,
+    "width": 8,
+    "height": 14.88,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "light.light_2",
+      "state": "on"
+     }
+    ]
+   },
+   {
+    "name": "Light 2 switch off",
+    "picture": {
+     "url": "lc-asset:sw_off",
+     "fit": "stretch"
+    },
+    "x": 20.88,
+    "y": 33.95,
+    "width": 12.5,
+    "height": 37.79,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "light.light_2",
+      "state_not": "on"
+     }
+    ]
+   },
+   {
+    "name": "Light 2 switch on",
+    "picture": {
+     "url": "lc-asset:sw_on",
+     "fit": "stretch"
+    },
+    "x": 20.88,
+    "y": 33.95,
+    "width": 12.5,
+    "height": 37.79,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "light.light_2",
+      "state": "on"
+     }
+    ]
+   },
+   {
+    "name": "Light 2 flip",
+    "shape": {
+     "type": "rectangle",
+     "fill": "transparent"
+    },
+    "x": 20.88,
+    "y": 33.95,
+    "width": 12.5,
+    "height": 37.79,
+    "tap_action": {
+     "action": "toggle",
+     "entity": "light.light_2"
+    },
+    "hold_action": {
+     "action": "more-info",
+     "entity": "light.light_2"
+    }
+   },
+   {
+    "name": "Light 2 label tape",
+    "picture": {
+     "url": "lc-asset:dymo",
+     "fit": "stretch"
+    },
+    "x": 20.38,
+    "y": 75.35,
+    "width": 13.5,
+    "height": 6.51,
+    "interactive": false,
+    "rotation": 0.8
+   },
+   {
+    "name": "Light 2 label",
+    "text": {
+     "content": "{{ light.light_2.friendly_name | default('Light 2') }}",
+     "size": 14,
+     "weight": 700,
+     "align": "center",
+     "valign": "middle",
+     "font": "PT Sans Narrow",
+     "letter_spacing": 3.5,
+     "color": "#f3f3ee",
+     "transform": "uppercase",
+     "fit": "shrink"
+    },
+    "x": 21.13,
+    "y": 75.35,
+    "width": 12,
+    "height": 6.51,
+    "interactive": false,
+    "rotation": 0.8,
+    "effects": [
+     {
+      "type": "drop_shadow",
+      "color": "rgba(255,255,255,0.55)",
+      "x": 0,
+      "y": -1,
+      "blur": 0,
+      "opacity": 1
+     },
+     {
+      "type": "drop_shadow",
+      "color": "rgba(0,0,0,0.9)",
+      "x": 0,
+      "y": 1,
+      "blur": 1,
+      "opacity": 1
+     }
+    ]
+   },
+   {
+    "name": "Circuit 3 number",
+    "text": {
+     "content": "CCT 03",
+     "size": 13,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 3,
+     "color": "#eeecdf"
+    },
+    "x": 37.38,
+    "y": 12.56,
+    "width": 10,
+    "height": 4.65,
+    "interactive": false
+   },
+   {
+    "name": "Light 3 lamp",
+    "picture": {
+     "url": "lc-asset:lamp_amber_off",
+     "fit": "stretch"
+    },
+    "x": 38.38,
+    "y": 17.67,
+    "width": 8,
+    "height": 14.88,
+    "interactive": false
+   },
+   {
+    "name": "Light 3 lamp lit",
+    "picture": {
+     "url": "lc-asset:lamp_amber_on",
+     "fit": "stretch"
+    },
+    "x": 38.38,
+    "y": 17.67,
+    "width": 8,
+    "height": 14.88,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "light.light_3",
+      "state": "on"
+     }
+    ]
+   },
+   {
+    "name": "Light 3 switch off",
+    "picture": {
+     "url": "lc-asset:sw_off",
+     "fit": "stretch"
+    },
+    "x": 36.13,
+    "y": 33.95,
+    "width": 12.5,
+    "height": 37.79,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "light.light_3",
+      "state_not": "on"
+     }
+    ]
+   },
+   {
+    "name": "Light 3 switch on",
+    "picture": {
+     "url": "lc-asset:sw_on",
+     "fit": "stretch"
+    },
+    "x": 36.13,
+    "y": 33.95,
+    "width": 12.5,
+    "height": 37.79,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "light.light_3",
+      "state": "on"
+     }
+    ]
+   },
+   {
+    "name": "Light 3 flip",
+    "shape": {
+     "type": "rectangle",
+     "fill": "transparent"
+    },
+    "x": 36.13,
+    "y": 33.95,
+    "width": 12.5,
+    "height": 37.79,
+    "tap_action": {
+     "action": "toggle",
+     "entity": "light.light_3"
+    },
+    "hold_action": {
+     "action": "more-info",
+     "entity": "light.light_3"
+    }
+   },
+   {
+    "name": "Light 3 label tape",
+    "picture": {
+     "url": "lc-asset:dymo",
+     "fit": "stretch"
+    },
+    "x": 35.63,
+    "y": 75.35,
+    "width": 13.5,
+    "height": 6.51,
+    "interactive": false,
+    "rotation": -0.6
+   },
+   {
+    "name": "Light 3 label",
+    "text": {
+     "content": "{{ light.light_3.friendly_name | default('Light 3') }}",
+     "size": 14,
+     "weight": 700,
+     "align": "center",
+     "valign": "middle",
+     "font": "PT Sans Narrow",
+     "letter_spacing": 3.5,
+     "color": "#f3f3ee",
+     "transform": "uppercase",
+     "fit": "shrink"
+    },
+    "x": 36.38,
+    "y": 75.35,
+    "width": 12,
+    "height": 6.51,
+    "interactive": false,
+    "rotation": -0.6,
+    "effects": [
+     {
+      "type": "drop_shadow",
+      "color": "rgba(255,255,255,0.55)",
+      "x": 0,
+      "y": -1,
+      "blur": 0,
+      "opacity": 1
+     },
+     {
+      "type": "drop_shadow",
+      "color": "rgba(0,0,0,0.9)",
+      "x": 0,
+      "y": 1,
+      "blur": 1,
+      "opacity": 1
+     }
+    ]
+   },
+   {
+    "name": "Circuit 4 number",
+    "text": {
+     "content": "CCT 04",
+     "size": 13,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 3,
+     "color": "#eeecdf"
+    },
+    "x": 52.63,
+    "y": 12.56,
+    "width": 10,
+    "height": 4.65,
+    "interactive": false
+   },
+   {
+    "name": "Light 4 lamp",
+    "picture": {
+     "url": "lc-asset:lamp_amber_off",
+     "fit": "stretch"
+    },
+    "x": 53.63,
+    "y": 17.67,
+    "width": 8,
+    "height": 14.88,
+    "interactive": false
+   },
+   {
+    "name": "Light 4 lamp lit",
+    "picture": {
+     "url": "lc-asset:lamp_amber_on",
+     "fit": "stretch"
+    },
+    "x": 53.63,
+    "y": 17.67,
+    "width": 8,
+    "height": 14.88,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "light.light_4",
+      "state": "on"
+     }
+    ]
+   },
+   {
+    "name": "Light 4 switch off",
+    "picture": {
+     "url": "lc-asset:sw_off",
+     "fit": "stretch"
+    },
+    "x": 51.38,
+    "y": 33.95,
+    "width": 12.5,
+    "height": 37.79,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "light.light_4",
+      "state_not": "on"
+     }
+    ]
+   },
+   {
+    "name": "Light 4 switch on",
+    "picture": {
+     "url": "lc-asset:sw_on",
+     "fit": "stretch"
+    },
+    "x": 51.38,
+    "y": 33.95,
+    "width": 12.5,
+    "height": 37.79,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "light.light_4",
+      "state": "on"
+     }
+    ]
+   },
+   {
+    "name": "Light 4 flip",
+    "shape": {
+     "type": "rectangle",
+     "fill": "transparent"
+    },
+    "x": 51.38,
+    "y": 33.95,
+    "width": 12.5,
+    "height": 37.79,
+    "tap_action": {
+     "action": "toggle",
+     "entity": "light.light_4"
+    },
+    "hold_action": {
+     "action": "more-info",
+     "entity": "light.light_4"
+    }
+   },
+   {
+    "name": "Light 4 label tape",
+    "picture": {
+     "url": "lc-asset:dymo",
+     "fit": "stretch"
+    },
+    "x": 50.88,
+    "y": 75.35,
+    "width": 13.5,
+    "height": 6.51,
+    "interactive": false,
+    "rotation": 1.2
+   },
+   {
+    "name": "Light 4 label",
+    "text": {
+     "content": "{{ light.light_4.friendly_name | default('Light 4') }}",
+     "size": 14,
+     "weight": 700,
+     "align": "center",
+     "valign": "middle",
+     "font": "PT Sans Narrow",
+     "letter_spacing": 3.5,
+     "color": "#f3f3ee",
+     "transform": "uppercase",
+     "fit": "shrink"
+    },
+    "x": 51.63,
+    "y": 75.35,
+    "width": 12,
+    "height": 6.51,
+    "interactive": false,
+    "rotation": 1.2,
+    "effects": [
+     {
+      "type": "drop_shadow",
+      "color": "rgba(255,255,255,0.55)",
+      "x": 0,
+      "y": -1,
+      "blur": 0,
+      "opacity": 1
+     },
+     {
+      "type": "drop_shadow",
+      "color": "rgba(0,0,0,0.9)",
+      "x": 0,
+      "y": 1,
+      "blur": 1,
+      "opacity": 1
+     }
+    ]
+   },
+   {
+    "name": "Circuit 5 number",
+    "text": {
+     "content": "CCT 05",
+     "size": 13,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 3,
+     "color": "#eeecdf"
+    },
+    "x": 67.88,
+    "y": 12.56,
+    "width": 10,
+    "height": 4.65,
+    "interactive": false
+   },
+   {
+    "name": "Light 5 lamp",
+    "picture": {
+     "url": "lc-asset:lamp_amber_off",
+     "fit": "stretch"
+    },
+    "x": 68.88,
+    "y": 17.67,
+    "width": 8,
+    "height": 14.88,
+    "interactive": false
+   },
+   {
+    "name": "Light 5 lamp lit",
+    "picture": {
+     "url": "lc-asset:lamp_amber_on",
+     "fit": "stretch"
+    },
+    "x": 68.88,
+    "y": 17.67,
+    "width": 8,
+    "height": 14.88,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "light.light_5",
+      "state": "on"
+     }
+    ]
+   },
+   {
+    "name": "Light 5 switch off",
+    "picture": {
+     "url": "lc-asset:sw_off",
+     "fit": "stretch"
+    },
+    "x": 66.63,
+    "y": 33.95,
+    "width": 12.5,
+    "height": 37.79,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "light.light_5",
+      "state_not": "on"
+     }
+    ]
+   },
+   {
+    "name": "Light 5 switch on",
+    "picture": {
+     "url": "lc-asset:sw_on",
+     "fit": "stretch"
+    },
+    "x": 66.63,
+    "y": 33.95,
+    "width": 12.5,
+    "height": 37.79,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "light.light_5",
+      "state": "on"
+     }
+    ]
+   },
+   {
+    "name": "Light 5 flip",
+    "shape": {
+     "type": "rectangle",
+     "fill": "transparent"
+    },
+    "x": 66.63,
+    "y": 33.95,
+    "width": 12.5,
+    "height": 37.79,
+    "tap_action": {
+     "action": "toggle",
+     "entity": "light.light_5"
+    },
+    "hold_action": {
+     "action": "more-info",
+     "entity": "light.light_5"
+    }
+   },
+   {
+    "name": "Light 5 label tape",
+    "picture": {
+     "url": "lc-asset:dymo",
+     "fit": "stretch"
+    },
+    "x": 66.13,
+    "y": 75.35,
+    "width": 13.5,
+    "height": 6.51,
+    "interactive": false,
+    "rotation": -1
+   },
+   {
+    "name": "Light 5 label",
+    "text": {
+     "content": "{{ light.light_5.friendly_name | default('Light 5') }}",
+     "size": 14,
+     "weight": 700,
+     "align": "center",
+     "valign": "middle",
+     "font": "PT Sans Narrow",
+     "letter_spacing": 3.5,
+     "color": "#f3f3ee",
+     "transform": "uppercase",
+     "fit": "shrink"
+    },
+    "x": 66.88,
+    "y": 75.35,
+    "width": 12,
+    "height": 6.51,
+    "interactive": false,
+    "rotation": -1,
+    "effects": [
+     {
+      "type": "drop_shadow",
+      "color": "rgba(255,255,255,0.55)",
+      "x": 0,
+      "y": -1,
+      "blur": 0,
+      "opacity": 1
+     },
+     {
+      "type": "drop_shadow",
+      "color": "rgba(0,0,0,0.9)",
+      "x": 0,
+      "y": 1,
+      "blur": 1,
+      "opacity": 1
+     }
+    ]
+   },
+   {
+    "name": "Circuit 6 number",
+    "text": {
+     "content": "CCT 06",
+     "size": 13,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 3,
+     "color": "#eeecdf"
+    },
+    "x": 83.13,
+    "y": 12.56,
+    "width": 10,
+    "height": 4.65,
+    "interactive": false
+   },
+   {
+    "name": "Light 6 lamp",
+    "picture": {
+     "url": "lc-asset:lamp_amber_off",
+     "fit": "stretch"
+    },
+    "x": 84.13,
+    "y": 17.67,
+    "width": 8,
+    "height": 14.88,
+    "interactive": false
+   },
+   {
+    "name": "Light 6 lamp lit",
+    "picture": {
+     "url": "lc-asset:lamp_amber_on",
+     "fit": "stretch"
+    },
+    "x": 84.13,
+    "y": 17.67,
+    "width": 8,
+    "height": 14.88,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "light.light_6",
+      "state": "on"
+     }
+    ]
+   },
+   {
+    "name": "Light 6 switch off",
+    "picture": {
+     "url": "lc-asset:sw_off",
+     "fit": "stretch"
+    },
+    "x": 81.88,
+    "y": 33.95,
+    "width": 12.5,
+    "height": 37.79,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "light.light_6",
+      "state_not": "on"
+     }
+    ]
+   },
+   {
+    "name": "Light 6 switch on",
+    "picture": {
+     "url": "lc-asset:sw_on",
+     "fit": "stretch"
+    },
+    "x": 81.88,
+    "y": 33.95,
+    "width": 12.5,
+    "height": 37.79,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "light.light_6",
+      "state": "on"
+     }
+    ]
+   },
+   {
+    "name": "Light 6 flip",
+    "shape": {
+     "type": "rectangle",
+     "fill": "transparent"
+    },
+    "x": 81.88,
+    "y": 33.95,
+    "width": 12.5,
+    "height": 37.79,
+    "tap_action": {
+     "action": "toggle",
+     "entity": "light.light_6"
+    },
+    "hold_action": {
+     "action": "more-info",
+     "entity": "light.light_6"
+    }
+   },
+   {
+    "name": "Light 6 label tape",
+    "picture": {
+     "url": "lc-asset:dymo",
+     "fit": "stretch"
+    },
+    "x": 81.38,
+    "y": 75.35,
+    "width": 13.5,
+    "height": 6.51,
+    "interactive": false,
+    "rotation": 0.5
+   },
+   {
+    "name": "Light 6 label",
+    "text": {
+     "content": "{{ light.light_6.friendly_name | default('Light 6') }}",
+     "size": 14,
+     "weight": 700,
+     "align": "center",
+     "valign": "middle",
+     "font": "PT Sans Narrow",
+     "letter_spacing": 3.5,
+     "color": "#f3f3ee",
+     "transform": "uppercase",
+     "fit": "shrink"
+    },
+    "x": 82.13,
+    "y": 75.35,
+    "width": 12,
+    "height": 6.51,
+    "interactive": false,
+    "rotation": 0.5,
+    "effects": [
+     {
+      "type": "drop_shadow",
+      "color": "rgba(255,255,255,0.55)",
+      "x": 0,
+      "y": -1,
+      "blur": 0,
+      "opacity": 1
+     },
+     {
+      "type": "drop_shadow",
+      "color": "rgba(0,0,0,0.9)",
+      "x": 0,
+      "y": 1,
+      "blur": 1,
+      "opacity": 1
+     }
+    ]
+   }
+  ]
+ },
+ "slots": [
+  {
+   "id": "light.light_1",
+   "domain": "light",
+   "label": "Light 1",
+   "optional": false
+  },
+  {
+   "id": "light.light_2",
+   "domain": "light",
+   "label": "Light 2",
+   "optional": true
+  },
+  {
+   "id": "light.light_3",
+   "domain": "light",
+   "label": "Light 3",
+   "optional": true
+  },
+  {
+   "id": "light.light_4",
+   "domain": "light",
+   "label": "Light 4",
+   "optional": true
+  },
+  {
+   "id": "light.light_5",
+   "domain": "light",
+   "label": "Light 5",
+   "optional": true
+  },
+  {
+   "id": "light.light_6",
+   "domain": "light",
+   "label": "Light 6",
+   "optional": true
+  }
+ ],
+ "assets": {
+  "panel_lighting": {
+   "name": "panel_lighting.svg",
+   "type": "image/svg+xml",
+   "data": "data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 800 430%22 width=%22800%22 height=%22430%22%3E%3Cdefs%3E%3Cfilter id=%22hm%22 x=%220%22 y=%220%22 width=%22100%25%22 height=%22100%25%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%22.055%22 numOctaves=%224%22 seed=%229%22 result=%22n%22/%3E%3CfeDiffuseLighting in=%22n%22 surfaceScale=%222.4%22 lighting-color=%22%23fff%22 result=%22l%22%3E%3CfeDistantLight azimuth=%22225%22 elevation=%2258%22/%3E%3C/feDiffuseLighting%3E%3CfeFlood flood-color=%22%237d8285%22/%3E%3CfeBlend in2=%22l%22 mode=%22multiply%22/%3E%3C/filter%3E%3Cfilter id=%22scr%22 x=%220%22 y=%220%22 width=%22100%25%22 height=%22100%25%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%22.004 .5%22 numOctaves=%222%22 seed=%2214%22/%3E%3CfeColorMatrix values=%220 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 5 -3.95%22/%3E%3C/filter%3E%3Cfilter id=%22grime%22 x=%220%22 y=%220%22 width=%22100%25%22 height=%22100%25%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%22.008%22 numOctaves=%223%22 seed=%2211%22/%3E%3CfeColorMatrix values=%220 0 0 0 .12 0 0 0 0 .1 0 0 0 0 .05 0 0 0 1.4 -.55%22/%3E%3C/filter%3E%3CradialGradient id=%22vig%22 cx=%2250%25%22 cy=%2245%25%22 r=%2275%25%22%3E%3Cstop offset=%22.55%22 stop-color=%22%23000%22 stop-opacity=%220%22/%3E%3Cstop offset=%221%22 stop-color=%22%23000%22 stop-opacity=%22.55%22/%3E%3C/radialGradient%3E%3ClinearGradient id=%22edge%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff%22 stop-opacity=%22.22%22/%3E%3Cstop offset=%22.5%22 stop-color=%22%23fff%22 stop-opacity=%220%22/%3E%3Cstop offset=%221%22 stop-color=%22%23000%22 stop-opacity=%22.35%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22brass%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23e2c77a%22/%3E%3Cstop offset=%22.5%22 stop-color=%22%23b8973f%22/%3E%3Cstop offset=%221%22 stop-color=%22%238c6e26%22/%3E%3C/linearGradient%3E%3CradialGradient id=%22sH%22 cx=%2235%25%22 cy=%2230%25%22 r=%2280%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23ebe8de%22/%3E%3Cstop offset=%22.45%22 stop-color=%22%239c998f%22/%3E%3Cstop offset=%221%22 stop-color=%22%2347453f%22/%3E%3C/radialGradient%3E%3CradialGradient id=%22sS%22 cx=%2230%25%22 cy=%2225%25%22 r=%2240%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff%22 stop-opacity=%22.5%22/%3E%3Cstop offset=%221%22 stop-color=%22%23fff%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3CradialGradient id=%22sD%22%3E%3Cstop offset=%22.6%22 stop-color=%22%23000%22 stop-opacity=%22.55%22/%3E%3Cstop offset=%221%22 stop-color=%22%23000%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width=%22800%22 height=%22430%22 filter=%22url(%23hm)%22/%3E%3Crect width=%22800%22 height=%22430%22 filter=%22url(%23grime)%22 opacity=%22.7%22/%3E%3Crect width=%22800%22 height=%22430%22 filter=%22url(%23scr)%22 opacity=%22.3%22/%3E%3Crect width=%22800%22 height=%22430%22 fill=%22url(%23vig)%22/%3E%3Cpath d=%22M363.36500000000007 26 H772 Q778 26 778 32 V398 Q778 404 772 404 H28 Q22 404 22 398 V32 Q22 26 28 26 H44%22 fill=%22none%22 stroke=%22%23eeecdf%22 stroke-width=%222%22 stroke-opacity=%22.85%22/%3E%3Cpath d=%22M60.08 32.08L54.91 32.08L54.91 19.93L57.13 19.93L57.13 30.55L60.08 30.55M67.48 32.08L65.29 32.08L65.29 19.93L67.48 19.93M76.40 32.24Q75.20 32.24 74.50 31.73Q73.79 31.22 73.48 30.28Q73.17 29.35 73.17 28.07L73.17 23.99Q73.17 22.69 73.47 21.74Q73.77 20.80 74.53 20.29Q75.29 19.79 76.63 19.79Q77.87 19.79 78.61 20.21Q79.34 20.63 79.66 21.42Q79.98 22.21 79.98 23.33L79.98 23.96L77.87 23.96L77.87 23.27Q77.87 22.69 77.79 22.27Q77.70 21.85 77.46 21.63Q77.21 21.41 76.66 21.41Q76.07 21.41 75.81 21.70Q75.55 21.98 75.48 22.45Q75.41 22.91 75.41 23.47L75.41 28.55Q75.41 29.18 75.52 29.65Q75.62 30.11 75.91 30.36Q76.19 30.61 76.72 30.61Q77.25 30.61 77.54 30.34Q77.83 30.07 77.94 29.59Q78.05 29.11 78.05 28.45L78.05 27.31L76.75 27.31L76.75 25.91L80.05 25.91L80.05 32.08L78.62 32.08L78.45 30.88Q78.22 31.48 77.73 31.86Q77.24 32.24 76.40 32.24M87.98 32.08L85.77 32.08L85.77 19.93L87.98 19.93L87.98 25.01L90.47 25.01L90.47 19.93L92.67 19.93L92.67 32.08L90.47 32.08L90.47 26.59L87.98 26.59M101.97 32.08L99.75 32.08L99.75 21.56L97.81 21.56L97.81 19.93L103.87 19.93L103.87 21.56L101.97 21.56M111.23 32.08L109.04 32.08L109.04 19.93L111.23 19.93M119 32.08L117.11 32.08L117.11 19.93L118.65 19.93L121.61 26.86L121.61 19.93L123.44 19.93L123.44 32.08L121.97 32.08L119 24.82M132.33 32.24Q131.13 32.24 130.42 31.73Q129.72 31.22 129.41 30.28Q129.10 29.35 129.10 28.07L129.10 23.99Q129.10 22.69 129.40 21.74Q129.70 20.80 130.46 20.29Q131.22 19.79 132.55 19.79Q133.80 19.79 134.53 20.21Q135.27 20.63 135.59 21.42Q135.91 22.21 135.91 23.33L135.91 23.96L133.80 23.96L133.80 23.27Q133.80 22.69 133.71 22.27Q133.63 21.85 133.38 21.63Q133.14 21.41 132.58 21.41Q132 21.41 131.73 21.70Q131.47 21.98 131.40 22.45Q131.34 22.91 131.34 23.47L131.34 28.55Q131.34 29.18 131.44 29.65Q131.55 30.11 131.83 30.36Q132.12 30.61 132.64 30.61Q133.18 30.61 133.47 30.34Q133.75 30.07 133.86 29.59Q133.98 29.11 133.98 28.45L133.98 27.31L132.67 27.31L132.67 25.91L135.97 25.91L135.97 32.08L134.55 32.08L134.38 30.88Q134.14 31.48 133.65 31.86Q133.17 32.24 132.33 32.24M152.27 32.08L149.31 32.08L149.31 19.93L152.18 19.93Q153.66 19.93 154.49 20.33Q155.33 20.74 155.68 21.58Q156.03 22.42 156.03 23.71L156.03 28.15Q156.03 29.47 155.68 30.34Q155.33 31.22 154.51 31.65Q153.69 32.08 152.27 32.08M151.53 21.50L151.53 30.53L152.21 30.53Q152.97 30.53 153.30 30.26Q153.63 29.99 153.71 29.47Q153.78 28.96 153.78 28.21L153.78 23.56Q153.78 22.82 153.68 22.37Q153.57 21.92 153.24 21.71Q152.91 21.50 152.18 21.50M163.91 32.08L161.72 32.08L161.72 19.93L163.91 19.93M172.85 32.24Q171.75 32.24 171.02 31.81Q170.28 31.39 169.91 30.56Q169.53 29.74 169.49 28.54L171.40 28.16Q171.43 28.87 171.57 29.41Q171.71 29.95 172 30.24Q172.29 30.53 172.78 30.53Q173.31 30.53 173.54 30.21Q173.76 29.89 173.76 29.39Q173.76 28.60 173.41 28.09Q173.04 27.58 172.44 27.07L170.91 25.72Q170.27 25.16 169.89 24.48Q169.50 23.80 169.50 22.79Q169.50 21.35 170.34 20.57Q171.19 19.79 172.64 19.79Q173.50 19.79 174.06 20.05Q174.63 20.32 174.97 20.78Q175.31 21.25 175.47 21.84Q175.64 22.43 175.69 23.09L173.79 23.42Q173.76 22.85 173.67 22.40Q173.57 21.95 173.32 21.70Q173.07 21.44 172.59 21.44Q172.10 21.44 171.84 21.76Q171.57 22.09 171.57 22.57Q171.57 23.18 171.83 23.58Q172.09 23.98 172.56 24.40L174.08 25.73Q174.83 26.36 175.36 27.21Q175.90 28.06 175.90 29.26Q175.90 30.13 175.51 30.80Q175.13 31.48 174.45 31.86Q173.76 32.24 172.85 32.24M184.63 32.08L182.41 32.08L182.41 21.56L180.48 21.56L180.48 19.93L186.54 19.93L186.54 21.56L184.63 21.56M193.87 32.08L191.65 32.08L191.65 19.93L194.56 19.93Q195.79 19.93 196.64 20.22Q197.48 20.51 197.93 21.22Q198.37 21.92 198.37 23.14Q198.37 23.87 198.23 24.46Q198.10 25.04 197.78 25.45Q197.45 25.87 196.88 26.09L198.58 32.08L196.36 32.08L194.89 26.51L193.87 26.51L193.87 32.08M193.87 21.44L193.87 25.12L194.56 25.12Q195.20 25.12 195.59 24.93Q195.97 24.74 196.13 24.33Q196.30 23.92 196.30 23.27Q196.30 22.36 195.96 21.90Q195.62 21.44 194.68 21.44M206.31 32.08L204.12 32.08L204.12 19.93L206.31 19.93M215.68 32.08L212.19 32.08L212.19 19.93L215.17 19.93Q215.98 19.93 216.64 20.08Q217.29 20.23 217.76 20.58Q218.23 20.93 218.49 21.53Q218.74 22.13 218.74 23.05Q218.74 23.78 218.54 24.31Q218.34 24.83 217.95 25.14Q217.56 25.45 216.97 25.55Q217.69 25.67 218.17 26.05Q218.64 26.44 218.87 27.05Q219.10 27.67 219.10 28.54Q219.10 29.41 218.89 30.07Q218.67 30.74 218.24 31.18Q217.81 31.63 217.18 31.85Q216.54 32.08 215.68 32.08M214.41 26.42L214.41 30.52L215.25 30.52Q216.25 30.52 216.61 30.03Q216.97 29.54 216.97 28.52Q216.97 27.79 216.80 27.33Q216.63 26.87 216.23 26.65Q215.83 26.42 215.17 26.42L214.41 26.42M214.41 21.47L214.41 24.89L215.16 24.89Q215.82 24.89 216.18 24.70Q216.54 24.50 216.68 24.10Q216.82 23.69 216.82 23.08Q216.82 22.43 216.61 22.08Q216.39 21.73 215.95 21.60Q215.52 21.47 214.84 21.47M227.87 32.24Q226.52 32.24 225.77 31.75Q225.02 31.25 224.74 30.34Q224.45 29.42 224.45 28.15L224.45 19.93L226.61 19.93L226.61 28.40Q226.61 28.97 226.69 29.47Q226.76 29.98 227.04 30.28Q227.32 30.59 227.87 30.59Q228.46 30.59 228.72 30.28Q228.98 29.98 229.07 29.47Q229.15 28.97 229.15 28.40L229.15 19.93L231.29 19.93L231.29 28.15Q231.29 29.42 231.01 30.34Q230.72 31.25 229.98 31.75Q229.24 32.24 227.87 32.24M240.47 32.08L238.25 32.08L238.25 21.56L236.31 21.56L236.31 19.93L242.37 19.93L242.37 21.56L240.47 21.56M249.73 32.08L247.54 32.08L247.54 19.93L249.73 19.93M258.91 32.24Q257.62 32.24 256.85 31.76Q256.09 31.28 255.76 30.38Q255.43 29.48 255.43 28.25L255.43 23.71Q255.43 22.48 255.76 21.60Q256.09 20.72 256.85 20.26Q257.62 19.79 258.91 19.79Q260.23 19.79 260.99 20.26Q261.74 20.72 262.08 21.60Q262.42 22.48 262.42 23.71L262.42 28.27Q262.42 29.48 262.08 30.37Q261.74 31.27 260.99 31.75Q260.23 32.24 258.91 32.24M258.91 30.61Q259.46 30.61 259.73 30.37Q259.99 30.13 260.08 29.71Q260.17 29.29 260.17 28.79L260.17 23.20Q260.17 22.69 260.08 22.28Q259.99 21.88 259.73 21.64Q259.46 21.41 258.91 21.41Q258.38 21.41 258.11 21.64Q257.84 21.88 257.75 22.28Q257.66 22.69 257.66 23.20L257.66 28.79Q257.66 29.29 257.75 29.71Q257.83 30.13 258.10 30.37Q258.37 30.61 258.91 30.61M269.94 32.08L268.06 32.08L268.06 19.93L269.60 19.93L272.56 26.86L272.56 19.93L274.38 19.93L274.38 32.08L272.91 32.08L269.94 24.82M289.48 27.41L287.51 27.41L287.51 25.45L289.48 25.45M306.04 32.08L302.55 32.08L302.55 19.93L305.53 19.93Q306.34 19.93 307 20.08Q307.65 20.23 308.12 20.58Q308.59 20.93 308.85 21.53Q309.10 22.13 309.10 23.05Q309.10 23.78 308.90 24.31Q308.70 24.83 308.31 25.14Q307.92 25.45 307.33 25.55Q308.05 25.67 308.53 26.05Q309 26.44 309.23 27.05Q309.46 27.67 309.46 28.54Q309.46 29.41 309.25 30.07Q309.03 30.74 308.60 31.18Q308.17 31.63 307.54 31.85Q306.90 32.08 306.04 32.08M304.77 26.42L304.77 30.52L305.61 30.52Q306.61 30.52 306.97 30.03Q307.33 29.54 307.33 28.52Q307.33 27.79 307.16 27.33Q306.99 26.87 306.59 26.65Q306.19 26.42 305.53 26.42L304.77 26.42M304.77 21.47L304.77 24.89L305.52 24.89Q306.18 24.89 306.54 24.70Q306.90 24.50 307.04 24.10Q307.18 23.69 307.18 23.08Q307.18 22.43 306.97 22.08Q306.75 21.73 306.31 21.60Q305.88 21.47 305.20 21.47M318.23 32.24Q316.88 32.24 316.13 31.75Q315.38 31.25 315.10 30.34Q314.81 29.42 314.81 28.15L314.81 19.93L316.97 19.93L316.97 28.40Q316.97 28.97 317.05 29.47Q317.12 29.98 317.40 30.28Q317.68 30.59 318.23 30.59Q318.82 30.59 319.08 30.28Q319.34 29.98 319.43 29.47Q319.51 28.97 319.51 28.40L319.51 19.93L321.65 19.93L321.65 28.15Q321.65 29.42 321.37 30.34Q321.08 31.25 320.34 31.75Q319.60 32.24 318.23 32.24M330.45 32.24Q329.36 32.24 328.62 31.81Q327.89 31.39 327.51 30.56Q327.14 29.74 327.09 28.54L329 28.16Q329.03 28.87 329.17 29.41Q329.31 29.95 329.61 30.24Q329.90 30.53 330.38 30.53Q330.92 30.53 331.14 30.21Q331.37 29.89 331.37 29.39Q331.37 28.60 331.01 28.09Q330.65 27.58 330.05 27.07L328.52 25.72Q327.87 25.16 327.49 24.48Q327.11 23.80 327.11 22.79Q327.11 21.35 327.95 20.57Q328.79 19.79 330.24 19.79Q331.10 19.79 331.67 20.05Q332.24 20.32 332.58 20.78Q332.91 21.25 333.08 21.84Q333.24 22.43 333.29 23.09L331.40 23.42Q331.37 22.85 331.27 22.40Q331.17 21.95 330.93 21.70Q330.68 21.44 330.20 21.44Q329.70 21.44 329.44 21.76Q329.18 22.09 329.18 22.57Q329.18 23.18 329.43 23.58Q329.69 23.98 330.17 24.40L331.68 25.73Q332.43 26.36 332.97 27.21Q333.50 28.06 333.50 29.26Q333.50 30.13 333.12 30.80Q332.73 31.48 332.05 31.86Q331.37 32.24 330.45 32.24M347.92 32.08L345.83 32.08L348.26 19.93L350.63 19.93L353.06 32.08L351.01 32.08L350.53 29.27L348.41 29.27L347.92 32.08M349.46 22.76L348.64 27.86L350.29 27.86%22 fill=%22%23eeecdf%22 opacity=%220.9%22/%3E%3Cline x1=%22156%22 y1=%2270%22 x2=%22156%22 y2=%22360%22 stroke=%22%23eeecdf%22 stroke-opacity=%22.35%22 stroke-width=%221.5%22 stroke-dasharray=%223 5%22/%3E%3Cline x1=%22278%22 y1=%2270%22 x2=%22278%22 y2=%22360%22 stroke=%22%23eeecdf%22 stroke-opacity=%22.35%22 stroke-width=%221.5%22 stroke-dasharray=%223 5%22/%3E%3Cline x1=%22400%22 y1=%2270%22 x2=%22400%22 y2=%22360%22 stroke=%22%23eeecdf%22 stroke-opacity=%22.35%22 stroke-width=%221.5%22 stroke-dasharray=%223 5%22/%3E%3Cline x1=%22522%22 y1=%2270%22 x2=%22522%22 y2=%22360%22 stroke=%22%23eeecdf%22 stroke-opacity=%22.35%22 stroke-width=%221.5%22 stroke-dasharray=%223 5%22/%3E%3Cline x1=%22644%22 y1=%2270%22 x2=%22644%22 y2=%22360%22 stroke=%22%23eeecdf%22 stroke-opacity=%22.35%22 stroke-width=%221.5%22 stroke-dasharray=%223 5%22/%3E%3Cg transform=%22translate(564 390)%22%3E%3Crect width=%22190%22 height=%2226%22 rx=%223%22 fill=%22url(%23brass)%22/%3E%3Crect width=%22190%22 height=%2226%22 rx=%223%22 fill=%22none%22 stroke=%22%233b2c10%22 stroke-opacity=%22.7%22/%3E%3Ccircle cx=%229%22 cy=%2213%22 r=%223%22 fill=%22%235a4718%22/%3E%3Ccircle cx=%22181%22 cy=%2213%22 r=%223%22 fill=%22%235a4718%22/%3E%3Cpath d=%22M23.24 17.45L22.02 17.45L22.17 8.54L23.85 8.54L25.12 14.72L26.44 8.54L28.06 8.54L28.23 17.45L27.02 17.45L26.89 11.26L25.62 17.45L24.64 17.45L23.36 11.24M33.38 17.45L31.75 17.45L31.75 8.54L33.38 8.54L33.38 12.46L35.14 8.54L36.69 8.54L34.98 12.53L36.87 17.45L35.25 17.45L33.75 13.40L33.38 14.08M46.32 17.45L44.72 17.45L44.72 8.54L46.32 8.54M52.87 17.45L51.26 17.45L49.47 8.54L50.91 8.54L52.09 14.85L53.19 8.54L54.66 8.54M71.31 17.45L67.52 17.45L67.52 8.54L69.15 8.54L69.15 16.33L71.31 16.33M76 17.45L74.40 17.45L74.40 8.54L76 8.54M81.81 17.58Q80.93 17.58 80.41 17.20Q79.90 16.83 79.67 16.14Q79.45 15.45 79.45 14.52L79.45 11.53Q79.45 10.57 79.67 9.88Q79.89 9.18 80.44 8.81Q81 8.45 81.98 8.45Q82.89 8.45 83.43 8.75Q83.97 9.06 84.20 9.64Q84.44 10.22 84.44 11.04L84.44 11.50L82.89 11.50L82.89 11Q82.89 10.57 82.83 10.26Q82.77 9.95 82.59 9.79Q82.41 9.63 82 9.63Q81.57 9.63 81.38 9.84Q81.18 10.05 81.13 10.39Q81.08 10.73 81.08 11.14L81.08 14.87Q81.08 15.33 81.16 15.67Q81.24 16.01 81.45 16.20Q81.66 16.38 82.04 16.38Q82.44 16.38 82.65 16.18Q82.86 15.98 82.94 15.63Q83.02 15.28 83.02 14.79L83.02 13.96L82.06 13.96L82.06 12.93L84.48 12.93L84.48 17.45L83.44 17.45L83.32 16.57Q83.14 17.01 82.78 17.30Q82.43 17.58 81.81 17.58M89.57 17.45L87.95 17.45L87.95 8.54L89.57 8.54L89.57 12.27L91.39 12.27L91.39 8.54L93.01 8.54L93.01 17.45L91.39 17.45L91.39 13.43L89.57 13.43M99.09 17.45L97.46 17.45L97.46 9.74L96.05 9.74L96.05 8.54L100.49 8.54L100.49 9.74L99.09 9.74M105.15 17.45L103.55 17.45L103.55 8.54L105.15 8.54M110.11 17.45L108.73 17.45L108.73 8.54L109.86 8.54L112.03 13.63L112.03 8.54L113.37 8.54L113.37 17.45L112.29 17.45L110.11 12.13M119.16 17.58Q118.28 17.58 117.76 17.20Q117.24 16.83 117.02 16.14Q116.79 15.45 116.79 14.52L116.79 11.53Q116.79 10.57 117.01 9.88Q117.23 9.18 117.79 8.81Q118.34 8.45 119.32 8.45Q120.23 8.45 120.77 8.75Q121.31 9.06 121.55 9.64Q121.78 10.22 121.78 11.04L121.78 11.50L120.23 11.50L120.23 11Q120.23 10.57 120.17 10.26Q120.11 9.95 119.93 9.79Q119.75 9.63 119.34 9.63Q118.91 9.63 118.72 9.84Q118.53 10.05 118.48 10.39Q118.43 10.73 118.43 11.14L118.43 14.87Q118.43 15.33 118.51 15.67Q118.58 16.01 118.79 16.20Q119 16.38 119.39 16.38Q119.78 16.38 119.99 16.18Q120.20 15.98 120.28 15.63Q120.37 15.28 120.37 14.79L120.37 13.96L119.41 13.96L119.41 12.93L121.83 12.93L121.83 17.45L120.78 17.45L120.66 16.57Q120.49 17.01 120.13 17.30Q119.77 17.58 119.16 17.58M132.71 17.45L130.14 17.45L130.14 8.54L132.33 8.54Q132.93 8.54 133.41 8.65Q133.88 8.76 134.23 9.02Q134.58 9.28 134.76 9.72Q134.95 10.16 134.95 10.83Q134.95 11.37 134.80 11.76Q134.66 12.14 134.37 12.37Q134.08 12.59 133.65 12.67Q134.18 12.76 134.53 13.04Q134.88 13.32 135.05 13.77Q135.22 14.22 135.22 14.86Q135.22 15.50 135.06 15.99Q134.90 16.48 134.58 16.80Q134.27 17.13 133.80 17.29Q133.33 17.45 132.71 17.45M131.77 13.31L131.77 16.31L132.39 16.31Q133.13 16.31 133.39 15.95Q133.65 15.60 133.65 14.85Q133.65 14.31 133.53 13.97Q133.40 13.64 133.11 13.47Q132.82 13.31 132.33 13.31L131.77 13.31M131.77 9.68L131.77 12.19L132.32 12.19Q132.81 12.19 133.07 12.04Q133.33 11.90 133.44 11.60Q133.54 11.31 133.54 10.85Q133.54 10.38 133.38 10.12Q133.22 9.86 132.91 9.77Q132.59 9.68 132.09 9.68M140.89 17.58Q139.95 17.58 139.38 17.22Q138.82 16.87 138.58 16.21Q138.34 15.55 138.34 14.65L138.34 11.32Q138.34 10.41 138.58 9.77Q138.82 9.13 139.38 8.79Q139.95 8.45 140.89 8.45Q141.86 8.45 142.42 8.79Q142.97 9.13 143.22 9.77Q143.47 10.41 143.47 11.32L143.47 14.66Q143.47 15.55 143.22 16.21Q142.97 16.86 142.42 17.22Q141.86 17.58 140.89 17.58M140.89 16.38Q141.30 16.38 141.49 16.20Q141.68 16.02 141.75 15.72Q141.82 15.41 141.82 15.05L141.82 10.94Q141.82 10.57 141.75 10.27Q141.68 9.97 141.49 9.80Q141.30 9.63 140.89 9.63Q140.51 9.63 140.31 9.80Q140.11 9.97 140.04 10.27Q139.98 10.57 139.98 10.94L139.98 15.05Q139.98 15.41 140.04 15.72Q140.10 16.02 140.30 16.20Q140.50 16.38 140.89 16.38M147.94 17.45L146.41 17.45L148.20 8.54L149.93 8.54L151.72 17.45L150.21 17.45L149.86 15.40L148.31 15.40L147.94 17.45M149.08 10.62L148.47 14.36L149.68 14.36M156.44 17.45L154.81 17.45L154.81 8.54L156.94 8.54Q157.84 8.54 158.46 8.76Q159.09 8.97 159.41 9.49Q159.73 10.01 159.73 10.90Q159.73 11.44 159.64 11.87Q159.54 12.30 159.30 12.60Q159.06 12.90 158.65 13.07L159.89 17.45L158.26 17.45L157.18 13.37L156.44 13.37L156.44 17.45M156.44 9.66L156.44 12.35L156.94 12.35Q157.41 12.35 157.69 12.21Q157.97 12.08 158.10 11.77Q158.22 11.47 158.22 11Q158.22 10.33 157.97 9.99Q157.72 9.66 157.03 9.66M165.34 17.45L163.18 17.45L163.18 8.54L165.28 8.54Q166.37 8.54 166.98 8.84Q167.59 9.14 167.85 9.75Q168.11 10.37 168.11 11.32L168.11 14.57Q168.11 15.54 167.85 16.18Q167.59 16.83 166.99 17.14Q166.39 17.45 165.34 17.45M164.81 9.70L164.81 16.32L165.30 16.32Q165.86 16.32 166.10 16.12Q166.35 15.93 166.40 15.55Q166.46 15.17 166.46 14.62L166.46 11.21Q166.46 10.67 166.38 10.34Q166.30 10.01 166.06 9.85Q165.82 9.70 165.28 9.70%22 fill=%22%233a2b0c%22/%3E%3C/g%3E%3Crect x=%221.5%22 y=%221.5%22 width=%22797%22 height=%22427%22 fill=%22none%22 stroke=%22url(%23edge)%22 stroke-width=%223%22/%3E%3Cg transform=%22translate(22 22)%22%3E%3Ccircle cx=%221.5%22 cy=%222.5%22 r=%2212.15%22 fill=%22url(%23sD)%22/%3E%3Ccircle r=%229%22 fill=%22url(%23sH)%22 stroke=%22%23262624%22 stroke-width=%22.8%22/%3E%3Cg transform=%22rotate(28)%22%3E%3Crect x=%22-7.6499999999999995%22 y=%22-1.2600000000000002%22 width=%2215.299999999999999%22 height=%222.5200000000000005%22 rx=%220.72%22 fill=%22%232a2a28%22/%3E%3Crect x=%22-7.6499999999999995%22 y=%220.18%22 width=%2215.299999999999999%22 height=%220.72%22 fill=%22%23ffffff2a%22/%3E%3C/g%3E%3Ccircle r=%229%22 fill=%22url(%23sS)%22/%3E%3C/g%3E%3Cg transform=%22translate(778 22)%22%3E%3Ccircle cx=%221.5%22 cy=%222.5%22 r=%2212.15%22 fill=%22url(%23sD)%22/%3E%3Ccircle r=%229%22 fill=%22url(%23sH)%22 stroke=%22%23262624%22 stroke-width=%22.8%22/%3E%3Cg transform=%22rotate(-51)%22%3E%3Crect x=%22-7.6499999999999995%22 y=%22-1.2600000000000002%22 width=%2215.299999999999999%22 height=%222.5200000000000005%22 rx=%220.72%22 fill=%22%232a2a28%22/%3E%3Crect x=%22-7.6499999999999995%22 y=%220.18%22 width=%2215.299999999999999%22 height=%220.72%22 fill=%22%23ffffff2a%22/%3E%3C/g%3E%3Ccircle r=%229%22 fill=%22url(%23sS)%22/%3E%3C/g%3E%3Cg transform=%22translate(22 408)%22%3E%3Ccircle cx=%221.5%22 cy=%222.5%22 r=%2212.15%22 fill=%22url(%23sD)%22/%3E%3Ccircle r=%229%22 fill=%22url(%23sH)%22 stroke=%22%23262624%22 stroke-width=%22.8%22/%3E%3Cg transform=%22rotate(77)%22%3E%3Crect x=%22-7.6499999999999995%22 y=%22-1.2600000000000002%22 width=%2215.299999999999999%22 height=%222.5200000000000005%22 rx=%220.72%22 fill=%22%232a2a28%22/%3E%3Crect x=%22-7.6499999999999995%22 y=%220.18%22 width=%2215.299999999999999%22 height=%220.72%22 fill=%22%23ffffff2a%22/%3E%3C/g%3E%3Ccircle r=%229%22 fill=%22url(%23sS)%22/%3E%3C/g%3E%3Cg transform=%22translate(778 408)%22%3E%3Ccircle cx=%221.5%22 cy=%222.5%22 r=%2212.15%22 fill=%22url(%23sD)%22/%3E%3Ccircle r=%229%22 fill=%22url(%23sH)%22 stroke=%22%23262624%22 stroke-width=%22.8%22/%3E%3Cg transform=%22rotate(4)%22%3E%3Crect x=%22-7.6499999999999995%22 y=%22-1.2600000000000002%22 width=%2215.299999999999999%22 height=%222.5200000000000005%22 rx=%220.72%22 fill=%22%232a2a28%22/%3E%3Crect x=%22-7.6499999999999995%22 y=%220.18%22 width=%2215.299999999999999%22 height=%220.72%22 fill=%22%23ffffff2a%22/%3E%3C/g%3E%3Ccircle r=%229%22 fill=%22url(%23sS)%22/%3E%3C/g%3E%3C/svg%3E"
+  },
+  "lamp_amber_off": {
+   "name": "lamp_amber_off.svg",
+   "type": "image/svg+xml",
+   "data": "data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 160 160%22 width=%22160%22 height=%22160%22%3E%3Cdefs%3E%3CradialGradient id=%22lens%22 cx=%2250%25%22 cy=%2250%25%22 r=%2250%25%22%3E%3Cstop offset=%220%22 stop-color=%22%235a3204%22/%3E%3Cstop offset=%22.7%22 stop-color=%22%232c1903%22/%3E%3Cstop offset=%221%22 stop-color=%22%23000%22/%3E%3C/radialGradient%3E%3CradialGradient id=%22halo%22%3E%3Cstop offset=%22.4%22 stop-color=%22%23ff9a00%22 stop-opacity=%22.55%22/%3E%3Cstop offset=%22.7%22 stop-color=%22%23ff9a00%22 stop-opacity=%22.18%22/%3E%3Cstop offset=%221%22 stop-color=%22%23ff9a00%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3ClinearGradient id=%22bz%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23f4f4ef%22/%3E%3Cstop offset=%22.35%22 stop-color=%22%238e8e89%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%23d9d9d3%22/%3E%3Cstop offset=%221%22 stop-color=%22%233d3d3a%22/%3E%3C/linearGradient%3E%3Cfilter id=%22sh%22 x=%22-20%25%22 y=%22-20%25%22 width=%22150%25%22 height=%22150%25%22%3E%3CfeGaussianBlur stdDeviation=%223%22/%3E%3CfeOffset dx=%222%22 dy=%225%22/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=%22linear%22 slope=%22.55%22/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id=%22bl%22%3E%3CfeGaussianBlur stdDeviation=%222%22/%3E%3C/filter%3E%3C/defs%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2249%22 filter=%22url(%23sh)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2249%22 fill=%22url(%23bz)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2249%22 fill=%22none%22 stroke=%22%231c1c1a%22 stroke-width=%222.5%22 stroke-dasharray=%222 2.2%22 opacity=%22.55%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2239%22 fill=%22%231a1a19%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2237%22 fill=%22url(%23bz)%22 transform=%22rotate(180 80 80)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2234%22 fill=%22url(%23lens)%22/%3E%3Cpath d=%22M80 68.1 L80 46 L88.36 48.8 Z%22 fill=%22%23fff%22 opacity=%220.04%22/%3E%3Cline x1=%2280%22 y1=%2268.1%22 x2=%2280%22 y2=%2246%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M85.95 69.69 L97 50.56 L102.84 57.16 Z%22 fill=%22%23fff%22 opacity=%220.09%22/%3E%3Cline x1=%2285.95%22 y1=%2269.69%22 x2=%2297%22 y2=%2250.56%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M90.31 74.05 L109.44 63 L111.2 71.64 Z%22 fill=%22%23fff%22 opacity=%220.14%22/%3E%3Cline x1=%2290.31%22 y1=%2274.05%22 x2=%22109.44%22 y2=%2263%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M91.9 80 L114 80 L111.2 88.36 Z%22 fill=%22%23fff%22 opacity=%220.04%22/%3E%3Cline x1=%2291.9%22 y1=%2280%22 x2=%22114%22 y2=%2280%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M90.31 85.95 L109.44 97 L102.84 102.84 Z%22 fill=%22%23fff%22 opacity=%220.09%22/%3E%3Cline x1=%2290.31%22 y1=%2285.95%22 x2=%22109.44%22 y2=%2297%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M85.95 90.31 L97 109.44 L88.36 111.2 Z%22 fill=%22%23fff%22 opacity=%220.14%22/%3E%3Cline x1=%2285.95%22 y1=%2290.31%22 x2=%2297%22 y2=%22109.44%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M80 91.9 L80 114 L71.64 111.2 Z%22 fill=%22%23fff%22 opacity=%220.04%22/%3E%3Cline x1=%2280%22 y1=%2291.9%22 x2=%2280%22 y2=%22114%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M74.05 90.31 L63 109.44 L57.16 102.84 Z%22 fill=%22%23fff%22 opacity=%220.09%22/%3E%3Cline x1=%2274.05%22 y1=%2290.31%22 x2=%2263%22 y2=%22109.44%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M69.69 85.95 L50.56 97 L48.8 88.36 Z%22 fill=%22%23fff%22 opacity=%220.14%22/%3E%3Cline x1=%2269.69%22 y1=%2285.95%22 x2=%2250.56%22 y2=%2297%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M68.1 80 L46 80 L48.8 71.64 Z%22 fill=%22%23fff%22 opacity=%220.04%22/%3E%3Cline x1=%2268.1%22 y1=%2280%22 x2=%2246%22 y2=%2280%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M69.69 74.05 L50.56 63 L57.16 57.16 Z%22 fill=%22%23fff%22 opacity=%220.09%22/%3E%3Cline x1=%2269.69%22 y1=%2274.05%22 x2=%2250.56%22 y2=%2263%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M74.05 69.69 L63 50.56 L71.64 48.8 Z%22 fill=%22%23fff%22 opacity=%220.14%22/%3E%3Cline x1=%2274.05%22 y1=%2269.69%22 x2=%2263%22 y2=%2250.56%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpolygon points=%2283.08,68.51 88.41,71.59 91.49,76.92 91.49,83.08 88.41,88.41 83.08,91.49 76.92,91.49 71.59,88.41 68.51,83.08 68.51,76.92 71.59,71.59 76.92,68.51%22 fill=%22%23fff%22 opacity=%220.06%22/%3E%3Cellipse cx=%2269%22 cy=%2266%22 rx=%2211%22 ry=%226%22 transform=%22rotate(-35 69 66)%22 fill=%22%23fff%22 opacity=%220.45%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2234%22 fill=%22none%22 stroke=%22%23000%22 stroke-opacity=%22.5%22 stroke-width=%221.5%22/%3E%3C/svg%3E"
+  },
+  "lamp_amber_on": {
+   "name": "lamp_amber_on.svg",
+   "type": "image/svg+xml",
+   "data": "data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 160 160%22 width=%22160%22 height=%22160%22%3E%3Cdefs%3E%3CradialGradient id=%22lens%22 cx=%2250%25%22 cy=%2250%25%22 r=%2250%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23fffbe6%22/%3E%3Cstop offset=%22.35%22 stop-color=%22%23ffb21f%22/%3E%3Cstop offset=%22.85%22 stop-color=%22%23ffb21f%22/%3E%3Cstop offset=%221%22 stop-color=%22%235a3204%22/%3E%3C/radialGradient%3E%3CradialGradient id=%22halo%22%3E%3Cstop offset=%22.4%22 stop-color=%22%23ff9a00%22 stop-opacity=%22.55%22/%3E%3Cstop offset=%22.7%22 stop-color=%22%23ff9a00%22 stop-opacity=%22.18%22/%3E%3Cstop offset=%221%22 stop-color=%22%23ff9a00%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3ClinearGradient id=%22bz%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23f4f4ef%22/%3E%3Cstop offset=%22.35%22 stop-color=%22%238e8e89%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%23d9d9d3%22/%3E%3Cstop offset=%221%22 stop-color=%22%233d3d3a%22/%3E%3C/linearGradient%3E%3Cfilter id=%22sh%22 x=%22-20%25%22 y=%22-20%25%22 width=%22150%25%22 height=%22150%25%22%3E%3CfeGaussianBlur stdDeviation=%223%22/%3E%3CfeOffset dx=%222%22 dy=%225%22/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=%22linear%22 slope=%22.55%22/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id=%22bl%22%3E%3CfeGaussianBlur stdDeviation=%222%22/%3E%3C/filter%3E%3C/defs%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2278%22 fill=%22url(%23halo)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2249%22 filter=%22url(%23sh)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2249%22 fill=%22url(%23bz)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2249%22 fill=%22none%22 stroke=%22%231c1c1a%22 stroke-width=%222.5%22 stroke-dasharray=%222 2.2%22 opacity=%22.55%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2239%22 fill=%22%231a1a19%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2237%22 fill=%22url(%23bz)%22 transform=%22rotate(180 80 80)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2234%22 fill=%22url(%23lens)%22/%3E%3Cpath d=%22M80 68.1 L80 46 L88.36 48.8 Z%22 fill=%22%23fff%22 opacity=%220.06%22/%3E%3Cline x1=%2280%22 y1=%2268.1%22 x2=%2280%22 y2=%2246%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M85.95 69.69 L97 50.56 L102.84 57.16 Z%22 fill=%22%23fff%22 opacity=%220.11%22/%3E%3Cline x1=%2285.95%22 y1=%2269.69%22 x2=%2297%22 y2=%2250.56%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M90.31 74.05 L109.44 63 L111.2 71.64 Z%22 fill=%22%23fff%22 opacity=%220.16%22/%3E%3Cline x1=%2290.31%22 y1=%2274.05%22 x2=%22109.44%22 y2=%2263%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M91.9 80 L114 80 L111.2 88.36 Z%22 fill=%22%23fff%22 opacity=%220.06%22/%3E%3Cline x1=%2291.9%22 y1=%2280%22 x2=%22114%22 y2=%2280%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M90.31 85.95 L109.44 97 L102.84 102.84 Z%22 fill=%22%23fff%22 opacity=%220.11%22/%3E%3Cline x1=%2290.31%22 y1=%2285.95%22 x2=%22109.44%22 y2=%2297%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M85.95 90.31 L97 109.44 L88.36 111.2 Z%22 fill=%22%23fff%22 opacity=%220.16%22/%3E%3Cline x1=%2285.95%22 y1=%2290.31%22 x2=%2297%22 y2=%22109.44%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M80 91.9 L80 114 L71.64 111.2 Z%22 fill=%22%23fff%22 opacity=%220.06%22/%3E%3Cline x1=%2280%22 y1=%2291.9%22 x2=%2280%22 y2=%22114%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M74.05 90.31 L63 109.44 L57.16 102.84 Z%22 fill=%22%23fff%22 opacity=%220.11%22/%3E%3Cline x1=%2274.05%22 y1=%2290.31%22 x2=%2263%22 y2=%22109.44%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M69.69 85.95 L50.56 97 L48.8 88.36 Z%22 fill=%22%23fff%22 opacity=%220.16%22/%3E%3Cline x1=%2269.69%22 y1=%2285.95%22 x2=%2250.56%22 y2=%2297%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M68.1 80 L46 80 L48.8 71.64 Z%22 fill=%22%23fff%22 opacity=%220.06%22/%3E%3Cline x1=%2268.1%22 y1=%2280%22 x2=%2246%22 y2=%2280%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M69.69 74.05 L50.56 63 L57.16 57.16 Z%22 fill=%22%23fff%22 opacity=%220.11%22/%3E%3Cline x1=%2269.69%22 y1=%2274.05%22 x2=%2250.56%22 y2=%2263%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M74.05 69.69 L63 50.56 L71.64 48.8 Z%22 fill=%22%23fff%22 opacity=%220.16%22/%3E%3Cline x1=%2274.05%22 y1=%2269.69%22 x2=%2263%22 y2=%2250.56%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpolygon points=%2283.08,68.51 88.41,71.59 91.49,76.92 91.49,83.08 88.41,88.41 83.08,91.49 76.92,91.49 71.59,88.41 68.51,83.08 68.51,76.92 71.59,71.59 76.92,68.51%22 fill=%22%23fff%22 opacity=%220.25%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2215.3%22 fill=%22%23fffbe6%22 opacity=%22.7%22 filter=%22url(%23bl)%22/%3E%3Cellipse cx=%2269%22 cy=%2266%22 rx=%2211%22 ry=%226%22 transform=%22rotate(-35 69 66)%22 fill=%22%23fff%22 opacity=%220.75%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2234%22 fill=%22none%22 stroke=%22%23000%22 stroke-opacity=%22.5%22 stroke-width=%221.5%22/%3E%3C/svg%3E"
+  },
+  "sw_off": {
+   "name": "sw_off.svg",
+   "type": "image/svg+xml",
+   "data": "data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 160 260%22 width=%22160%22 height=%22260%22%3E%3Cdefs%3E%3Cfilter id=%22ls%22 x=%22-50%25%22 y=%22-30%25%22 width=%22200%25%22 height=%22160%25%22%3E%3CfeGaussianBlur stdDeviation=%223%22/%3E%3CfeOffset dx=%226%22 dy=%226%22/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=%22linear%22 slope=%22.5%22/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id=%22ps%22 x=%22-10%25%22 y=%22-10%25%22 width=%22130%25%22 height=%22130%25%22%3E%3CfeGaussianBlur stdDeviation=%224%22/%3E%3CfeOffset dx=%222%22 dy=%225%22/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=%22linear%22 slope=%22.55%22/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id=%22grain%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.9%22 numOctaves=%222%22 seed=%223%22/%3E%3CfeColorMatrix values=%220 0 0 0 0.35 0 0 0 0 0.28 0 0 0 0 0.15 0 0 0 0.3 0%22/%3E%3CfeComposite in2=%22SourceGraphic%22 operator=%22in%22/%3E%3C/filter%3E%3ClinearGradient id=%22plate%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%233c3e3b%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%23232523%22/%3E%3Cstop offset=%221%22 stop-color=%22%23161716%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22lev%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%220%22%3E%3Cstop offset=%220%22 stop-color=%22%235d5d59%22/%3E%3Cstop offset=%22.3%22 stop-color=%22%23f2f2ee%22/%3E%3Cstop offset=%22.45%22 stop-color=%22%23bdbdb8%22/%3E%3Cstop offset=%22.75%22 stop-color=%22%236d6d69%22/%3E%3Cstop offset=%221%22 stop-color=%22%233b3b38%22/%3E%3C/linearGradient%3E%3CradialGradient id=%22ball%22 cx=%2235%25%22 cy=%2235%25%22 r=%2270%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff%22/%3E%3Cstop offset=%22.35%22 stop-color=%22%23c9c9c4%22/%3E%3Cstop offset=%22.8%22 stop-color=%22%235b5b57%22/%3E%3Cstop offset=%221%22 stop-color=%22%232d2d2b%22/%3E%3C/radialGradient%3E%3ClinearGradient id=%22nut%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23f0f0ea%22/%3E%3Cstop offset=%22.45%22 stop-color=%22%238d8d88%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%23b9b9b3%22/%3E%3Cstop offset=%221%22 stop-color=%22%234c4c48%22/%3E%3C/linearGradient%3E%3CradialGradient id=%22bush%22 cx=%2240%25%22 cy=%2240%25%22 r=%2260%25%22%3E%3Cstop offset=%220%22 stop-color=%22%239c9c96%22/%3E%3Cstop offset=%221%22 stop-color=%22%232e2e2b%22/%3E%3C/radialGradient%3E%3CradialGradient id=%22sH%22 cx=%2235%25%22 cy=%2230%25%22 r=%2280%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23ebe8de%22/%3E%3Cstop offset=%22.45%22 stop-color=%22%239c998f%22/%3E%3Cstop offset=%221%22 stop-color=%22%2347453f%22/%3E%3C/radialGradient%3E%3CradialGradient id=%22sS%22 cx=%2230%25%22 cy=%2225%25%22 r=%2240%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff%22 stop-opacity=%22.5%22/%3E%3Cstop offset=%221%22 stop-color=%22%23fff%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3CradialGradient id=%22sD%22%3E%3Cstop offset=%22.6%22 stop-color=%22%23000%22 stop-opacity=%22.55%22/%3E%3Cstop offset=%221%22 stop-color=%22%23000%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect x=%2214%22 y=%2214%22 width=%22132%22 height=%22232%22 rx=%228%22 filter=%22url(%23ps)%22/%3E%3Crect x=%2214%22 y=%2214%22 width=%22132%22 height=%22232%22 rx=%228%22 fill=%22url(%23plate)%22/%3E%3Crect x=%2214%22 y=%2214%22 width=%22132%22 height=%22232%22 rx=%228%22 fill=%22%23000%22 filter=%22url(%23grain)%22/%3E%3Crect x=%2215%22 y=%2215%22 width=%22130%22 height=%22230%22 rx=%227%22 fill=%22none%22 stroke=%22%23fff%22 stroke-opacity=%22.15%22/%3E%3Cpath d=%22M74.27 40.19Q72.76 40.19 71.88 39.64Q70.99 39.10 70.61 38.09Q70.23 37.08 70.23 35.66L70.23 30.53Q70.23 29.12 70.61 28.12Q70.99 27.11 71.88 26.59Q72.76 26.06 74.27 26.06Q75.80 26.06 76.70 26.60Q77.59 27.13 77.97 28.13Q78.35 29.12 78.35 30.53L78.35 35.66Q78.35 37.08 77.97 38.09Q77.59 39.10 76.70 39.64Q75.80 40.19 74.27 40.19M74.27 38.16Q74.82 38.16 75.07 37.92Q75.33 37.67 75.41 37.25Q75.50 36.84 75.50 36.36L75.50 29.85Q75.50 29.38 75.41 28.97Q75.33 28.56 75.07 28.31Q74.82 28.07 74.27 28.07Q73.76 28.07 73.51 28.31Q73.25 28.56 73.17 28.97Q73.08 29.38 73.08 29.85L73.08 36.36Q73.08 36.84 73.16 37.25Q73.24 37.67 73.49 37.92Q73.75 38.16 74.27 38.16M84.62 40L82.22 40L82.22 26.23L84.18 26.23L87.24 33.40L87.24 26.23L89.55 26.23L89.55 40L87.68 40L84.62 32.38%22 fill=%22%23eeecdf%22/%3E%3Cpath d=%22M70.76 238.19Q69.24 238.19 68.36 237.64Q67.48 237.10 67.09 236.09Q66.71 235.08 66.71 233.66L66.71 228.53Q66.71 227.12 67.09 226.12Q67.48 225.11 68.36 224.59Q69.24 224.06 70.76 224.06Q72.29 224.06 73.18 224.60Q74.07 225.13 74.46 226.13Q74.84 227.12 74.84 228.53L74.84 233.66Q74.84 235.08 74.46 236.09Q74.07 237.10 73.18 237.64Q72.29 238.19 70.76 238.19M70.76 236.16Q71.30 236.16 71.56 235.92Q71.81 235.67 71.90 235.25Q71.98 234.84 71.98 234.36L71.98 227.85Q71.98 227.38 71.90 226.97Q71.81 226.56 71.56 226.31Q71.30 226.07 70.76 226.07Q70.25 226.07 69.99 226.31Q69.74 226.56 69.65 226.97Q69.57 227.38 69.57 227.85L69.57 234.36Q69.57 234.84 69.64 235.25Q69.72 235.67 69.98 235.92Q70.23 236.16 70.76 236.16M81.51 238L78.71 238L78.71 224.23L84.52 224.23L84.52 226.13L81.51 226.13L81.51 229.86L84.06 229.86L84.06 231.81L81.51 231.81M90.74 238L87.93 238L87.93 224.23L93.75 224.23L93.75 226.13L90.74 226.13L90.74 229.86L93.29 229.86L93.29 231.81L90.74 231.81%22 fill=%22%23eeecdf%22/%3E%3Cpath d=%22M50 52 L80 44 L110 52%22 stroke=%22%23eeecdf%22 stroke-width=%221.6%22 fill=%22none%22 opacity=%22.5%22/%3E%3Ccircle cx=%2280%22 cy=%22130%22 r=%2230%22 fill=%22%23000%22 opacity=%22.45%22 filter=%22url(%23ps)%22/%3E%3Cpolygon points=%2293.5,106.62 107,130 93.5,153.38 66.5,153.38 53,130 66.5,106.62%22 fill=%22url(%23nut)%22 stroke=%22%232a2a28%22 stroke-width=%221%22/%3E%3Cpolygon points=%2290.5,111.81 101,130 90.5,148.19 69.5,148.19 59,130 69.5,111.81%22 fill=%22none%22 stroke=%22%23fff%22 stroke-opacity=%22.25%22/%3E%3Ccircle cx=%2280%22 cy=%22130%22 r=%2215%22 fill=%22url(%23bush)%22 stroke=%22%231d1d1b%22/%3E%3Ccircle cx=%2280%22 cy=%22130%22 r=%2211%22 fill=%22none%22 stroke=%22%23000%22 stroke-opacity=%22.35%22 stroke-dasharray=%221.2 1.6%22/%3E%3Ccircle cx=%2280%22 cy=%22130%22 r=%228%22 fill=%22%23111%22/%3E%3Cg filter=%22url(%23ls)%22%3E%3Cpath d=%22M71 130 L73.5 194 L86.5 194 L89 130 Z%22 fill=%22%23000%22/%3E%3Ccircle cx=%2280%22 cy=%22196%22 r=%2211%22 fill=%22%23000%22/%3E%3C/g%3E%3Cpath d=%22M71 132 L74 192 L86 192 L89 132 Z%22 fill=%22url(%23lev)%22/%3E%3Ccircle cx=%2280%22 cy=%22196%22 r=%2210.5%22 fill=%22url(%23ball)%22/%3E%3Cellipse cx=%2276.5%22 cy=%22192%22 rx=%223.6%22 ry=%222.4%22 fill=%22%23fff%22 opacity=%22.8%22/%3E%3Cg transform=%22translate(80 22)%22%3E%3Ccircle cx=%221.5%22 cy=%222.5%22 r=%220.00135%22 fill=%22url(%23sD)%22/%3E%3Ccircle r=%220.001%22 fill=%22url(%23sH)%22 stroke=%22%23262624%22 stroke-width=%22.8%22/%3E%3Cg transform=%22rotate(20)%22%3E%3Crect x=%22-0.00085%22 y=%22-0.00014000000000000001%22 width=%220.0017%22 height=%220.00028000000000000003%22 rx=%220.00008%22 fill=%22%232a2a28%22/%3E%3Crect x=%22-0.00085%22 y=%220.00002%22 width=%220.0017%22 height=%220.00008%22 fill=%22%23ffffff2a%22/%3E%3C/g%3E%3Ccircle r=%220.001%22 fill=%22url(%23sS)%22/%3E%3C/g%3E%3C/svg%3E"
+  },
+  "sw_on": {
+   "name": "sw_on.svg",
+   "type": "image/svg+xml",
+   "data": "data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 160 260%22 width=%22160%22 height=%22260%22%3E%3Cdefs%3E%3Cfilter id=%22ls%22 x=%22-50%25%22 y=%22-30%25%22 width=%22200%25%22 height=%22160%25%22%3E%3CfeGaussianBlur stdDeviation=%223%22/%3E%3CfeOffset dx=%226%22 dy=%2210%22/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=%22linear%22 slope=%22.5%22/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id=%22ps%22 x=%22-10%25%22 y=%22-10%25%22 width=%22130%25%22 height=%22130%25%22%3E%3CfeGaussianBlur stdDeviation=%224%22/%3E%3CfeOffset dx=%222%22 dy=%225%22/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=%22linear%22 slope=%22.55%22/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id=%22grain%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.9%22 numOctaves=%222%22 seed=%223%22/%3E%3CfeColorMatrix values=%220 0 0 0 0.35 0 0 0 0 0.28 0 0 0 0 0.15 0 0 0 0.3 0%22/%3E%3CfeComposite in2=%22SourceGraphic%22 operator=%22in%22/%3E%3C/filter%3E%3ClinearGradient id=%22plate%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%233c3e3b%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%23232523%22/%3E%3Cstop offset=%221%22 stop-color=%22%23161716%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22lev%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%220%22%3E%3Cstop offset=%220%22 stop-color=%22%235d5d59%22/%3E%3Cstop offset=%22.3%22 stop-color=%22%23f2f2ee%22/%3E%3Cstop offset=%22.45%22 stop-color=%22%23bdbdb8%22/%3E%3Cstop offset=%22.75%22 stop-color=%22%236d6d69%22/%3E%3Cstop offset=%221%22 stop-color=%22%233b3b38%22/%3E%3C/linearGradient%3E%3CradialGradient id=%22ball%22 cx=%2235%25%22 cy=%2235%25%22 r=%2270%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff%22/%3E%3Cstop offset=%22.35%22 stop-color=%22%23c9c9c4%22/%3E%3Cstop offset=%22.8%22 stop-color=%22%235b5b57%22/%3E%3Cstop offset=%221%22 stop-color=%22%232d2d2b%22/%3E%3C/radialGradient%3E%3ClinearGradient id=%22nut%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23f0f0ea%22/%3E%3Cstop offset=%22.45%22 stop-color=%22%238d8d88%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%23b9b9b3%22/%3E%3Cstop offset=%221%22 stop-color=%22%234c4c48%22/%3E%3C/linearGradient%3E%3CradialGradient id=%22bush%22 cx=%2240%25%22 cy=%2240%25%22 r=%2260%25%22%3E%3Cstop offset=%220%22 stop-color=%22%239c9c96%22/%3E%3Cstop offset=%221%22 stop-color=%22%232e2e2b%22/%3E%3C/radialGradient%3E%3CradialGradient id=%22sH%22 cx=%2235%25%22 cy=%2230%25%22 r=%2280%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23ebe8de%22/%3E%3Cstop offset=%22.45%22 stop-color=%22%239c998f%22/%3E%3Cstop offset=%221%22 stop-color=%22%2347453f%22/%3E%3C/radialGradient%3E%3CradialGradient id=%22sS%22 cx=%2230%25%22 cy=%2225%25%22 r=%2240%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff%22 stop-opacity=%22.5%22/%3E%3Cstop offset=%221%22 stop-color=%22%23fff%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3CradialGradient id=%22sD%22%3E%3Cstop offset=%22.6%22 stop-color=%22%23000%22 stop-opacity=%22.55%22/%3E%3Cstop offset=%221%22 stop-color=%22%23000%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect x=%2214%22 y=%2214%22 width=%22132%22 height=%22232%22 rx=%228%22 filter=%22url(%23ps)%22/%3E%3Crect x=%2214%22 y=%2214%22 width=%22132%22 height=%22232%22 rx=%228%22 fill=%22url(%23plate)%22/%3E%3Crect x=%2214%22 y=%2214%22 width=%22132%22 height=%22232%22 rx=%228%22 fill=%22%23000%22 filter=%22url(%23grain)%22/%3E%3Crect x=%2215%22 y=%2215%22 width=%22130%22 height=%22230%22 rx=%227%22 fill=%22none%22 stroke=%22%23fff%22 stroke-opacity=%22.15%22/%3E%3Cpath d=%22M74.27 40.19Q72.76 40.19 71.88 39.64Q70.99 39.10 70.61 38.09Q70.23 37.08 70.23 35.66L70.23 30.53Q70.23 29.12 70.61 28.12Q70.99 27.11 71.88 26.59Q72.76 26.06 74.27 26.06Q75.80 26.06 76.70 26.60Q77.59 27.13 77.97 28.13Q78.35 29.12 78.35 30.53L78.35 35.66Q78.35 37.08 77.97 38.09Q77.59 39.10 76.70 39.64Q75.80 40.19 74.27 40.19M74.27 38.16Q74.82 38.16 75.07 37.92Q75.33 37.67 75.41 37.25Q75.50 36.84 75.50 36.36L75.50 29.85Q75.50 29.38 75.41 28.97Q75.33 28.56 75.07 28.31Q74.82 28.07 74.27 28.07Q73.76 28.07 73.51 28.31Q73.25 28.56 73.17 28.97Q73.08 29.38 73.08 29.85L73.08 36.36Q73.08 36.84 73.16 37.25Q73.24 37.67 73.49 37.92Q73.75 38.16 74.27 38.16M84.62 40L82.22 40L82.22 26.23L84.18 26.23L87.24 33.40L87.24 26.23L89.55 26.23L89.55 40L87.68 40L84.62 32.38%22 fill=%22%23eeecdf%22/%3E%3Cpath d=%22M70.76 238.19Q69.24 238.19 68.36 237.64Q67.48 237.10 67.09 236.09Q66.71 235.08 66.71 233.66L66.71 228.53Q66.71 227.12 67.09 226.12Q67.48 225.11 68.36 224.59Q69.24 224.06 70.76 224.06Q72.29 224.06 73.18 224.60Q74.07 225.13 74.46 226.13Q74.84 227.12 74.84 228.53L74.84 233.66Q74.84 235.08 74.46 236.09Q74.07 237.10 73.18 237.64Q72.29 238.19 70.76 238.19M70.76 236.16Q71.30 236.16 71.56 235.92Q71.81 235.67 71.90 235.25Q71.98 234.84 71.98 234.36L71.98 227.85Q71.98 227.38 71.90 226.97Q71.81 226.56 71.56 226.31Q71.30 226.07 70.76 226.07Q70.25 226.07 69.99 226.31Q69.74 226.56 69.65 226.97Q69.57 227.38 69.57 227.85L69.57 234.36Q69.57 234.84 69.64 235.25Q69.72 235.67 69.98 235.92Q70.23 236.16 70.76 236.16M81.51 238L78.71 238L78.71 224.23L84.52 224.23L84.52 226.13L81.51 226.13L81.51 229.86L84.06 229.86L84.06 231.81L81.51 231.81M90.74 238L87.93 238L87.93 224.23L93.75 224.23L93.75 226.13L90.74 226.13L90.74 229.86L93.29 229.86L93.29 231.81L90.74 231.81%22 fill=%22%23eeecdf%22/%3E%3Cpath d=%22M50 52 L80 44 L110 52%22 stroke=%22%23eeecdf%22 stroke-width=%221.6%22 fill=%22none%22 opacity=%22.5%22/%3E%3Ccircle cx=%2280%22 cy=%22130%22 r=%2230%22 fill=%22%23000%22 opacity=%22.45%22 filter=%22url(%23ps)%22/%3E%3Cpolygon points=%2293.5,106.62 107,130 93.5,153.38 66.5,153.38 53,130 66.5,106.62%22 fill=%22url(%23nut)%22 stroke=%22%232a2a28%22 stroke-width=%221%22/%3E%3Cpolygon points=%2290.5,111.81 101,130 90.5,148.19 69.5,148.19 59,130 69.5,111.81%22 fill=%22none%22 stroke=%22%23fff%22 stroke-opacity=%22.25%22/%3E%3Ccircle cx=%2280%22 cy=%22130%22 r=%2215%22 fill=%22url(%23bush)%22 stroke=%22%231d1d1b%22/%3E%3Ccircle cx=%2280%22 cy=%22130%22 r=%2211%22 fill=%22none%22 stroke=%22%23000%22 stroke-opacity=%22.35%22 stroke-dasharray=%221.2 1.6%22/%3E%3Ccircle cx=%2280%22 cy=%22130%22 r=%228%22 fill=%22%23111%22/%3E%3Cg filter=%22url(%23ls)%22%3E%3Cpath d=%22M71 130 L73.5 66 L86.5 66 L89 130 Z%22 fill=%22%23000%22/%3E%3Ccircle cx=%2280%22 cy=%2264%22 r=%2211%22 fill=%22%23000%22/%3E%3C/g%3E%3Cpath d=%22M71 128 L74 68 L86 68 L89 128 Z%22 fill=%22url(%23lev)%22/%3E%3Ccircle cx=%2280%22 cy=%2264%22 r=%2210.5%22 fill=%22url(%23ball)%22/%3E%3Cellipse cx=%2276.5%22 cy=%2260%22 rx=%223.6%22 ry=%222.4%22 fill=%22%23fff%22 opacity=%22.8%22/%3E%3Cg transform=%22translate(80 22)%22%3E%3Ccircle cx=%221.5%22 cy=%222.5%22 r=%220.00135%22 fill=%22url(%23sD)%22/%3E%3Ccircle r=%220.001%22 fill=%22url(%23sH)%22 stroke=%22%23262624%22 stroke-width=%22.8%22/%3E%3Cg transform=%22rotate(20)%22%3E%3Crect x=%22-0.00085%22 y=%22-0.00014000000000000001%22 width=%220.0017%22 height=%220.00028000000000000003%22 rx=%220.00008%22 fill=%22%232a2a28%22/%3E%3Crect x=%22-0.00085%22 y=%220.00002%22 width=%220.0017%22 height=%220.00008%22 fill=%22%23ffffff2a%22/%3E%3C/g%3E%3Ccircle r=%220.001%22 fill=%22url(%23sS)%22/%3E%3C/g%3E%3C/svg%3E"
+  },
+  "dymo": {
+   "name": "dymo.svg",
+   "type": "image/svg+xml",
+   "data": "data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 300 50%22 width=%22300%22 height=%2250%22 preserveAspectRatio=%22none%22%3E%3Cdefs%3E%3ClinearGradient id=%22t%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff%22 stop-opacity=%22.18%22/%3E%3Cstop offset=%22.12%22 stop-color=%22%23fff%22 stop-opacity=%22.04%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%23000%22 stop-opacity=%220%22/%3E%3Cstop offset=%221%22 stop-color=%22%23000%22 stop-opacity=%22.35%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%22300%22 height=%2250%22 rx=%222%22 fill=%22%23121212%22/%3E%3Crect width=%22300%22 height=%2250%22 rx=%222%22 fill=%22url(%23t)%22/%3E%3Cpath d=%22M0 4.5 H300 M0 45.5 H300%22 stroke=%22%23fff%22 stroke-opacity=%22.08%22 stroke-width=%221%22/%3E%3C/svg%3E"
+  }
+ }
+}

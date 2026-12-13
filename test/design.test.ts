@@ -56,3 +56,25 @@ describe("stream pages", () => {
     expect(streamPage("/lovelace/0")).toBeUndefined();
   });
 });
+
+import { templatePacks } from "../src/templates";
+import { readFileSync } from "node:fs";
+import { isDesignFile as isDesign } from "../src/design";
+
+describe("template packs", () => {
+  it("groups designs by pack, loose ones first", () => {
+    const d = (name: string, pack?: string) => ({ layer_card_design: 1, name, pack, config: { layers: [] }, slots: [], assets: {} }) as never;
+    const groups = templatePacks([d("a"), d("x", "P"), d("b"), d("y", "P")]);
+    expect(groups.map(([k, l]) => [k, (l as { name: string }[]).map((t) => t.name)])).toEqual([["", ["a", "b"]], ["P", ["x", "y"]]]);
+  });
+  it("lists only valid design files in templates/index.json", () => {
+    const idx = JSON.parse(readFileSync("templates/index.json", "utf8")) as { templates: string[] };
+    for (const f of idx.templates) {
+      const file = JSON.parse(readFileSync(`templates/${f}`, "utf8"));
+      expect(isDesign(file), f).toBe(true);
+      // every lc-asset: reference has its asset
+      const refs = [...JSON.stringify(file.config).matchAll(/lc-asset:([\w-]+)/g)].map((m) => m[1]);
+      for (const r of refs) expect(file.assets?.[r], `${f}: ${r}`).toBeTruthy();
+    }
+  });
+});

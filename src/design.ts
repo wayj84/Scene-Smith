@@ -33,6 +33,8 @@ export interface DesignFile {
   name: string;
   description?: string;
   author?: string;
+  /** A themed set this design belongs to; the gallery shows each pack under its own heading. */
+  pack?: string;
   config: Omit<LayerCardConfig, "type"> & { type?: string };
   slots: DesignSlot[];
   assets: Record<string, DesignAsset>;

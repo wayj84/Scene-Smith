@@ -189,3 +189,14 @@ export function mergeTemplates(remoteList: DesignFile[]): DesignFile[] {
   for (const t of remoteList) byId.set(t.id ?? t.name, t);
   return [...byId.values()];
 }
+
+/** Designs grouped by pack, in first-seen order; designs without a pack come first (pack ""). */
+export function templatePacks(list: DesignFile[]): [string, DesignFile[]][] {
+  const groups = new Map<string, DesignFile[]>([["", []]]);
+  for (const t of list) {
+    const k = t.pack ?? "";
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k)!.push(t);
+  }
+  return [...groups].filter(([, l]) => l.length);
+}

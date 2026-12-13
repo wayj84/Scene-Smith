@@ -1,0 +1,1517 @@
+{
+ "layer_card_design": 1,
+ "id": "coldwar-security",
+ "name": "Perimeter annunciator",
+ "description": "Cold War panel: eight backlit annunciator tiles that flash when a door, window, motion, smoke or leak sensor trips, a guarded arm switch, status lamps and a siren button.",
+ "pack": "Cold War control panel",
+ "author": "Layer Card",
+ "config": {
+  "design": {
+   "preset": "custom",
+   "width": 800,
+   "height": 500
+  },
+  "background": "#20231f",
+  "layers": [
+   {
+    "name": "Panel",
+    "picture": {
+     "url": "lc-asset:panel_security",
+     "fit": "stretch"
+    },
+    "x": 0,
+    "y": 0,
+    "width": 100,
+    "height": 100,
+    "interactive": false
+   },
+   {
+    "name": "Front door tile",
+    "picture": {
+     "url": "lc-asset:tile_off",
+     "fit": "stretch"
+    },
+    "x": 5,
+    "y": 11.6,
+    "width": 14,
+    "height": 21.6,
+    "interactive": false
+   },
+   {
+    "name": "Front door tile lit",
+    "picture": {
+     "url": "lc-asset:tile_red",
+     "fit": "stretch"
+    },
+    "x": 5,
+    "y": 11.6,
+    "width": 14,
+    "height": 21.6,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "binary_sensor.front_door",
+      "state": "on"
+     }
+    ],
+    "animation": {
+     "type": "blink",
+     "duration": 1,
+     "fade": 0.55
+    }
+   },
+   {
+    "name": "Front door legend",
+    "text": {
+     "content": "{{ binary_sensor.front_door.friendly_name | default('Front door') | upper }}",
+     "size": 15,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 1.5,
+     "line_height": 1.05,
+     "color": "#9a968a",
+     "fit": "shrink"
+    },
+    "x": 6.75,
+    "y": 14.4,
+    "width": 10.5,
+    "height": 16,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "binary_sensor.front_door",
+      "state_not": "on"
+     }
+    ],
+    "effects": [
+     {
+      "type": "drop_shadow",
+      "color": "rgba(0,0,0,0.8)",
+      "x": 0,
+      "y": 1,
+      "blur": 0,
+      "opacity": 1
+     }
+    ]
+   },
+   {
+    "name": "Front door legend lit",
+    "text": {
+     "content": "{{ binary_sensor.front_door.friendly_name | default('Front door') | upper }}",
+     "size": 15,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 1.5,
+     "line_height": 1.05,
+     "color": "#2b0a04",
+     "fit": "shrink"
+    },
+    "x": 6.75,
+    "y": 14.4,
+    "width": 10.5,
+    "height": 16,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "binary_sensor.front_door",
+      "state": "on"
+     }
+    ]
+   },
+   {
+    "name": "Front door tap",
+    "shape": {
+     "type": "rectangle",
+     "fill": "transparent"
+    },
+    "x": 5,
+    "y": 11.6,
+    "width": 14,
+    "height": 21.6,
+    "tap_action": {
+     "action": "more-info",
+     "entity": "binary_sensor.front_door"
+    }
+   },
+   {
+    "name": "Back door tile",
+    "picture": {
+     "url": "lc-asset:tile_off",
+     "fit": "stretch"
+    },
+    "x": 19.5,
+    "y": 11.6,
+    "width": 14,
+    "height": 21.6,
+    "interactive": false
+   },
+   {
+    "name": "Back door tile lit",
+    "picture": {
+     "url": "lc-asset:tile_red",
+     "fit": "stretch"
+    },
+    "x": 19.5,
+    "y": 11.6,
+    "width": 14,
+    "height": 21.6,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "binary_sensor.back_door",
+      "state": "on"
+     }
+    ],
+    "animation": {
+     "type": "blink",
+     "duration": 1,
+     "fade": 0.55
+    }
+   },
+   {
+    "name": "Back door legend",
+    "text": {
+     "content": "{{ binary_sensor.back_door.friendly_name | default('Back door') | upper }}",
+     "size": 15,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 1.5,
+     "line_height": 1.05,
+     "color": "#9a968a",
+     "fit": "shrink"
+    },
+    "x": 21.25,
+    "y": 14.4,
+    "width": 10.5,
+    "height": 16,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "binary_sensor.back_door",
+      "state_not": "on"
+     }
+    ],
+    "effects": [
+     {
+      "type": "drop_shadow",
+      "color": "rgba(0,0,0,0.8)",
+      "x": 0,
+      "y": 1,
+      "blur": 0,
+      "opacity": 1
+     }
+    ]
+   },
+   {
+    "name": "Back door legend lit",
+    "text": {
+     "content": "{{ binary_sensor.back_door.friendly_name | default('Back door') | upper }}",
+     "size": 15,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 1.5,
+     "line_height": 1.05,
+     "color": "#2b0a04",
+     "fit": "shrink"
+    },
+    "x": 21.25,
+    "y": 14.4,
+    "width": 10.5,
+    "height": 16,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "binary_sensor.back_door",
+      "state": "on"
+     }
+    ]
+   },
+   {
+    "name": "Back door tap",
+    "shape": {
+     "type": "rectangle",
+     "fill": "transparent"
+    },
+    "x": 19.5,
+    "y": 11.6,
+    "width": 14,
+    "height": 21.6,
+    "tap_action": {
+     "action": "more-info",
+     "entity": "binary_sensor.back_door"
+    }
+   },
+   {
+    "name": "Garage tile",
+    "picture": {
+     "url": "lc-asset:tile_off",
+     "fit": "stretch"
+    },
+    "x": 34,
+    "y": 11.6,
+    "width": 14,
+    "height": 21.6,
+    "interactive": false
+   },
+   {
+    "name": "Garage tile lit",
+    "picture": {
+     "url": "lc-asset:tile_red",
+     "fit": "stretch"
+    },
+    "x": 34,
+    "y": 11.6,
+    "width": 14,
+    "height": 21.6,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "binary_sensor.garage_door",
+      "state": "on"
+     }
+    ],
+    "animation": {
+     "type": "blink",
+     "duration": 1,
+     "fade": 0.55
+    }
+   },
+   {
+    "name": "Garage legend",
+    "text": {
+     "content": "{{ binary_sensor.garage_door.friendly_name | default('Garage') | upper }}",
+     "size": 15,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 1.5,
+     "line_height": 1.05,
+     "color": "#9a968a",
+     "fit": "shrink"
+    },
+    "x": 35.75,
+    "y": 14.4,
+    "width": 10.5,
+    "height": 16,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "binary_sensor.garage_door",
+      "state_not": "on"
+     }
+    ],
+    "effects": [
+     {
+      "type": "drop_shadow",
+      "color": "rgba(0,0,0,0.8)",
+      "x": 0,
+      "y": 1,
+      "blur": 0,
+      "opacity": 1
+     }
+    ]
+   },
+   {
+    "name": "Garage legend lit",
+    "text": {
+     "content": "{{ binary_sensor.garage_door.friendly_name | default('Garage') | upper }}",
+     "size": 15,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 1.5,
+     "line_height": 1.05,
+     "color": "#2b0a04",
+     "fit": "shrink"
+    },
+    "x": 35.75,
+    "y": 14.4,
+    "width": 10.5,
+    "height": 16,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "binary_sensor.garage_door",
+      "state": "on"
+     }
+    ]
+   },
+   {
+    "name": "Garage tap",
+    "shape": {
+     "type": "rectangle",
+     "fill": "transparent"
+    },
+    "x": 34,
+    "y": 11.6,
+    "width": 14,
+    "height": 21.6,
+    "tap_action": {
+     "action": "more-info",
+     "entity": "binary_sensor.garage_door"
+    }
+   },
+   {
+    "name": "Windows tile",
+    "picture": {
+     "url": "lc-asset:tile_off",
+     "fit": "stretch"
+    },
+    "x": 48.5,
+    "y": 11.6,
+    "width": 14,
+    "height": 21.6,
+    "interactive": false
+   },
+   {
+    "name": "Windows tile lit",
+    "picture": {
+     "url": "lc-asset:tile_amber",
+     "fit": "stretch"
+    },
+    "x": 48.5,
+    "y": 11.6,
+    "width": 14,
+    "height": 21.6,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "binary_sensor.window",
+      "state": "on"
+     }
+    ],
+    "animation": {
+     "type": "blink",
+     "duration": 1,
+     "fade": 0.55
+    }
+   },
+   {
+    "name": "Windows legend",
+    "text": {
+     "content": "{{ binary_sensor.window.friendly_name | default('Windows') | upper }}",
+     "size": 15,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 1.5,
+     "line_height": 1.05,
+     "color": "#9a968a",
+     "fit": "shrink"
+    },
+    "x": 50.25,
+    "y": 14.4,
+    "width": 10.5,
+    "height": 16,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "binary_sensor.window",
+      "state_not": "on"
+     }
+    ],
+    "effects": [
+     {
+      "type": "drop_shadow",
+      "color": "rgba(0,0,0,0.8)",
+      "x": 0,
+      "y": 1,
+      "blur": 0,
+      "opacity": 1
+     }
+    ]
+   },
+   {
+    "name": "Windows legend lit",
+    "text": {
+     "content": "{{ binary_sensor.window.friendly_name | default('Windows') | upper }}",
+     "size": 15,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 1.5,
+     "line_height": 1.05,
+     "color": "#2b0a04",
+     "fit": "shrink"
+    },
+    "x": 50.25,
+    "y": 14.4,
+    "width": 10.5,
+    "height": 16,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "binary_sensor.window",
+      "state": "on"
+     }
+    ]
+   },
+   {
+    "name": "Windows tap",
+    "shape": {
+     "type": "rectangle",
+     "fill": "transparent"
+    },
+    "x": 48.5,
+    "y": 11.6,
+    "width": 14,
+    "height": 21.6,
+    "tap_action": {
+     "action": "more-info",
+     "entity": "binary_sensor.window"
+    }
+   },
+   {
+    "name": "Motion hall tile",
+    "picture": {
+     "url": "lc-asset:tile_off",
+     "fit": "stretch"
+    },
+    "x": 5,
+    "y": 37.6,
+    "width": 14,
+    "height": 21.6,
+    "interactive": false
+   },
+   {
+    "name": "Motion hall tile lit",
+    "picture": {
+     "url": "lc-asset:tile_amber",
+     "fit": "stretch"
+    },
+    "x": 5,
+    "y": 37.6,
+    "width": 14,
+    "height": 21.6,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "binary_sensor.hall_motion",
+      "state": "on"
+     }
+    ],
+    "animation": {
+     "type": "blink",
+     "duration": 1,
+     "fade": 0.55
+    }
+   },
+   {
+    "name": "Motion hall legend",
+    "text": {
+     "content": "{{ binary_sensor.hall_motion.friendly_name | default('Motion hall') | upper }}",
+     "size": 15,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 1.5,
+     "line_height": 1.05,
+     "color": "#9a968a",
+     "fit": "shrink"
+    },
+    "x": 6.75,
+    "y": 40.4,
+    "width": 10.5,
+    "height": 16,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "binary_sensor.hall_motion",
+      "state_not": "on"
+     }
+    ],
+    "effects": [
+     {
+      "type": "drop_shadow",
+      "color": "rgba(0,0,0,0.8)",
+      "x": 0,
+      "y": 1,
+      "blur": 0,
+      "opacity": 1
+     }
+    ]
+   },
+   {
+    "name": "Motion hall legend lit",
+    "text": {
+     "content": "{{ binary_sensor.hall_motion.friendly_name | default('Motion hall') | upper }}",
+     "size": 15,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 1.5,
+     "line_height": 1.05,
+     "color": "#2b0a04",
+     "fit": "shrink"
+    },
+    "x": 6.75,
+    "y": 40.4,
+    "width": 10.5,
+    "height": 16,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "binary_sensor.hall_motion",
+      "state": "on"
+     }
+    ]
+   },
+   {
+    "name": "Motion hall tap",
+    "shape": {
+     "type": "rectangle",
+     "fill": "transparent"
+    },
+    "x": 5,
+    "y": 37.6,
+    "width": 14,
+    "height": 21.6,
+    "tap_action": {
+     "action": "more-info",
+     "entity": "binary_sensor.hall_motion"
+    }
+   },
+   {
+    "name": "Motion yard tile",
+    "picture": {
+     "url": "lc-asset:tile_off",
+     "fit": "stretch"
+    },
+    "x": 19.5,
+    "y": 37.6,
+    "width": 14,
+    "height": 21.6,
+    "interactive": false
+   },
+   {
+    "name": "Motion yard tile lit",
+    "picture": {
+     "url": "lc-asset:tile_amber",
+     "fit": "stretch"
+    },
+    "x": 19.5,
+    "y": 37.6,
+    "width": 14,
+    "height": 21.6,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "binary_sensor.yard_motion",
+      "state": "on"
+     }
+    ],
+    "animation": {
+     "type": "blink",
+     "duration": 1,
+     "fade": 0.55
+    }
+   },
+   {
+    "name": "Motion yard legend",
+    "text": {
+     "content": "{{ binary_sensor.yard_motion.friendly_name | default('Motion yard') | upper }}",
+     "size": 15,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 1.5,
+     "line_height": 1.05,
+     "color": "#9a968a",
+     "fit": "shrink"
+    },
+    "x": 21.25,
+    "y": 40.4,
+    "width": 10.5,
+    "height": 16,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "binary_sensor.yard_motion",
+      "state_not": "on"
+     }
+    ],
+    "effects": [
+     {
+      "type": "drop_shadow",
+      "color": "rgba(0,0,0,0.8)",
+      "x": 0,
+      "y": 1,
+      "blur": 0,
+      "opacity": 1
+     }
+    ]
+   },
+   {
+    "name": "Motion yard legend lit",
+    "text": {
+     "content": "{{ binary_sensor.yard_motion.friendly_name | default('Motion yard') | upper }}",
+     "size": 15,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 1.5,
+     "line_height": 1.05,
+     "color": "#2b0a04",
+     "fit": "shrink"
+    },
+    "x": 21.25,
+    "y": 40.4,
+    "width": 10.5,
+    "height": 16,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "binary_sensor.yard_motion",
+      "state": "on"
+     }
+    ]
+   },
+   {
+    "name": "Motion yard tap",
+    "shape": {
+     "type": "rectangle",
+     "fill": "transparent"
+    },
+    "x": 19.5,
+    "y": 37.6,
+    "width": 14,
+    "height": 21.6,
+    "tap_action": {
+     "action": "more-info",
+     "entity": "binary_sensor.yard_motion"
+    }
+   },
+   {
+    "name": "Smoke tile",
+    "picture": {
+     "url": "lc-asset:tile_off",
+     "fit": "stretch"
+    },
+    "x": 34,
+    "y": 37.6,
+    "width": 14,
+    "height": 21.6,
+    "interactive": false
+   },
+   {
+    "name": "Smoke tile lit",
+    "picture": {
+     "url": "lc-asset:tile_red",
+     "fit": "stretch"
+    },
+    "x": 34,
+    "y": 37.6,
+    "width": 14,
+    "height": 21.6,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "binary_sensor.smoke",
+      "state": "on"
+     }
+    ],
+    "animation": {
+     "type": "blink",
+     "duration": 1,
+     "fade": 0.55
+    }
+   },
+   {
+    "name": "Smoke legend",
+    "text": {
+     "content": "{{ binary_sensor.smoke.friendly_name | default('Smoke') | upper }}",
+     "size": 15,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 1.5,
+     "line_height": 1.05,
+     "color": "#9a968a",
+     "fit": "shrink"
+    },
+    "x": 35.75,
+    "y": 40.4,
+    "width": 10.5,
+    "height": 16,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "binary_sensor.smoke",
+      "state_not": "on"
+     }
+    ],
+    "effects": [
+     {
+      "type": "drop_shadow",
+      "color": "rgba(0,0,0,0.8)",
+      "x": 0,
+      "y": 1,
+      "blur": 0,
+      "opacity": 1
+     }
+    ]
+   },
+   {
+    "name": "Smoke legend lit",
+    "text": {
+     "content": "{{ binary_sensor.smoke.friendly_name | default('Smoke') | upper }}",
+     "size": 15,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 1.5,
+     "line_height": 1.05,
+     "color": "#2b0a04",
+     "fit": "shrink"
+    },
+    "x": 35.75,
+    "y": 40.4,
+    "width": 10.5,
+    "height": 16,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "binary_sensor.smoke",
+      "state": "on"
+     }
+    ]
+   },
+   {
+    "name": "Smoke tap",
+    "shape": {
+     "type": "rectangle",
+     "fill": "transparent"
+    },
+    "x": 34,
+    "y": 37.6,
+    "width": 14,
+    "height": 21.6,
+    "tap_action": {
+     "action": "more-info",
+     "entity": "binary_sensor.smoke"
+    }
+   },
+   {
+    "name": "Water leak tile",
+    "picture": {
+     "url": "lc-asset:tile_off",
+     "fit": "stretch"
+    },
+    "x": 48.5,
+    "y": 37.6,
+    "width": 14,
+    "height": 21.6,
+    "interactive": false
+   },
+   {
+    "name": "Water leak tile lit",
+    "picture": {
+     "url": "lc-asset:tile_amber",
+     "fit": "stretch"
+    },
+    "x": 48.5,
+    "y": 37.6,
+    "width": 14,
+    "height": 21.6,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "binary_sensor.leak",
+      "state": "on"
+     }
+    ],
+    "animation": {
+     "type": "blink",
+     "duration": 1,
+     "fade": 0.55
+    }
+   },
+   {
+    "name": "Water leak legend",
+    "text": {
+     "content": "{{ binary_sensor.leak.friendly_name | default('Water leak') | upper }}",
+     "size": 15,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 1.5,
+     "line_height": 1.05,
+     "color": "#9a968a",
+     "fit": "shrink"
+    },
+    "x": 50.25,
+    "y": 40.4,
+    "width": 10.5,
+    "height": 16,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "binary_sensor.leak",
+      "state_not": "on"
+     }
+    ],
+    "effects": [
+     {
+      "type": "drop_shadow",
+      "color": "rgba(0,0,0,0.8)",
+      "x": 0,
+      "y": 1,
+      "blur": 0,
+      "opacity": 1
+     }
+    ]
+   },
+   {
+    "name": "Water leak legend lit",
+    "text": {
+     "content": "{{ binary_sensor.leak.friendly_name | default('Water leak') | upper }}",
+     "size": 15,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 1.5,
+     "line_height": 1.05,
+     "color": "#2b0a04",
+     "fit": "shrink"
+    },
+    "x": 50.25,
+    "y": 40.4,
+    "width": 10.5,
+    "height": 16,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "binary_sensor.leak",
+      "state": "on"
+     }
+    ]
+   },
+   {
+    "name": "Water leak tap",
+    "shape": {
+     "type": "rectangle",
+     "fill": "transparent"
+    },
+    "x": 48.5,
+    "y": 37.6,
+    "width": 14,
+    "height": 21.6,
+    "tap_action": {
+     "action": "more-info",
+     "entity": "binary_sensor.leak"
+    }
+   },
+   {
+    "name": "Ready lamp",
+    "picture": {
+     "url": "lc-asset:lamp_green_off",
+     "fit": "stretch"
+    },
+    "x": 6.5,
+    "y": 74,
+    "width": 7.75,
+    "height": 12.4,
+    "interactive": false
+   },
+   {
+    "name": "Ready lamp lit",
+    "picture": {
+     "url": "lc-asset:lamp_green_on",
+     "fit": "stretch"
+    },
+    "x": 6.5,
+    "y": 74,
+    "width": 7.75,
+    "height": 12.4,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "alarm_control_panel.home",
+      "state": "disarmed"
+     }
+    ]
+   },
+   {
+    "name": "Ready caption",
+    "text": {
+     "content": "READY",
+     "size": 13,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 3,
+     "color": "#eeecdf"
+    },
+    "x": 4.75,
+    "y": 86.4,
+    "width": 11.25,
+    "height": 4,
+    "interactive": false
+   },
+   {
+    "name": "Armed lamp",
+    "picture": {
+     "url": "lc-asset:lamp_red_off",
+     "fit": "stretch"
+    },
+    "x": 21,
+    "y": 74,
+    "width": 7.75,
+    "height": 12.4,
+    "interactive": false
+   },
+   {
+    "name": "Armed lamp lit",
+    "picture": {
+     "url": "lc-asset:lamp_red_on",
+     "fit": "stretch"
+    },
+    "x": 21,
+    "y": 74,
+    "width": 7.75,
+    "height": 12.4,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "alarm_control_panel.home",
+      "state": [
+       "armed_away",
+       "armed_home",
+       "armed_night",
+       "armed_vacation",
+       "armed_custom_bypass"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "Armed caption",
+    "text": {
+     "content": "ARMED",
+     "size": 13,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 3,
+     "color": "#eeecdf"
+    },
+    "x": 19.25,
+    "y": 86.4,
+    "width": 11.25,
+    "height": 4,
+    "interactive": false
+   },
+   {
+    "name": "Alarm lamp",
+    "picture": {
+     "url": "lc-asset:lamp_red_off",
+     "fit": "stretch"
+    },
+    "x": 35.5,
+    "y": 74,
+    "width": 7.75,
+    "height": 12.4,
+    "interactive": false
+   },
+   {
+    "name": "Alarm lamp lit",
+    "picture": {
+     "url": "lc-asset:lamp_red_on",
+     "fit": "stretch"
+    },
+    "x": 35.5,
+    "y": 74,
+    "width": 7.75,
+    "height": 12.4,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "alarm_control_panel.home",
+      "state": "triggered"
+     }
+    ],
+    "animation": {
+     "type": "blink",
+     "duration": 1.2,
+     "fade": 0.25
+    }
+   },
+   {
+    "name": "Alarm caption",
+    "text": {
+     "content": "ALARM",
+     "size": 13,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 3,
+     "color": "#eeecdf"
+    },
+    "x": 33.75,
+    "y": 86.4,
+    "width": 11.25,
+    "height": 4,
+    "interactive": false
+   },
+   {
+    "name": "Pending lamp",
+    "picture": {
+     "url": "lc-asset:lamp_amber_off",
+     "fit": "stretch"
+    },
+    "x": 50,
+    "y": 74,
+    "width": 7.75,
+    "height": 12.4,
+    "interactive": false
+   },
+   {
+    "name": "Pending lamp lit",
+    "picture": {
+     "url": "lc-asset:lamp_amber_on",
+     "fit": "stretch"
+    },
+    "x": 50,
+    "y": 74,
+    "width": 7.75,
+    "height": 12.4,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "alarm_control_panel.home",
+      "state": [
+       "arming",
+       "pending"
+      ]
+     }
+    ],
+    "animation": {
+     "type": "blink",
+     "duration": 1.2,
+     "fade": 0.25
+    }
+   },
+   {
+    "name": "Pending caption",
+    "text": {
+     "content": "PENDING",
+     "size": 13,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 3,
+     "color": "#eeecdf"
+    },
+    "x": 48.25,
+    "y": 86.4,
+    "width": 11.25,
+    "height": 4,
+    "interactive": false
+   },
+   {
+    "name": "Arm caption",
+    "text": {
+     "content": "ARM  SYSTEM",
+     "size": 16,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 4,
+     "color": "#eeecdf"
+    },
+    "x": 70,
+    "y": 11.2,
+    "width": 23.75,
+    "height": 4.8,
+    "interactive": false
+   },
+   {
+    "name": "Arm switch off",
+    "picture": {
+     "url": "lc-asset:gsw_off",
+     "fit": "stretch"
+    },
+    "x": 75,
+    "y": 16.8,
+    "width": 13.75,
+    "height": 35.75,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "alarm_control_panel.home",
+      "state": "disarmed"
+     }
+    ]
+   },
+   {
+    "name": "Arm switch on",
+    "picture": {
+     "url": "lc-asset:gsw_on",
+     "fit": "stretch"
+    },
+    "x": 75,
+    "y": 16.8,
+    "width": 13.75,
+    "height": 35.75,
+    "interactive": false,
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "alarm_control_panel.home",
+      "state_not": "disarmed"
+     }
+    ]
+   },
+   {
+    "name": "Arm flip on",
+    "shape": {
+     "type": "rectangle",
+     "fill": "transparent"
+    },
+    "x": 75,
+    "y": 16.8,
+    "width": 13.75,
+    "height": 35.75,
+    "tap_action": {
+     "action": "perform-action",
+     "perform_action": "alarm_control_panel.alarm_arm_away",
+     "target": {
+      "entity_id": "alarm_control_panel.home"
+     }
+    },
+    "hold_action": {
+     "action": "more-info",
+     "entity": "alarm_control_panel.home"
+    },
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "alarm_control_panel.home",
+      "state": "disarmed"
+     }
+    ]
+   },
+   {
+    "name": "Arm flip off",
+    "shape": {
+     "type": "rectangle",
+     "fill": "transparent"
+    },
+    "x": 75,
+    "y": 16.8,
+    "width": 13.75,
+    "height": 35.75,
+    "tap_action": {
+     "action": "more-info",
+     "entity": "alarm_control_panel.home"
+    },
+    "hold_action": {
+     "action": "more-info",
+     "entity": "alarm_control_panel.home"
+    },
+    "visibility": [
+     {
+      "condition": "state",
+      "entity": "alarm_control_panel.home",
+      "state_not": "disarmed"
+     }
+    ]
+   },
+   {
+    "name": "Arm cover open",
+    "picture": {
+     "url": "lc-asset:guard_open",
+     "fit": "stretch"
+    },
+    "x": 75,
+    "y": 16.8,
+    "width": 13.75,
+    "height": 35.75,
+    "interactive": false,
+    "id": "arm-open",
+    "hidden": true
+   },
+   {
+    "name": "Arm cover",
+    "picture": {
+     "url": "lc-asset:guard_closed",
+     "fit": "stretch"
+    },
+    "x": 75,
+    "y": 16.8,
+    "width": 13.75,
+    "height": 35.75,
+    "interactive": true,
+    "id": "arm-cover",
+    "tap_action": {
+     "action": "layer-card",
+     "toggle": [
+      "arm-cover",
+      "arm-open"
+     ],
+     "reset_after": 8
+    }
+   },
+   {
+    "name": "Arm hint",
+    "text": {
+     "content": "LIFT COVER · FLIP TO ARM\nHOLD FOR KEYPAD",
+     "size": 10,
+     "weight": 400,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 1.5,
+     "line_height": 1.4,
+     "color": "#eeecdfb0"
+    },
+    "x": 69,
+    "y": 54,
+    "width": 25.75,
+    "height": 7.2,
+    "interactive": false
+   },
+   {
+    "name": "Siren caption",
+    "text": {
+     "content": "SIREN",
+     "size": 16,
+     "weight": 600,
+     "align": "center",
+     "valign": "middle",
+     "font": "Oswald",
+     "letter_spacing": 6,
+     "color": "#eeecdf"
+    },
+    "x": 70,
+    "y": 63.6,
+    "width": 23.75,
+    "height": 4.4,
+    "interactive": false
+   },
+   {
+    "name": "Siren button",
+    "picture": {
+     "url": "lc-asset:mushroom",
+     "fit": "stretch"
+    },
+    "x": 73.75,
+    "y": 68.8,
+    "width": 16.25,
+    "height": 26,
+    "interactive": true,
+    "tap_action": {
+     "action": "perform-action",
+     "perform_action": "homeassistant.toggle",
+     "target": {
+      "entity_id": "siren.siren"
+     },
+     "confirmation": {
+      "text": "Sound the siren?"
+     }
+    }
+   }
+  ]
+ },
+ "slots": [
+  {
+   "id": "binary_sensor.front_door",
+   "domain": "binary_sensor",
+   "label": "Front door",
+   "device_class": "door",
+   "optional": false
+  },
+  {
+   "id": "binary_sensor.back_door",
+   "domain": "binary_sensor",
+   "label": "Back door",
+   "device_class": "door",
+   "optional": true
+  },
+  {
+   "id": "binary_sensor.garage_door",
+   "domain": "binary_sensor",
+   "label": "Garage",
+   "device_class": "garage_door",
+   "optional": true
+  },
+  {
+   "id": "binary_sensor.window",
+   "domain": "binary_sensor",
+   "label": "Windows",
+   "device_class": "window",
+   "optional": true
+  },
+  {
+   "id": "binary_sensor.hall_motion",
+   "domain": "binary_sensor",
+   "label": "Motion hall",
+   "device_class": "motion",
+   "optional": true
+  },
+  {
+   "id": "binary_sensor.yard_motion",
+   "domain": "binary_sensor",
+   "label": "Motion yard",
+   "device_class": "motion",
+   "optional": true
+  },
+  {
+   "id": "binary_sensor.smoke",
+   "domain": "binary_sensor",
+   "label": "Smoke",
+   "device_class": "smoke",
+   "optional": true
+  },
+  {
+   "id": "binary_sensor.leak",
+   "domain": "binary_sensor",
+   "label": "Water leak",
+   "device_class": "moisture",
+   "optional": true
+  },
+  {
+   "id": "alarm_control_panel.home",
+   "domain": "alarm_control_panel",
+   "label": "Alarm",
+   "optional": true
+  },
+  {
+   "id": "siren.siren",
+   "domain": "siren",
+   "label": "Siren (or a switch or script)",
+   "optional": true
+  }
+ ],
+ "assets": {
+  "panel_security": {
+   "name": "panel_security.svg",
+   "type": "image/svg+xml",
+   "data": "data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 800 500%22 width=%22800%22 height=%22500%22%3E%3Cdefs%3E%3Cfilter id=%22hm%22 x=%220%22 y=%220%22 width=%22100%25%22 height=%22100%25%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%22.055%22 numOctaves=%224%22 seed=%2221%22 result=%22n%22/%3E%3CfeDiffuseLighting in=%22n%22 surfaceScale=%222.4%22 lighting-color=%22%23fff%22 result=%22l%22%3E%3CfeDistantLight azimuth=%22225%22 elevation=%2258%22/%3E%3C/feDiffuseLighting%3E%3CfeFlood flood-color=%22%236b6b4a%22/%3E%3CfeBlend in2=%22l%22 mode=%22multiply%22/%3E%3C/filter%3E%3Cfilter id=%22scr%22 x=%220%22 y=%220%22 width=%22100%25%22 height=%22100%25%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%22.004 .5%22 numOctaves=%222%22 seed=%2226%22/%3E%3CfeColorMatrix values=%220 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 5 -3.95%22/%3E%3C/filter%3E%3Cfilter id=%22grime%22 x=%220%22 y=%220%22 width=%22100%25%22 height=%22100%25%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%22.008%22 numOctaves=%223%22 seed=%2223%22/%3E%3CfeColorMatrix values=%220 0 0 0 .12 0 0 0 0 .1 0 0 0 0 .05 0 0 0 1.4 -.55%22/%3E%3C/filter%3E%3CradialGradient id=%22vig%22 cx=%2250%25%22 cy=%2245%25%22 r=%2275%25%22%3E%3Cstop offset=%22.55%22 stop-color=%22%23000%22 stop-opacity=%220%22/%3E%3Cstop offset=%221%22 stop-color=%22%23000%22 stop-opacity=%22.55%22/%3E%3C/radialGradient%3E%3ClinearGradient id=%22edge%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff%22 stop-opacity=%22.22%22/%3E%3Cstop offset=%22.5%22 stop-color=%22%23fff%22 stop-opacity=%220%22/%3E%3Cstop offset=%221%22 stop-color=%22%23000%22 stop-opacity=%22.35%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22brass%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23e2c77a%22/%3E%3Cstop offset=%22.5%22 stop-color=%22%23b8973f%22/%3E%3Cstop offset=%221%22 stop-color=%22%238c6e26%22/%3E%3C/linearGradient%3E%3CradialGradient id=%22sH%22 cx=%2235%25%22 cy=%2230%25%22 r=%2280%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23ebe8de%22/%3E%3Cstop offset=%22.45%22 stop-color=%22%239c998f%22/%3E%3Cstop offset=%221%22 stop-color=%22%2347453f%22/%3E%3C/radialGradient%3E%3CradialGradient id=%22sS%22 cx=%2230%25%22 cy=%2225%25%22 r=%2240%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff%22 stop-opacity=%22.5%22/%3E%3Cstop offset=%221%22 stop-color=%22%23fff%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3CradialGradient id=%22sD%22%3E%3Cstop offset=%22.6%22 stop-color=%22%23000%22 stop-opacity=%22.55%22/%3E%3Cstop offset=%221%22 stop-color=%22%23000%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width=%22800%22 height=%22500%22 filter=%22url(%23hm)%22/%3E%3Crect width=%22800%22 height=%22500%22 filter=%22url(%23grime)%22 opacity=%22.7%22/%3E%3Crect width=%22800%22 height=%22500%22 filter=%22url(%23scr)%22 opacity=%22.3%22/%3E%3Crect width=%22800%22 height=%22500%22 fill=%22url(%23vig)%22/%3E%3Cpath d=%22M295.93499999999995 26 H508 Q514 26 514 32 V320 Q514 326 508 326 H28 Q22 326 22 320 V32 Q22 26 28 26 H44%22 fill=%22none%22 stroke=%22%23eeecdf%22 stroke-width=%222%22 stroke-opacity=%22.85%22/%3E%3Cpath d=%22M57.13 32.08L54.91 32.08L54.91 19.93L58.48 19.93Q59.58 19.93 60.26 20.33Q60.95 20.74 61.27 21.51Q61.59 22.28 61.59 23.38Q61.59 24.56 61.19 25.29Q60.78 26.02 60.05 26.35Q59.33 26.68 58.34 26.68L57.13 26.68L57.13 32.08M57.13 21.49L57.13 25.12L57.98 25.12Q58.58 25.12 58.91 24.94Q59.25 24.77 59.38 24.39Q59.51 24.01 59.51 23.36Q59.51 22.70 59.41 22.29Q59.31 21.88 58.99 21.68Q58.66 21.49 57.98 21.49M71.95 32.08L66.82 32.08L66.82 19.93L71.92 19.93L71.92 21.49L69.04 21.49L69.04 24.98L71.31 24.98L71.31 26.53L69.04 26.53L69.04 30.55L71.95 30.55M79.46 32.08L77.24 32.08L77.24 19.93L80.15 19.93Q81.38 19.93 82.23 20.22Q83.08 20.51 83.52 21.22Q83.96 21.92 83.96 23.14Q83.96 23.87 83.83 24.46Q83.69 25.04 83.37 25.45Q83.05 25.87 82.48 26.09L84.17 32.08L81.95 32.08L80.48 26.51L79.46 26.51L79.46 32.08M79.46 21.44L79.46 25.12L80.15 25.12Q80.80 25.12 81.18 24.93Q81.56 24.74 81.73 24.33Q81.89 23.92 81.89 23.27Q81.89 22.36 81.55 21.90Q81.22 21.44 80.27 21.44M91.91 32.08L89.72 32.08L89.72 19.93L91.91 19.93M99.42 32.08L97.75 32.08L97.96 19.93L100.26 19.93L101.98 28.34L103.78 19.93L106 19.93L106.23 32.08L104.58 32.08L104.40 23.63L102.67 32.08L101.34 32.08L99.58 23.60M117.16 32.08L112.03 32.08L112.03 19.93L117.13 19.93L117.13 21.49L114.25 21.49L114.25 24.98L116.51 24.98L116.51 26.53L114.25 26.53L114.25 30.55L117.16 30.55M125.88 32.08L123.66 32.08L123.66 21.56L121.73 21.56L121.73 19.93L127.79 19.93L127.79 21.56L125.88 21.56M138.03 32.08L132.90 32.08L132.90 19.93L138 19.93L138 21.49L135.12 21.49L135.12 24.98L137.38 24.98L137.38 26.53L135.12 26.53L135.12 30.55L138.03 30.55M145.53 32.08L143.31 32.08L143.31 19.93L146.22 19.93Q147.46 19.93 148.30 20.22Q149.15 20.51 149.59 21.22Q150.03 21.92 150.03 23.14Q150.03 23.87 149.90 24.46Q149.77 25.04 149.44 25.45Q149.12 25.87 148.55 26.09L150.25 32.08L148.03 32.08L146.56 26.51L145.53 26.51L145.53 32.08M145.53 21.44L145.53 25.12L146.22 25.12Q146.87 25.12 147.25 24.93Q147.63 24.74 147.80 24.33Q147.97 23.92 147.97 23.27Q147.97 22.36 147.63 21.90Q147.29 21.44 146.34 21.44M164.84 32.08L162.76 32.08L165.19 19.93L167.56 19.93L169.99 32.08L167.94 32.08L167.46 29.27L165.34 29.27L164.84 32.08M166.39 22.76L165.56 27.86L167.22 27.86M177.10 32.08L175.21 32.08L175.21 19.93L176.75 19.93L179.71 26.86L179.71 19.93L181.54 19.93L181.54 32.08L180.07 32.08L177.10 24.82M189.27 32.08L187.38 32.08L187.38 19.93L188.93 19.93L191.88 26.86L191.88 19.93L193.71 19.93L193.71 32.08L192.24 32.08L189.27 24.82M202.89 32.24Q201.54 32.24 200.79 31.75Q200.04 31.25 199.75 30.34Q199.47 29.42 199.47 28.15L199.47 19.93L201.63 19.93L201.63 28.40Q201.63 28.97 201.70 29.47Q201.78 29.98 202.05 30.28Q202.33 30.59 202.89 30.59Q203.47 30.59 203.73 30.28Q204 29.98 204.08 29.47Q204.16 28.97 204.16 28.40L204.16 19.93L206.31 19.93L206.31 28.15Q206.31 29.42 206.02 30.34Q205.74 31.25 204.99 31.75Q204.25 32.24 202.89 32.24M213.94 32.08L212.05 32.08L212.05 19.93L213.59 19.93L216.55 26.86L216.55 19.93L218.38 19.93L218.38 32.08L216.91 32.08L213.94 24.82M227.49 32.24Q226.16 32.24 225.40 31.72Q224.64 31.19 224.34 30.28Q224.04 29.38 224.04 28.19L224.04 23.86Q224.04 22.61 224.34 21.70Q224.64 20.78 225.40 20.29Q226.16 19.79 227.49 19.79Q228.75 19.79 229.46 20.22Q230.18 20.65 230.48 21.44Q230.78 22.24 230.78 23.29L230.78 24.31L228.65 24.31L228.65 23.26Q228.65 22.75 228.59 22.33Q228.54 21.91 228.31 21.66Q228.08 21.41 227.51 21.41Q226.94 21.41 226.67 21.67Q226.41 21.94 226.34 22.38Q226.26 22.82 226.26 23.38L226.26 28.66Q226.26 29.32 226.37 29.74Q226.47 30.17 226.75 30.39Q227.03 30.61 227.51 30.61Q228.06 30.61 228.29 30.34Q228.53 30.08 228.59 29.65Q228.65 29.21 228.65 28.67L228.65 27.58L230.78 27.58L230.78 28.55Q230.78 29.63 230.49 30.46Q230.21 31.30 229.49 31.77Q228.78 32.24 227.49 32.24M238.57 32.08L236.38 32.08L236.38 19.93L238.57 19.93M245.92 32.08L243.83 32.08L246.26 19.93L248.63 19.93L251.06 32.08L249.01 32.08L248.53 29.27L246.41 29.27L245.92 32.08M247.46 22.76L246.64 27.86L248.29 27.86M259.71 32.08L257.49 32.08L257.49 21.56L255.56 21.56L255.56 19.93L261.62 19.93L261.62 21.56L259.71 21.56M270.03 32.24Q268.74 32.24 267.97 31.76Q267.21 31.28 266.88 30.38Q266.55 29.48 266.55 28.25L266.55 23.71Q266.55 22.48 266.88 21.60Q267.21 20.72 267.97 20.26Q268.74 19.79 270.03 19.79Q271.35 19.79 272.10 20.26Q272.86 20.72 273.20 21.60Q273.54 22.48 273.54 23.71L273.54 28.27Q273.54 29.48 273.20 30.37Q272.86 31.27 272.10 31.75Q271.35 32.24 270.03 32.24M270.03 30.61Q270.58 30.61 270.84 30.37Q271.11 30.13 271.20 29.71Q271.29 29.29 271.29 28.79L271.29 23.20Q271.29 22.69 271.20 22.28Q271.11 21.88 270.84 21.64Q270.58 21.41 270.03 21.41Q269.50 21.41 269.23 21.64Q268.96 21.88 268.87 22.28Q268.78 22.69 268.78 23.20L268.78 28.79Q268.78 29.29 268.86 29.71Q268.95 30.13 269.22 30.37Q269.49 30.61 270.03 30.61M281.39 32.08L279.17 32.08L279.17 19.93L282.08 19.93Q283.31 19.93 284.16 20.22Q285.01 20.51 285.45 21.22Q285.89 21.92 285.89 23.14Q285.89 23.87 285.76 24.46Q285.62 25.04 285.30 25.45Q284.98 25.87 284.41 26.09L286.10 32.08L283.88 32.08L282.41 26.51L281.39 26.51L281.39 32.08M281.39 21.44L281.39 25.12L282.08 25.12Q282.73 25.12 283.11 24.93Q283.49 24.74 283.66 24.33Q283.82 23.92 283.82 23.27Q283.82 22.36 283.48 21.90Q283.15 21.44 282.20 21.44%22 fill=%22%23eeecdf%22 opacity=%220.9%22/%3E%3Cpath d=%22M720.535 26 H772 Q778 26 778 32 V472 Q778 478 772 478 H538 Q532 478 532 472 V32 Q532 26 538 26 H554%22 fill=%22none%22 stroke=%22%23eeecdf%22 stroke-width=%222%22 stroke-opacity=%22.85%22/%3E%3Cpath d=%22M566.38 32.08L564.30 32.08L566.73 19.93L569.10 19.93L571.53 32.08L569.48 32.08L569 29.27L566.88 29.27L566.38 32.08M567.93 22.76L567.11 27.86L568.75 27.86M581.91 32.08L576.75 32.08L576.75 19.93L578.97 19.93L578.97 30.55L581.91 30.55M588.53 32.08L586.45 32.08L588.88 19.93L591.25 19.93L593.68 32.08L591.62 32.08L591.14 29.27L589.03 29.27L588.53 32.08M590.08 22.76L589.25 27.86L590.90 27.86M601.11 32.08L598.89 32.08L598.89 19.93L601.80 19.93Q603.03 19.93 603.88 20.22Q604.73 20.51 605.17 21.22Q605.61 21.92 605.61 23.14Q605.61 23.87 605.48 24.46Q605.34 25.04 605.02 25.45Q604.70 25.87 604.13 26.09L605.82 32.08L603.60 32.08L602.13 26.51L601.11 26.51L601.11 32.08M601.11 21.44L601.11 25.12L601.80 25.12Q602.45 25.12 602.83 24.93Q603.21 24.74 603.38 24.33Q603.54 23.92 603.54 23.27Q603.54 22.36 603.20 21.90Q602.87 21.44 601.92 21.44M612.94 32.08L611.28 32.08L611.49 19.93L613.78 19.93L615.51 28.34L617.31 19.93L619.53 19.93L619.75 32.08L618.10 32.08L617.92 23.63L616.20 32.08L614.86 32.08L613.11 23.60M636.47 32.24Q635.13 32.24 634.37 31.72Q633.62 31.19 633.32 30.28Q633.02 29.38 633.02 28.19L633.02 23.86Q633.02 22.61 633.32 21.70Q633.62 20.78 634.37 20.29Q635.13 19.79 636.47 19.79Q637.73 19.79 638.44 20.22Q639.15 20.65 639.45 21.44Q639.75 22.24 639.75 23.29L639.75 24.31L637.62 24.31L637.62 23.26Q637.62 22.75 637.57 22.33Q637.52 21.91 637.28 21.66Q637.05 21.41 636.48 21.41Q635.91 21.41 635.65 21.67Q635.39 21.94 635.31 22.38Q635.24 22.82 635.24 23.38L635.24 28.66Q635.24 29.32 635.34 29.74Q635.45 30.17 635.72 30.39Q636 30.61 636.48 30.61Q637.04 30.61 637.27 30.34Q637.50 30.08 637.56 29.65Q637.62 29.21 637.62 28.67L637.62 27.58L639.75 27.58L639.75 28.55Q639.75 29.63 639.47 30.46Q639.18 31.30 638.47 31.77Q637.76 32.24 636.47 32.24M648.60 32.24Q647.31 32.24 646.54 31.76Q645.78 31.28 645.45 30.38Q645.12 29.48 645.12 28.25L645.12 23.71Q645.12 22.48 645.45 21.60Q645.78 20.72 646.54 20.26Q647.31 19.79 648.60 19.79Q649.92 19.79 650.67 20.26Q651.43 20.72 651.77 21.60Q652.11 22.48 652.11 23.71L652.11 28.27Q652.11 29.48 651.77 30.37Q651.43 31.27 650.67 31.75Q649.92 32.24 648.60 32.24M648.60 30.61Q649.15 30.61 649.41 30.37Q649.68 30.13 649.77 29.71Q649.86 29.29 649.86 28.79L649.86 23.20Q649.86 22.69 649.77 22.28Q649.68 21.88 649.41 21.64Q649.15 21.41 648.60 21.41Q648.07 21.41 647.80 21.64Q647.53 21.88 647.44 22.28Q647.35 22.69 647.35 23.20L647.35 28.79Q647.35 29.29 647.43 29.71Q647.52 30.13 647.79 30.37Q648.06 30.61 648.60 30.61M659.63 32.08L657.74 32.08L657.74 19.93L659.29 19.93L662.24 26.86L662.24 19.93L664.07 19.93L664.07 32.08L662.60 32.08L659.63 24.82M673.35 32.08L671.13 32.08L671.13 21.56L669.20 21.56L669.20 19.93L675.26 19.93L675.26 21.56L673.35 21.56M682.59 32.08L680.37 32.08L680.37 19.93L683.28 19.93Q684.51 19.93 685.35 20.22Q686.20 20.51 686.64 21.22Q687.09 21.92 687.09 23.14Q687.09 23.87 686.95 24.46Q686.82 25.04 686.49 25.45Q686.17 25.87 685.60 26.09L687.30 32.08L685.08 32.08L683.61 26.51L682.59 26.51L682.59 32.08M682.59 21.44L682.59 25.12L683.28 25.12Q683.92 25.12 684.30 24.93Q684.69 24.74 684.85 24.33Q685.02 23.92 685.02 23.27Q685.02 22.36 684.68 21.90Q684.34 21.44 683.40 21.44M696.08 32.24Q694.79 32.24 694.03 31.76Q693.26 31.28 692.93 30.38Q692.60 29.48 692.60 28.25L692.60 23.71Q692.60 22.48 692.93 21.60Q693.26 20.72 694.03 20.26Q694.79 19.79 696.08 19.79Q697.40 19.79 698.16 20.26Q698.92 20.72 699.25 21.60Q699.59 22.48 699.59 23.71L699.59 28.27Q699.59 29.48 699.25 30.37Q698.92 31.27 698.16 31.75Q697.40 32.24 696.08 32.24M696.08 30.61Q696.64 30.61 696.90 30.37Q697.16 30.13 697.25 29.71Q697.34 29.29 697.34 28.79L697.34 23.20Q697.34 22.69 697.25 22.28Q697.16 21.88 696.90 21.64Q696.64 21.41 696.08 21.41Q695.56 21.41 695.29 21.64Q695.02 21.88 694.93 22.28Q694.84 22.69 694.84 23.20L694.84 28.79Q694.84 29.29 694.92 29.71Q695 30.13 695.27 30.37Q695.54 30.61 696.08 30.61M710.39 32.08L705.23 32.08L705.23 19.93L707.45 19.93L707.45 30.55L710.39 30.55%22 fill=%22%23eeecdf%22 opacity=%220.9%22/%3E%3Cpath d=%22M126.75 344 H508 Q514 344 514 350 V472 Q514 478 508 478 H28 Q22 478 22 472 V350 Q22 344 28 344 H44%22 fill=%22none%22 stroke=%22%23eeecdf%22 stroke-width=%222%22 stroke-opacity=%22.85%22/%3E%3Cpath d=%22M57.98 350.24Q56.88 350.24 56.15 349.81Q55.41 349.38 55.03 348.56Q54.66 347.74 54.62 346.53L56.52 346.16Q56.55 346.87 56.69 347.40Q56.84 347.94 57.13 348.24Q57.42 348.53 57.90 348.53Q58.44 348.53 58.66 348.21Q58.89 347.88 58.89 347.39Q58.89 346.59 58.53 346.08Q58.17 345.57 57.57 345.06L56.04 343.71Q55.40 343.16 55.01 342.48Q54.63 341.80 54.63 340.79Q54.63 339.35 55.47 338.57Q56.31 337.79 57.77 337.79Q58.62 337.79 59.19 338.05Q59.76 338.31 60.10 338.78Q60.44 339.25 60.60 339.84Q60.77 340.43 60.81 341.09L58.92 341.42Q58.89 340.85 58.79 340.40Q58.70 339.95 58.45 339.69Q58.20 339.44 57.72 339.44Q57.23 339.44 56.96 339.76Q56.70 340.08 56.70 340.56Q56.70 341.18 56.95 341.58Q57.21 341.97 57.69 342.39L59.20 343.73Q59.95 344.36 60.49 345.21Q61.02 346.06 61.02 347.25Q61.02 348.13 60.64 348.80Q60.26 349.47 59.57 349.86Q58.89 350.24 57.98 350.24M69.76 350.07L67.54 350.07L67.54 339.56L65.60 339.56L65.60 337.93L71.66 337.93L71.66 339.56L69.76 339.56M78.25 350.07L76.16 350.07L78.59 337.93L80.96 337.93L83.39 350.07L81.33 350.07L80.86 347.27L78.74 347.27L78.25 350.07M79.79 340.76L78.97 345.86L80.61 345.86M92.04 350.07L89.82 350.07L89.82 339.56L87.88 339.56L87.88 337.93L93.94 337.93L93.94 339.56L92.04 339.56M102.39 350.24Q101.03 350.24 100.28 349.75Q99.53 349.25 99.25 348.33Q98.97 347.42 98.97 346.14L98.97 337.93L101.13 337.93L101.13 346.40Q101.13 346.97 101.20 347.47Q101.28 347.97 101.55 348.28Q101.83 348.59 102.39 348.59Q102.97 348.59 103.23 348.28Q103.50 347.97 103.58 347.47Q103.66 346.97 103.66 346.40L103.66 337.93L105.81 337.93L105.81 346.14Q105.81 347.42 105.52 348.33Q105.23 349.25 104.49 349.75Q103.75 350.24 102.39 350.24M114.60 350.24Q113.51 350.24 112.77 349.81Q112.04 349.38 111.66 348.56Q111.29 347.74 111.24 346.53L113.15 346.16Q113.18 346.87 113.32 347.40Q113.46 347.94 113.76 348.24Q114.05 348.53 114.53 348.53Q115.07 348.53 115.30 348.21Q115.52 347.88 115.52 347.39Q115.52 346.59 115.16 346.08Q114.80 345.57 114.20 345.06L112.67 343.71Q112.02 343.16 111.64 342.48Q111.26 341.80 111.26 340.79Q111.26 339.35 112.10 338.57Q112.94 337.79 114.39 337.79Q115.25 337.79 115.82 338.05Q116.39 338.31 116.73 338.78Q117.06 339.25 117.23 339.84Q117.39 340.43 117.44 341.09L115.55 341.42Q115.52 340.85 115.42 340.40Q115.32 339.95 115.08 339.69Q114.83 339.44 114.35 339.44Q113.85 339.44 113.59 339.76Q113.33 340.08 113.33 340.56Q113.33 341.18 113.58 341.58Q113.84 341.97 114.32 342.39L115.83 343.73Q116.58 344.36 117.12 345.21Q117.65 346.06 117.65 347.25Q117.65 348.13 117.27 348.80Q116.88 349.47 116.20 349.86Q115.52 350.24 114.60 350.24%22 fill=%22%23eeecdf%22 opacity=%220.9%22/%3E%3Crect x=%221.5%22 y=%221.5%22 width=%22797%22 height=%22497%22 fill=%22none%22 stroke=%22url(%23edge)%22 stroke-width=%223%22/%3E%3Cg transform=%22translate(22 22)%22%3E%3Ccircle cx=%221.5%22 cy=%222.5%22 r=%2212.15%22 fill=%22url(%23sD)%22/%3E%3Ccircle r=%229%22 fill=%22url(%23sH)%22 stroke=%22%23262624%22 stroke-width=%22.8%22/%3E%3Cg transform=%22rotate(28)%22%3E%3Crect x=%22-7.6499999999999995%22 y=%22-1.2600000000000002%22 width=%2215.299999999999999%22 height=%222.5200000000000005%22 rx=%220.72%22 fill=%22%232a2a28%22/%3E%3Crect x=%22-7.6499999999999995%22 y=%220.18%22 width=%2215.299999999999999%22 height=%220.72%22 fill=%22%23ffffff2a%22/%3E%3C/g%3E%3Ccircle r=%229%22 fill=%22url(%23sS)%22/%3E%3C/g%3E%3Cg transform=%22translate(778 22)%22%3E%3Ccircle cx=%221.5%22 cy=%222.5%22 r=%2212.15%22 fill=%22url(%23sD)%22/%3E%3Ccircle r=%229%22 fill=%22url(%23sH)%22 stroke=%22%23262624%22 stroke-width=%22.8%22/%3E%3Cg transform=%22rotate(-51)%22%3E%3Crect x=%22-7.6499999999999995%22 y=%22-1.2600000000000002%22 width=%2215.299999999999999%22 height=%222.5200000000000005%22 rx=%220.72%22 fill=%22%232a2a28%22/%3E%3Crect x=%22-7.6499999999999995%22 y=%220.18%22 width=%2215.299999999999999%22 height=%220.72%22 fill=%22%23ffffff2a%22/%3E%3C/g%3E%3Ccircle r=%229%22 fill=%22url(%23sS)%22/%3E%3C/g%3E%3Cg transform=%22translate(22 478)%22%3E%3Ccircle cx=%221.5%22 cy=%222.5%22 r=%2212.15%22 fill=%22url(%23sD)%22/%3E%3Ccircle r=%229%22 fill=%22url(%23sH)%22 stroke=%22%23262624%22 stroke-width=%22.8%22/%3E%3Cg transform=%22rotate(77)%22%3E%3Crect x=%22-7.6499999999999995%22 y=%22-1.2600000000000002%22 width=%2215.299999999999999%22 height=%222.5200000000000005%22 rx=%220.72%22 fill=%22%232a2a28%22/%3E%3Crect x=%22-7.6499999999999995%22 y=%220.18%22 width=%2215.299999999999999%22 height=%220.72%22 fill=%22%23ffffff2a%22/%3E%3C/g%3E%3Ccircle r=%229%22 fill=%22url(%23sS)%22/%3E%3C/g%3E%3Cg transform=%22translate(778 478)%22%3E%3Ccircle cx=%221.5%22 cy=%222.5%22 r=%2212.15%22 fill=%22url(%23sD)%22/%3E%3Ccircle r=%229%22 fill=%22url(%23sH)%22 stroke=%22%23262624%22 stroke-width=%22.8%22/%3E%3Cg transform=%22rotate(4)%22%3E%3Crect x=%22-7.6499999999999995%22 y=%22-1.2600000000000002%22 width=%2215.299999999999999%22 height=%222.5200000000000005%22 rx=%220.72%22 fill=%22%232a2a28%22/%3E%3Crect x=%22-7.6499999999999995%22 y=%220.18%22 width=%2215.299999999999999%22 height=%220.72%22 fill=%22%23ffffff2a%22/%3E%3C/g%3E%3Ccircle r=%229%22 fill=%22url(%23sS)%22/%3E%3C/g%3E%3C/svg%3E"
+  },
+  "tile_off": {
+   "name": "tile_off.svg",
+   "type": "image/svg+xml",
+   "data": "data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 224 216%22 width=%22224%22 height=%22216%22%3E%3Cdefs%3E%3ClinearGradient id=%22fr%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%234a4b48%22/%3E%3Cstop offset=%22.12%22 stop-color=%22%23262725%22/%3E%3Cstop offset=%221%22 stop-color=%22%23111%22/%3E%3C/linearGradient%3E%3CradialGradient id=%22lit%22 cx=%2250%25%22 cy=%2250%25%22 r=%2270%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23ffd8c8%22/%3E%3Cstop offset=%22.45%22 stop-color=%22%23ff5a43%22/%3E%3Cstop offset=%221%22 stop-color=%22%238a140c%22/%3E%3C/radialGradient%3E%3ClinearGradient id=%22off%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%233c3a36%22/%3E%3Cstop offset=%221%22 stop-color=%22%231d1c1a%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22gl%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff%22 stop-opacity=%22.22%22/%3E%3Cstop offset=%22.45%22 stop-color=%22%23fff%22 stop-opacity=%22.03%22/%3E%3Cstop offset=%22.5%22 stop-color=%22%23fff%22 stop-opacity=%220%22/%3E%3C/linearGradient%3E%3Cfilter id=%22dif%22 x=%220%22 y=%220%22 width=%22100%25%22 height=%22100%25%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%221.6%22 numOctaves=%221%22 seed=%222%22/%3E%3CfeColorMatrix values=%220 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .12 0%22/%3E%3CfeComposite in2=%22SourceGraphic%22 operator=%22in%22/%3E%3C/filter%3E%3Cfilter id=%22sh%22 x=%22-10%25%22 y=%22-10%25%22 width=%22125%25%22 height=%22140%25%22%3E%3CfeGaussianBlur stdDeviation=%223%22/%3E%3CfeOffset dx=%222%22 dy=%225%22/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=%22linear%22 slope=%22.5%22/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id=%22bloom%22 x=%22-30%25%22 y=%22-30%25%22 width=%22160%25%22 height=%22160%25%22%3E%3CfeGaussianBlur stdDeviation=%226%22/%3E%3C/filter%3E%3C/defs%3E%3Crect x=%224%22 y=%223%22 width=%22216%22 height=%22208%22 rx=%226%22 filter=%22url(%23sh)%22/%3E%3Crect x=%224%22 y=%223%22 width=%22216%22 height=%22208%22 rx=%226%22 fill=%22url(%23fr)%22/%3E%3Crect x=%225%22 y=%224%22 width=%22214%22 height=%22206%22 rx=%225%22 fill=%22none%22 stroke=%22%23fff%22 stroke-opacity=%22.14%22/%3E%3Crect x=%2216%22 y=%2214%22 width=%22192%22 height=%22188%22 rx=%223%22 fill=%22url(%23off)%22/%3E%3Crect x=%2216%22 y=%2214%22 width=%22192%22 height=%22188%22 rx=%223%22 fill=%22%23000%22 filter=%22url(%23dif)%22/%3E%3Crect x=%2216%22 y=%2214%22 width=%22192%22 height=%22188%22 rx=%223%22 fill=%22url(%23gl)%22/%3E%3Crect x=%2216%22 y=%2214%22 width=%22192%22 height=%22188%22 rx=%223%22 fill=%22none%22 stroke=%22%23000%22 stroke-opacity=%22.7%22 stroke-width=%222.5%22/%3E%3Cpath d=%22M18 200.5 H206%22 stroke=%22%23fff%22 stroke-opacity=%22.08%22/%3E%3C/svg%3E"
+  },
+  "tile_red": {
+   "name": "tile_red.svg",
+   "type": "image/svg+xml",
+   "data": "data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 224 216%22 width=%22224%22 height=%22216%22%3E%3Cdefs%3E%3ClinearGradient id=%22fr%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%234a4b48%22/%3E%3Cstop offset=%22.12%22 stop-color=%22%23262725%22/%3E%3Cstop offset=%221%22 stop-color=%22%23111%22/%3E%3C/linearGradient%3E%3CradialGradient id=%22lit%22 cx=%2250%25%22 cy=%2250%25%22 r=%2270%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23ffd8c8%22/%3E%3Cstop offset=%22.45%22 stop-color=%22%23ff5a43%22/%3E%3Cstop offset=%221%22 stop-color=%22%238a140c%22/%3E%3C/radialGradient%3E%3ClinearGradient id=%22off%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%233c3a36%22/%3E%3Cstop offset=%221%22 stop-color=%22%231d1c1a%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22gl%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff%22 stop-opacity=%22.22%22/%3E%3Cstop offset=%22.45%22 stop-color=%22%23fff%22 stop-opacity=%22.03%22/%3E%3Cstop offset=%22.5%22 stop-color=%22%23fff%22 stop-opacity=%220%22/%3E%3C/linearGradient%3E%3Cfilter id=%22dif%22 x=%220%22 y=%220%22 width=%22100%25%22 height=%22100%25%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%221.6%22 numOctaves=%221%22 seed=%222%22/%3E%3CfeColorMatrix values=%220 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .12 0%22/%3E%3CfeComposite in2=%22SourceGraphic%22 operator=%22in%22/%3E%3C/filter%3E%3Cfilter id=%22sh%22 x=%22-10%25%22 y=%22-10%25%22 width=%22125%25%22 height=%22140%25%22%3E%3CfeGaussianBlur stdDeviation=%223%22/%3E%3CfeOffset dx=%222%22 dy=%225%22/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=%22linear%22 slope=%22.5%22/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id=%22bloom%22 x=%22-30%25%22 y=%22-30%25%22 width=%22160%25%22 height=%22160%25%22%3E%3CfeGaussianBlur stdDeviation=%226%22/%3E%3C/filter%3E%3C/defs%3E%3Crect x=%224%22 y=%223%22 width=%22216%22 height=%22208%22 rx=%226%22 filter=%22url(%23sh)%22/%3E%3Crect x=%224%22 y=%223%22 width=%22216%22 height=%22208%22 rx=%226%22 fill=%22url(%23fr)%22/%3E%3Crect x=%225%22 y=%224%22 width=%22214%22 height=%22206%22 rx=%225%22 fill=%22none%22 stroke=%22%23fff%22 stroke-opacity=%22.14%22/%3E%3Crect x=%2216%22 y=%2214%22 width=%22192%22 height=%22188%22 rx=%223%22 fill=%22%23ff5a43%22 opacity=%22.55%22 filter=%22url(%23bloom)%22/%3E%3Crect x=%2216%22 y=%2214%22 width=%22192%22 height=%22188%22 rx=%223%22 fill=%22url(%23lit)%22/%3E%3Crect x=%2216%22 y=%2214%22 width=%22192%22 height=%22188%22 rx=%223%22 fill=%22%23000%22 filter=%22url(%23dif)%22/%3E%3Crect x=%2216%22 y=%2214%22 width=%22192%22 height=%22188%22 rx=%223%22 fill=%22url(%23gl)%22/%3E%3Crect x=%2216%22 y=%2214%22 width=%22192%22 height=%22188%22 rx=%223%22 fill=%22none%22 stroke=%22%23000%22 stroke-opacity=%22.7%22 stroke-width=%222.5%22/%3E%3Cpath d=%22M18 200.5 H206%22 stroke=%22%23fff%22 stroke-opacity=%22.08%22/%3E%3C/svg%3E"
+  },
+  "tile_amber": {
+   "name": "tile_amber.svg",
+   "type": "image/svg+xml",
+   "data": "data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 224 216%22 width=%22224%22 height=%22216%22%3E%3Cdefs%3E%3ClinearGradient id=%22fr%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%234a4b48%22/%3E%3Cstop offset=%22.12%22 stop-color=%22%23262725%22/%3E%3Cstop offset=%221%22 stop-color=%22%23111%22/%3E%3C/linearGradient%3E%3CradialGradient id=%22lit%22 cx=%2250%25%22 cy=%2250%25%22 r=%2270%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff2c9%22/%3E%3Cstop offset=%22.45%22 stop-color=%22%23ffb52e%22/%3E%3Cstop offset=%221%22 stop-color=%22%238a5205%22/%3E%3C/radialGradient%3E%3ClinearGradient id=%22off%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%233c3a36%22/%3E%3Cstop offset=%221%22 stop-color=%22%231d1c1a%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22gl%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff%22 stop-opacity=%22.22%22/%3E%3Cstop offset=%22.45%22 stop-color=%22%23fff%22 stop-opacity=%22.03%22/%3E%3Cstop offset=%22.5%22 stop-color=%22%23fff%22 stop-opacity=%220%22/%3E%3C/linearGradient%3E%3Cfilter id=%22dif%22 x=%220%22 y=%220%22 width=%22100%25%22 height=%22100%25%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%221.6%22 numOctaves=%221%22 seed=%222%22/%3E%3CfeColorMatrix values=%220 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .12 0%22/%3E%3CfeComposite in2=%22SourceGraphic%22 operator=%22in%22/%3E%3C/filter%3E%3Cfilter id=%22sh%22 x=%22-10%25%22 y=%22-10%25%22 width=%22125%25%22 height=%22140%25%22%3E%3CfeGaussianBlur stdDeviation=%223%22/%3E%3CfeOffset dx=%222%22 dy=%225%22/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=%22linear%22 slope=%22.5%22/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id=%22bloom%22 x=%22-30%25%22 y=%22-30%25%22 width=%22160%25%22 height=%22160%25%22%3E%3CfeGaussianBlur stdDeviation=%226%22/%3E%3C/filter%3E%3C/defs%3E%3Crect x=%224%22 y=%223%22 width=%22216%22 height=%22208%22 rx=%226%22 filter=%22url(%23sh)%22/%3E%3Crect x=%224%22 y=%223%22 width=%22216%22 height=%22208%22 rx=%226%22 fill=%22url(%23fr)%22/%3E%3Crect x=%225%22 y=%224%22 width=%22214%22 height=%22206%22 rx=%225%22 fill=%22none%22 stroke=%22%23fff%22 stroke-opacity=%22.14%22/%3E%3Crect x=%2216%22 y=%2214%22 width=%22192%22 height=%22188%22 rx=%223%22 fill=%22%23ffb52e%22 opacity=%22.55%22 filter=%22url(%23bloom)%22/%3E%3Crect x=%2216%22 y=%2214%22 width=%22192%22 height=%22188%22 rx=%223%22 fill=%22url(%23lit)%22/%3E%3Crect x=%2216%22 y=%2214%22 width=%22192%22 height=%22188%22 rx=%223%22 fill=%22%23000%22 filter=%22url(%23dif)%22/%3E%3Crect x=%2216%22 y=%2214%22 width=%22192%22 height=%22188%22 rx=%223%22 fill=%22url(%23gl)%22/%3E%3Crect x=%2216%22 y=%2214%22 width=%22192%22 height=%22188%22 rx=%223%22 fill=%22none%22 stroke=%22%23000%22 stroke-opacity=%22.7%22 stroke-width=%222.5%22/%3E%3Cpath d=%22M18 200.5 H206%22 stroke=%22%23fff%22 stroke-opacity=%22.08%22/%3E%3C/svg%3E"
+  },
+  "lamp_green_off": {
+   "name": "lamp_green_off.svg",
+   "type": "image/svg+xml",
+   "data": "data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 160 160%22 width=%22160%22 height=%22160%22%3E%3Cdefs%3E%3CradialGradient id=%22lens%22 cx=%2250%25%22 cy=%2250%25%22 r=%2250%25%22%3E%3Cstop offset=%220%22 stop-color=%22%230b3a12%22/%3E%3Cstop offset=%22.7%22 stop-color=%22%2305200a%22/%3E%3Cstop offset=%221%22 stop-color=%22%23000%22/%3E%3C/radialGradient%3E%3CradialGradient id=%22halo%22%3E%3Cstop offset=%22.4%22 stop-color=%22%2322ff55%22 stop-opacity=%22.55%22/%3E%3Cstop offset=%22.7%22 stop-color=%22%2322ff55%22 stop-opacity=%22.18%22/%3E%3Cstop offset=%221%22 stop-color=%22%2322ff55%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3ClinearGradient id=%22bz%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23f4f4ef%22/%3E%3Cstop offset=%22.35%22 stop-color=%22%238e8e89%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%23d9d9d3%22/%3E%3Cstop offset=%221%22 stop-color=%22%233d3d3a%22/%3E%3C/linearGradient%3E%3Cfilter id=%22sh%22 x=%22-20%25%22 y=%22-20%25%22 width=%22150%25%22 height=%22150%25%22%3E%3CfeGaussianBlur stdDeviation=%223%22/%3E%3CfeOffset dx=%222%22 dy=%225%22/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=%22linear%22 slope=%22.55%22/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id=%22bl%22%3E%3CfeGaussianBlur stdDeviation=%222%22/%3E%3C/filter%3E%3C/defs%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2249%22 filter=%22url(%23sh)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2249%22 fill=%22url(%23bz)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2249%22 fill=%22none%22 stroke=%22%231c1c1a%22 stroke-width=%222.5%22 stroke-dasharray=%222 2.2%22 opacity=%22.55%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2239%22 fill=%22%231a1a19%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2237%22 fill=%22url(%23bz)%22 transform=%22rotate(180 80 80)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2234%22 fill=%22url(%23lens)%22/%3E%3Cpath d=%22M80 68.1 L80 46 L88.36 48.8 Z%22 fill=%22%23fff%22 opacity=%220.04%22/%3E%3Cline x1=%2280%22 y1=%2268.1%22 x2=%2280%22 y2=%2246%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M85.95 69.69 L97 50.56 L102.84 57.16 Z%22 fill=%22%23fff%22 opacity=%220.09%22/%3E%3Cline x1=%2285.95%22 y1=%2269.69%22 x2=%2297%22 y2=%2250.56%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M90.31 74.05 L109.44 63 L111.2 71.64 Z%22 fill=%22%23fff%22 opacity=%220.14%22/%3E%3Cline x1=%2290.31%22 y1=%2274.05%22 x2=%22109.44%22 y2=%2263%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M91.9 80 L114 80 L111.2 88.36 Z%22 fill=%22%23fff%22 opacity=%220.04%22/%3E%3Cline x1=%2291.9%22 y1=%2280%22 x2=%22114%22 y2=%2280%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M90.31 85.95 L109.44 97 L102.84 102.84 Z%22 fill=%22%23fff%22 opacity=%220.09%22/%3E%3Cline x1=%2290.31%22 y1=%2285.95%22 x2=%22109.44%22 y2=%2297%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M85.95 90.31 L97 109.44 L88.36 111.2 Z%22 fill=%22%23fff%22 opacity=%220.14%22/%3E%3Cline x1=%2285.95%22 y1=%2290.31%22 x2=%2297%22 y2=%22109.44%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M80 91.9 L80 114 L71.64 111.2 Z%22 fill=%22%23fff%22 opacity=%220.04%22/%3E%3Cline x1=%2280%22 y1=%2291.9%22 x2=%2280%22 y2=%22114%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M74.05 90.31 L63 109.44 L57.16 102.84 Z%22 fill=%22%23fff%22 opacity=%220.09%22/%3E%3Cline x1=%2274.05%22 y1=%2290.31%22 x2=%2263%22 y2=%22109.44%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M69.69 85.95 L50.56 97 L48.8 88.36 Z%22 fill=%22%23fff%22 opacity=%220.14%22/%3E%3Cline x1=%2269.69%22 y1=%2285.95%22 x2=%2250.56%22 y2=%2297%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M68.1 80 L46 80 L48.8 71.64 Z%22 fill=%22%23fff%22 opacity=%220.04%22/%3E%3Cline x1=%2268.1%22 y1=%2280%22 x2=%2246%22 y2=%2280%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M69.69 74.05 L50.56 63 L57.16 57.16 Z%22 fill=%22%23fff%22 opacity=%220.09%22/%3E%3Cline x1=%2269.69%22 y1=%2274.05%22 x2=%2250.56%22 y2=%2263%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M74.05 69.69 L63 50.56 L71.64 48.8 Z%22 fill=%22%23fff%22 opacity=%220.14%22/%3E%3Cline x1=%2274.05%22 y1=%2269.69%22 x2=%2263%22 y2=%2250.56%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpolygon points=%2283.08,68.51 88.41,71.59 91.49,76.92 91.49,83.08 88.41,88.41 83.08,91.49 76.92,91.49 71.59,88.41 68.51,83.08 68.51,76.92 71.59,71.59 76.92,68.51%22 fill=%22%23fff%22 opacity=%220.06%22/%3E%3Cellipse cx=%2269%22 cy=%2266%22 rx=%2211%22 ry=%226%22 transform=%22rotate(-35 69 66)%22 fill=%22%23fff%22 opacity=%220.45%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2234%22 fill=%22none%22 stroke=%22%23000%22 stroke-opacity=%22.5%22 stroke-width=%221.5%22/%3E%3C/svg%3E"
+  },
+  "lamp_green_on": {
+   "name": "lamp_green_on.svg",
+   "type": "image/svg+xml",
+   "data": "data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 160 160%22 width=%22160%22 height=%22160%22%3E%3Cdefs%3E%3CradialGradient id=%22lens%22 cx=%2250%25%22 cy=%2250%25%22 r=%2250%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23efffea%22/%3E%3Cstop offset=%22.35%22 stop-color=%22%234cff6a%22/%3E%3Cstop offset=%22.85%22 stop-color=%22%234cff6a%22/%3E%3Cstop offset=%221%22 stop-color=%22%230b3a12%22/%3E%3C/radialGradient%3E%3CradialGradient id=%22halo%22%3E%3Cstop offset=%22.4%22 stop-color=%22%2322ff55%22 stop-opacity=%22.55%22/%3E%3Cstop offset=%22.7%22 stop-color=%22%2322ff55%22 stop-opacity=%22.18%22/%3E%3Cstop offset=%221%22 stop-color=%22%2322ff55%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3ClinearGradient id=%22bz%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23f4f4ef%22/%3E%3Cstop offset=%22.35%22 stop-color=%22%238e8e89%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%23d9d9d3%22/%3E%3Cstop offset=%221%22 stop-color=%22%233d3d3a%22/%3E%3C/linearGradient%3E%3Cfilter id=%22sh%22 x=%22-20%25%22 y=%22-20%25%22 width=%22150%25%22 height=%22150%25%22%3E%3CfeGaussianBlur stdDeviation=%223%22/%3E%3CfeOffset dx=%222%22 dy=%225%22/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=%22linear%22 slope=%22.55%22/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id=%22bl%22%3E%3CfeGaussianBlur stdDeviation=%222%22/%3E%3C/filter%3E%3C/defs%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2278%22 fill=%22url(%23halo)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2249%22 filter=%22url(%23sh)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2249%22 fill=%22url(%23bz)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2249%22 fill=%22none%22 stroke=%22%231c1c1a%22 stroke-width=%222.5%22 stroke-dasharray=%222 2.2%22 opacity=%22.55%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2239%22 fill=%22%231a1a19%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2237%22 fill=%22url(%23bz)%22 transform=%22rotate(180 80 80)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2234%22 fill=%22url(%23lens)%22/%3E%3Cpath d=%22M80 68.1 L80 46 L88.36 48.8 Z%22 fill=%22%23fff%22 opacity=%220.06%22/%3E%3Cline x1=%2280%22 y1=%2268.1%22 x2=%2280%22 y2=%2246%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M85.95 69.69 L97 50.56 L102.84 57.16 Z%22 fill=%22%23fff%22 opacity=%220.11%22/%3E%3Cline x1=%2285.95%22 y1=%2269.69%22 x2=%2297%22 y2=%2250.56%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M90.31 74.05 L109.44 63 L111.2 71.64 Z%22 fill=%22%23fff%22 opacity=%220.16%22/%3E%3Cline x1=%2290.31%22 y1=%2274.05%22 x2=%22109.44%22 y2=%2263%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M91.9 80 L114 80 L111.2 88.36 Z%22 fill=%22%23fff%22 opacity=%220.06%22/%3E%3Cline x1=%2291.9%22 y1=%2280%22 x2=%22114%22 y2=%2280%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M90.31 85.95 L109.44 97 L102.84 102.84 Z%22 fill=%22%23fff%22 opacity=%220.11%22/%3E%3Cline x1=%2290.31%22 y1=%2285.95%22 x2=%22109.44%22 y2=%2297%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M85.95 90.31 L97 109.44 L88.36 111.2 Z%22 fill=%22%23fff%22 opacity=%220.16%22/%3E%3Cline x1=%2285.95%22 y1=%2290.31%22 x2=%2297%22 y2=%22109.44%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M80 91.9 L80 114 L71.64 111.2 Z%22 fill=%22%23fff%22 opacity=%220.06%22/%3E%3Cline x1=%2280%22 y1=%2291.9%22 x2=%2280%22 y2=%22114%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M74.05 90.31 L63 109.44 L57.16 102.84 Z%22 fill=%22%23fff%22 opacity=%220.11%22/%3E%3Cline x1=%2274.05%22 y1=%2290.31%22 x2=%2263%22 y2=%22109.44%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M69.69 85.95 L50.56 97 L48.8 88.36 Z%22 fill=%22%23fff%22 opacity=%220.16%22/%3E%3Cline x1=%2269.69%22 y1=%2285.95%22 x2=%2250.56%22 y2=%2297%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M68.1 80 L46 80 L48.8 71.64 Z%22 fill=%22%23fff%22 opacity=%220.06%22/%3E%3Cline x1=%2268.1%22 y1=%2280%22 x2=%2246%22 y2=%2280%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M69.69 74.05 L50.56 63 L57.16 57.16 Z%22 fill=%22%23fff%22 opacity=%220.11%22/%3E%3Cline x1=%2269.69%22 y1=%2274.05%22 x2=%2250.56%22 y2=%2263%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M74.05 69.69 L63 50.56 L71.64 48.8 Z%22 fill=%22%23fff%22 opacity=%220.16%22/%3E%3Cline x1=%2274.05%22 y1=%2269.69%22 x2=%2263%22 y2=%2250.56%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpolygon points=%2283.08,68.51 88.41,71.59 91.49,76.92 91.49,83.08 88.41,88.41 83.08,91.49 76.92,91.49 71.59,88.41 68.51,83.08 68.51,76.92 71.59,71.59 76.92,68.51%22 fill=%22%23fff%22 opacity=%220.25%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2215.3%22 fill=%22%23efffea%22 opacity=%22.7%22 filter=%22url(%23bl)%22/%3E%3Cellipse cx=%2269%22 cy=%2266%22 rx=%2211%22 ry=%226%22 transform=%22rotate(-35 69 66)%22 fill=%22%23fff%22 opacity=%220.75%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2234%22 fill=%22none%22 stroke=%22%23000%22 stroke-opacity=%22.5%22 stroke-width=%221.5%22/%3E%3C/svg%3E"
+  },
+  "lamp_red_off": {
+   "name": "lamp_red_off.svg",
+   "type": "image/svg+xml",
+   "data": "data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 160 160%22 width=%22160%22 height=%22160%22%3E%3Cdefs%3E%3CradialGradient id=%22lens%22 cx=%2250%25%22 cy=%2250%25%22 r=%2250%25%22%3E%3Cstop offset=%220%22 stop-color=%22%234a0806%22/%3E%3Cstop offset=%22.7%22 stop-color=%22%232a0504%22/%3E%3Cstop offset=%221%22 stop-color=%22%23000%22/%3E%3C/radialGradient%3E%3CradialGradient id=%22halo%22%3E%3Cstop offset=%22.4%22 stop-color=%22%23ff2a10%22 stop-opacity=%22.55%22/%3E%3Cstop offset=%22.7%22 stop-color=%22%23ff2a10%22 stop-opacity=%22.18%22/%3E%3Cstop offset=%221%22 stop-color=%22%23ff2a10%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3ClinearGradient id=%22bz%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23f4f4ef%22/%3E%3Cstop offset=%22.35%22 stop-color=%22%238e8e89%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%23d9d9d3%22/%3E%3Cstop offset=%221%22 stop-color=%22%233d3d3a%22/%3E%3C/linearGradient%3E%3Cfilter id=%22sh%22 x=%22-20%25%22 y=%22-20%25%22 width=%22150%25%22 height=%22150%25%22%3E%3CfeGaussianBlur stdDeviation=%223%22/%3E%3CfeOffset dx=%222%22 dy=%225%22/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=%22linear%22 slope=%22.55%22/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id=%22bl%22%3E%3CfeGaussianBlur stdDeviation=%222%22/%3E%3C/filter%3E%3C/defs%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2249%22 filter=%22url(%23sh)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2249%22 fill=%22url(%23bz)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2249%22 fill=%22none%22 stroke=%22%231c1c1a%22 stroke-width=%222.5%22 stroke-dasharray=%222 2.2%22 opacity=%22.55%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2239%22 fill=%22%231a1a19%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2237%22 fill=%22url(%23bz)%22 transform=%22rotate(180 80 80)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2234%22 fill=%22url(%23lens)%22/%3E%3Cpath d=%22M80 68.1 L80 46 L88.36 48.8 Z%22 fill=%22%23fff%22 opacity=%220.04%22/%3E%3Cline x1=%2280%22 y1=%2268.1%22 x2=%2280%22 y2=%2246%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M85.95 69.69 L97 50.56 L102.84 57.16 Z%22 fill=%22%23fff%22 opacity=%220.09%22/%3E%3Cline x1=%2285.95%22 y1=%2269.69%22 x2=%2297%22 y2=%2250.56%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M90.31 74.05 L109.44 63 L111.2 71.64 Z%22 fill=%22%23fff%22 opacity=%220.14%22/%3E%3Cline x1=%2290.31%22 y1=%2274.05%22 x2=%22109.44%22 y2=%2263%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M91.9 80 L114 80 L111.2 88.36 Z%22 fill=%22%23fff%22 opacity=%220.04%22/%3E%3Cline x1=%2291.9%22 y1=%2280%22 x2=%22114%22 y2=%2280%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M90.31 85.95 L109.44 97 L102.84 102.84 Z%22 fill=%22%23fff%22 opacity=%220.09%22/%3E%3Cline x1=%2290.31%22 y1=%2285.95%22 x2=%22109.44%22 y2=%2297%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M85.95 90.31 L97 109.44 L88.36 111.2 Z%22 fill=%22%23fff%22 opacity=%220.14%22/%3E%3Cline x1=%2285.95%22 y1=%2290.31%22 x2=%2297%22 y2=%22109.44%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M80 91.9 L80 114 L71.64 111.2 Z%22 fill=%22%23fff%22 opacity=%220.04%22/%3E%3Cline x1=%2280%22 y1=%2291.9%22 x2=%2280%22 y2=%22114%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M74.05 90.31 L63 109.44 L57.16 102.84 Z%22 fill=%22%23fff%22 opacity=%220.09%22/%3E%3Cline x1=%2274.05%22 y1=%2290.31%22 x2=%2263%22 y2=%22109.44%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M69.69 85.95 L50.56 97 L48.8 88.36 Z%22 fill=%22%23fff%22 opacity=%220.14%22/%3E%3Cline x1=%2269.69%22 y1=%2285.95%22 x2=%2250.56%22 y2=%2297%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M68.1 80 L46 80 L48.8 71.64 Z%22 fill=%22%23fff%22 opacity=%220.04%22/%3E%3Cline x1=%2268.1%22 y1=%2280%22 x2=%2246%22 y2=%2280%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M69.69 74.05 L50.56 63 L57.16 57.16 Z%22 fill=%22%23fff%22 opacity=%220.09%22/%3E%3Cline x1=%2269.69%22 y1=%2274.05%22 x2=%2250.56%22 y2=%2263%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M74.05 69.69 L63 50.56 L71.64 48.8 Z%22 fill=%22%23fff%22 opacity=%220.14%22/%3E%3Cline x1=%2274.05%22 y1=%2269.69%22 x2=%2263%22 y2=%2250.56%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpolygon points=%2283.08,68.51 88.41,71.59 91.49,76.92 91.49,83.08 88.41,88.41 83.08,91.49 76.92,91.49 71.59,88.41 68.51,83.08 68.51,76.92 71.59,71.59 76.92,68.51%22 fill=%22%23fff%22 opacity=%220.06%22/%3E%3Cellipse cx=%2269%22 cy=%2266%22 rx=%2211%22 ry=%226%22 transform=%22rotate(-35 69 66)%22 fill=%22%23fff%22 opacity=%220.45%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2234%22 fill=%22none%22 stroke=%22%23000%22 stroke-opacity=%22.5%22 stroke-width=%221.5%22/%3E%3C/svg%3E"
+  },
+  "lamp_red_on": {
+   "name": "lamp_red_on.svg",
+   "type": "image/svg+xml",
+   "data": "data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 160 160%22 width=%22160%22 height=%22160%22%3E%3Cdefs%3E%3CradialGradient id=%22lens%22 cx=%2250%25%22 cy=%2250%25%22 r=%2250%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff1d6%22/%3E%3Cstop offset=%22.35%22 stop-color=%22%23ff3b2a%22/%3E%3Cstop offset=%22.85%22 stop-color=%22%23ff3b2a%22/%3E%3Cstop offset=%221%22 stop-color=%22%234a0806%22/%3E%3C/radialGradient%3E%3CradialGradient id=%22halo%22%3E%3Cstop offset=%22.4%22 stop-color=%22%23ff2a10%22 stop-opacity=%22.55%22/%3E%3Cstop offset=%22.7%22 stop-color=%22%23ff2a10%22 stop-opacity=%22.18%22/%3E%3Cstop offset=%221%22 stop-color=%22%23ff2a10%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3ClinearGradient id=%22bz%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23f4f4ef%22/%3E%3Cstop offset=%22.35%22 stop-color=%22%238e8e89%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%23d9d9d3%22/%3E%3Cstop offset=%221%22 stop-color=%22%233d3d3a%22/%3E%3C/linearGradient%3E%3Cfilter id=%22sh%22 x=%22-20%25%22 y=%22-20%25%22 width=%22150%25%22 height=%22150%25%22%3E%3CfeGaussianBlur stdDeviation=%223%22/%3E%3CfeOffset dx=%222%22 dy=%225%22/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=%22linear%22 slope=%22.55%22/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id=%22bl%22%3E%3CfeGaussianBlur stdDeviation=%222%22/%3E%3C/filter%3E%3C/defs%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2278%22 fill=%22url(%23halo)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2249%22 filter=%22url(%23sh)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2249%22 fill=%22url(%23bz)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2249%22 fill=%22none%22 stroke=%22%231c1c1a%22 stroke-width=%222.5%22 stroke-dasharray=%222 2.2%22 opacity=%22.55%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2239%22 fill=%22%231a1a19%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2237%22 fill=%22url(%23bz)%22 transform=%22rotate(180 80 80)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2234%22 fill=%22url(%23lens)%22/%3E%3Cpath d=%22M80 68.1 L80 46 L88.36 48.8 Z%22 fill=%22%23fff%22 opacity=%220.06%22/%3E%3Cline x1=%2280%22 y1=%2268.1%22 x2=%2280%22 y2=%2246%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M85.95 69.69 L97 50.56 L102.84 57.16 Z%22 fill=%22%23fff%22 opacity=%220.11%22/%3E%3Cline x1=%2285.95%22 y1=%2269.69%22 x2=%2297%22 y2=%2250.56%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M90.31 74.05 L109.44 63 L111.2 71.64 Z%22 fill=%22%23fff%22 opacity=%220.16%22/%3E%3Cline x1=%2290.31%22 y1=%2274.05%22 x2=%22109.44%22 y2=%2263%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M91.9 80 L114 80 L111.2 88.36 Z%22 fill=%22%23fff%22 opacity=%220.06%22/%3E%3Cline x1=%2291.9%22 y1=%2280%22 x2=%22114%22 y2=%2280%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M90.31 85.95 L109.44 97 L102.84 102.84 Z%22 fill=%22%23fff%22 opacity=%220.11%22/%3E%3Cline x1=%2290.31%22 y1=%2285.95%22 x2=%22109.44%22 y2=%2297%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M85.95 90.31 L97 109.44 L88.36 111.2 Z%22 fill=%22%23fff%22 opacity=%220.16%22/%3E%3Cline x1=%2285.95%22 y1=%2290.31%22 x2=%2297%22 y2=%22109.44%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M80 91.9 L80 114 L71.64 111.2 Z%22 fill=%22%23fff%22 opacity=%220.06%22/%3E%3Cline x1=%2280%22 y1=%2291.9%22 x2=%2280%22 y2=%22114%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M74.05 90.31 L63 109.44 L57.16 102.84 Z%22 fill=%22%23fff%22 opacity=%220.11%22/%3E%3Cline x1=%2274.05%22 y1=%2290.31%22 x2=%2263%22 y2=%22109.44%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M69.69 85.95 L50.56 97 L48.8 88.36 Z%22 fill=%22%23fff%22 opacity=%220.16%22/%3E%3Cline x1=%2269.69%22 y1=%2285.95%22 x2=%2250.56%22 y2=%2297%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M68.1 80 L46 80 L48.8 71.64 Z%22 fill=%22%23fff%22 opacity=%220.06%22/%3E%3Cline x1=%2268.1%22 y1=%2280%22 x2=%2246%22 y2=%2280%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M69.69 74.05 L50.56 63 L57.16 57.16 Z%22 fill=%22%23fff%22 opacity=%220.11%22/%3E%3Cline x1=%2269.69%22 y1=%2274.05%22 x2=%2250.56%22 y2=%2263%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M74.05 69.69 L63 50.56 L71.64 48.8 Z%22 fill=%22%23fff%22 opacity=%220.16%22/%3E%3Cline x1=%2274.05%22 y1=%2269.69%22 x2=%2263%22 y2=%2250.56%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpolygon points=%2283.08,68.51 88.41,71.59 91.49,76.92 91.49,83.08 88.41,88.41 83.08,91.49 76.92,91.49 71.59,88.41 68.51,83.08 68.51,76.92 71.59,71.59 76.92,68.51%22 fill=%22%23fff%22 opacity=%220.25%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2215.3%22 fill=%22%23fff1d6%22 opacity=%22.7%22 filter=%22url(%23bl)%22/%3E%3Cellipse cx=%2269%22 cy=%2266%22 rx=%2211%22 ry=%226%22 transform=%22rotate(-35 69 66)%22 fill=%22%23fff%22 opacity=%220.75%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2234%22 fill=%22none%22 stroke=%22%23000%22 stroke-opacity=%22.5%22 stroke-width=%221.5%22/%3E%3C/svg%3E"
+  },
+  "lamp_amber_off": {
+   "name": "lamp_amber_off.svg",
+   "type": "image/svg+xml",
+   "data": "data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 160 160%22 width=%22160%22 height=%22160%22%3E%3Cdefs%3E%3CradialGradient id=%22lens%22 cx=%2250%25%22 cy=%2250%25%22 r=%2250%25%22%3E%3Cstop offset=%220%22 stop-color=%22%235a3204%22/%3E%3Cstop offset=%22.7%22 stop-color=%22%232c1903%22/%3E%3Cstop offset=%221%22 stop-color=%22%23000%22/%3E%3C/radialGradient%3E%3CradialGradient id=%22halo%22%3E%3Cstop offset=%22.4%22 stop-color=%22%23ff9a00%22 stop-opacity=%22.55%22/%3E%3Cstop offset=%22.7%22 stop-color=%22%23ff9a00%22 stop-opacity=%22.18%22/%3E%3Cstop offset=%221%22 stop-color=%22%23ff9a00%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3ClinearGradient id=%22bz%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23f4f4ef%22/%3E%3Cstop offset=%22.35%22 stop-color=%22%238e8e89%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%23d9d9d3%22/%3E%3Cstop offset=%221%22 stop-color=%22%233d3d3a%22/%3E%3C/linearGradient%3E%3Cfilter id=%22sh%22 x=%22-20%25%22 y=%22-20%25%22 width=%22150%25%22 height=%22150%25%22%3E%3CfeGaussianBlur stdDeviation=%223%22/%3E%3CfeOffset dx=%222%22 dy=%225%22/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=%22linear%22 slope=%22.55%22/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id=%22bl%22%3E%3CfeGaussianBlur stdDeviation=%222%22/%3E%3C/filter%3E%3C/defs%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2249%22 filter=%22url(%23sh)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2249%22 fill=%22url(%23bz)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2249%22 fill=%22none%22 stroke=%22%231c1c1a%22 stroke-width=%222.5%22 stroke-dasharray=%222 2.2%22 opacity=%22.55%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2239%22 fill=%22%231a1a19%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2237%22 fill=%22url(%23bz)%22 transform=%22rotate(180 80 80)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2234%22 fill=%22url(%23lens)%22/%3E%3Cpath d=%22M80 68.1 L80 46 L88.36 48.8 Z%22 fill=%22%23fff%22 opacity=%220.04%22/%3E%3Cline x1=%2280%22 y1=%2268.1%22 x2=%2280%22 y2=%2246%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M85.95 69.69 L97 50.56 L102.84 57.16 Z%22 fill=%22%23fff%22 opacity=%220.09%22/%3E%3Cline x1=%2285.95%22 y1=%2269.69%22 x2=%2297%22 y2=%2250.56%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M90.31 74.05 L109.44 63 L111.2 71.64 Z%22 fill=%22%23fff%22 opacity=%220.14%22/%3E%3Cline x1=%2290.31%22 y1=%2274.05%22 x2=%22109.44%22 y2=%2263%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M91.9 80 L114 80 L111.2 88.36 Z%22 fill=%22%23fff%22 opacity=%220.04%22/%3E%3Cline x1=%2291.9%22 y1=%2280%22 x2=%22114%22 y2=%2280%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M90.31 85.95 L109.44 97 L102.84 102.84 Z%22 fill=%22%23fff%22 opacity=%220.09%22/%3E%3Cline x1=%2290.31%22 y1=%2285.95%22 x2=%22109.44%22 y2=%2297%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M85.95 90.31 L97 109.44 L88.36 111.2 Z%22 fill=%22%23fff%22 opacity=%220.14%22/%3E%3Cline x1=%2285.95%22 y1=%2290.31%22 x2=%2297%22 y2=%22109.44%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M80 91.9 L80 114 L71.64 111.2 Z%22 fill=%22%23fff%22 opacity=%220.04%22/%3E%3Cline x1=%2280%22 y1=%2291.9%22 x2=%2280%22 y2=%22114%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M74.05 90.31 L63 109.44 L57.16 102.84 Z%22 fill=%22%23fff%22 opacity=%220.09%22/%3E%3Cline x1=%2274.05%22 y1=%2290.31%22 x2=%2263%22 y2=%22109.44%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M69.69 85.95 L50.56 97 L48.8 88.36 Z%22 fill=%22%23fff%22 opacity=%220.14%22/%3E%3Cline x1=%2269.69%22 y1=%2285.95%22 x2=%2250.56%22 y2=%2297%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M68.1 80 L46 80 L48.8 71.64 Z%22 fill=%22%23fff%22 opacity=%220.04%22/%3E%3Cline x1=%2268.1%22 y1=%2280%22 x2=%2246%22 y2=%2280%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M69.69 74.05 L50.56 63 L57.16 57.16 Z%22 fill=%22%23fff%22 opacity=%220.09%22/%3E%3Cline x1=%2269.69%22 y1=%2274.05%22 x2=%2250.56%22 y2=%2263%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M74.05 69.69 L63 50.56 L71.64 48.8 Z%22 fill=%22%23fff%22 opacity=%220.14%22/%3E%3Cline x1=%2274.05%22 y1=%2269.69%22 x2=%2263%22 y2=%2250.56%22 stroke=%22%23000%22 stroke-opacity=%220.35%22 stroke-width=%22.8%22/%3E%3Cpolygon points=%2283.08,68.51 88.41,71.59 91.49,76.92 91.49,83.08 88.41,88.41 83.08,91.49 76.92,91.49 71.59,88.41 68.51,83.08 68.51,76.92 71.59,71.59 76.92,68.51%22 fill=%22%23fff%22 opacity=%220.06%22/%3E%3Cellipse cx=%2269%22 cy=%2266%22 rx=%2211%22 ry=%226%22 transform=%22rotate(-35 69 66)%22 fill=%22%23fff%22 opacity=%220.45%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2234%22 fill=%22none%22 stroke=%22%23000%22 stroke-opacity=%22.5%22 stroke-width=%221.5%22/%3E%3C/svg%3E"
+  },
+  "lamp_amber_on": {
+   "name": "lamp_amber_on.svg",
+   "type": "image/svg+xml",
+   "data": "data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 160 160%22 width=%22160%22 height=%22160%22%3E%3Cdefs%3E%3CradialGradient id=%22lens%22 cx=%2250%25%22 cy=%2250%25%22 r=%2250%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23fffbe6%22/%3E%3Cstop offset=%22.35%22 stop-color=%22%23ffb21f%22/%3E%3Cstop offset=%22.85%22 stop-color=%22%23ffb21f%22/%3E%3Cstop offset=%221%22 stop-color=%22%235a3204%22/%3E%3C/radialGradient%3E%3CradialGradient id=%22halo%22%3E%3Cstop offset=%22.4%22 stop-color=%22%23ff9a00%22 stop-opacity=%22.55%22/%3E%3Cstop offset=%22.7%22 stop-color=%22%23ff9a00%22 stop-opacity=%22.18%22/%3E%3Cstop offset=%221%22 stop-color=%22%23ff9a00%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3ClinearGradient id=%22bz%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23f4f4ef%22/%3E%3Cstop offset=%22.35%22 stop-color=%22%238e8e89%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%23d9d9d3%22/%3E%3Cstop offset=%221%22 stop-color=%22%233d3d3a%22/%3E%3C/linearGradient%3E%3Cfilter id=%22sh%22 x=%22-20%25%22 y=%22-20%25%22 width=%22150%25%22 height=%22150%25%22%3E%3CfeGaussianBlur stdDeviation=%223%22/%3E%3CfeOffset dx=%222%22 dy=%225%22/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=%22linear%22 slope=%22.55%22/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id=%22bl%22%3E%3CfeGaussianBlur stdDeviation=%222%22/%3E%3C/filter%3E%3C/defs%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2278%22 fill=%22url(%23halo)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2249%22 filter=%22url(%23sh)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2249%22 fill=%22url(%23bz)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2249%22 fill=%22none%22 stroke=%22%231c1c1a%22 stroke-width=%222.5%22 stroke-dasharray=%222 2.2%22 opacity=%22.55%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2239%22 fill=%22%231a1a19%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2237%22 fill=%22url(%23bz)%22 transform=%22rotate(180 80 80)%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2234%22 fill=%22url(%23lens)%22/%3E%3Cpath d=%22M80 68.1 L80 46 L88.36 48.8 Z%22 fill=%22%23fff%22 opacity=%220.06%22/%3E%3Cline x1=%2280%22 y1=%2268.1%22 x2=%2280%22 y2=%2246%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M85.95 69.69 L97 50.56 L102.84 57.16 Z%22 fill=%22%23fff%22 opacity=%220.11%22/%3E%3Cline x1=%2285.95%22 y1=%2269.69%22 x2=%2297%22 y2=%2250.56%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M90.31 74.05 L109.44 63 L111.2 71.64 Z%22 fill=%22%23fff%22 opacity=%220.16%22/%3E%3Cline x1=%2290.31%22 y1=%2274.05%22 x2=%22109.44%22 y2=%2263%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M91.9 80 L114 80 L111.2 88.36 Z%22 fill=%22%23fff%22 opacity=%220.06%22/%3E%3Cline x1=%2291.9%22 y1=%2280%22 x2=%22114%22 y2=%2280%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M90.31 85.95 L109.44 97 L102.84 102.84 Z%22 fill=%22%23fff%22 opacity=%220.11%22/%3E%3Cline x1=%2290.31%22 y1=%2285.95%22 x2=%22109.44%22 y2=%2297%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M85.95 90.31 L97 109.44 L88.36 111.2 Z%22 fill=%22%23fff%22 opacity=%220.16%22/%3E%3Cline x1=%2285.95%22 y1=%2290.31%22 x2=%2297%22 y2=%22109.44%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M80 91.9 L80 114 L71.64 111.2 Z%22 fill=%22%23fff%22 opacity=%220.06%22/%3E%3Cline x1=%2280%22 y1=%2291.9%22 x2=%2280%22 y2=%22114%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M74.05 90.31 L63 109.44 L57.16 102.84 Z%22 fill=%22%23fff%22 opacity=%220.11%22/%3E%3Cline x1=%2274.05%22 y1=%2290.31%22 x2=%2263%22 y2=%22109.44%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M69.69 85.95 L50.56 97 L48.8 88.36 Z%22 fill=%22%23fff%22 opacity=%220.16%22/%3E%3Cline x1=%2269.69%22 y1=%2285.95%22 x2=%2250.56%22 y2=%2297%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M68.1 80 L46 80 L48.8 71.64 Z%22 fill=%22%23fff%22 opacity=%220.06%22/%3E%3Cline x1=%2268.1%22 y1=%2280%22 x2=%2246%22 y2=%2280%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M69.69 74.05 L50.56 63 L57.16 57.16 Z%22 fill=%22%23fff%22 opacity=%220.11%22/%3E%3Cline x1=%2269.69%22 y1=%2274.05%22 x2=%2250.56%22 y2=%2263%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpath d=%22M74.05 69.69 L63 50.56 L71.64 48.8 Z%22 fill=%22%23fff%22 opacity=%220.16%22/%3E%3Cline x1=%2274.05%22 y1=%2269.69%22 x2=%2263%22 y2=%2250.56%22 stroke=%22%23000%22 stroke-opacity=%220.12%22 stroke-width=%22.8%22/%3E%3Cpolygon points=%2283.08,68.51 88.41,71.59 91.49,76.92 91.49,83.08 88.41,88.41 83.08,91.49 76.92,91.49 71.59,88.41 68.51,83.08 68.51,76.92 71.59,71.59 76.92,68.51%22 fill=%22%23fff%22 opacity=%220.25%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2215.3%22 fill=%22%23fffbe6%22 opacity=%22.7%22 filter=%22url(%23bl)%22/%3E%3Cellipse cx=%2269%22 cy=%2266%22 rx=%2211%22 ry=%226%22 transform=%22rotate(-35 69 66)%22 fill=%22%23fff%22 opacity=%220.75%22/%3E%3Ccircle cx=%2280%22 cy=%2280%22 r=%2234%22 fill=%22none%22 stroke=%22%23000%22 stroke-opacity=%22.5%22 stroke-width=%221.5%22/%3E%3C/svg%3E"
+  },
+  "gsw_off": {
+   "name": "gsw_off.svg",
+   "type": "image/svg+xml",
+   "data": "data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 160 260%22 width=%22160%22 height=%22260%22%3E%3Cdefs%3E%3Cfilter id=%22ls%22 x=%22-50%25%22 y=%22-30%25%22 width=%22200%25%22 height=%22160%25%22%3E%3CfeGaussianBlur stdDeviation=%223%22/%3E%3CfeOffset dx=%226%22 dy=%226%22/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=%22linear%22 slope=%22.5%22/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id=%22ps%22 x=%22-10%25%22 y=%22-10%25%22 width=%22130%25%22 height=%22130%25%22%3E%3CfeGaussianBlur stdDeviation=%224%22/%3E%3CfeOffset dx=%222%22 dy=%225%22/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=%22linear%22 slope=%22.55%22/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id=%22grain%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.9%22 numOctaves=%222%22 seed=%223%22/%3E%3CfeColorMatrix values=%220 0 0 0 0.35 0 0 0 0 0.28 0 0 0 0 0.15 0 0 0 0.3 0%22/%3E%3CfeComposite in2=%22SourceGraphic%22 operator=%22in%22/%3E%3C/filter%3E%3ClinearGradient id=%22plate%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%233c3e3b%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%23232523%22/%3E%3Cstop offset=%221%22 stop-color=%22%23161716%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22lev%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%220%22%3E%3Cstop offset=%220%22 stop-color=%22%235d5d59%22/%3E%3Cstop offset=%22.3%22 stop-color=%22%23f2f2ee%22/%3E%3Cstop offset=%22.45%22 stop-color=%22%23bdbdb8%22/%3E%3Cstop offset=%22.75%22 stop-color=%22%236d6d69%22/%3E%3Cstop offset=%221%22 stop-color=%22%233b3b38%22/%3E%3C/linearGradient%3E%3CradialGradient id=%22ball%22 cx=%2235%25%22 cy=%2235%25%22 r=%2270%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff%22/%3E%3Cstop offset=%22.35%22 stop-color=%22%23c9c9c4%22/%3E%3Cstop offset=%22.8%22 stop-color=%22%235b5b57%22/%3E%3Cstop offset=%221%22 stop-color=%22%232d2d2b%22/%3E%3C/radialGradient%3E%3ClinearGradient id=%22nut%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23f0f0ea%22/%3E%3Cstop offset=%22.45%22 stop-color=%22%238d8d88%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%23b9b9b3%22/%3E%3Cstop offset=%221%22 stop-color=%22%234c4c48%22/%3E%3C/linearGradient%3E%3CradialGradient id=%22bush%22 cx=%2240%25%22 cy=%2240%25%22 r=%2260%25%22%3E%3Cstop offset=%220%22 stop-color=%22%239c9c96%22/%3E%3Cstop offset=%221%22 stop-color=%22%232e2e2b%22/%3E%3C/radialGradient%3E%3CradialGradient id=%22sH%22 cx=%2235%25%22 cy=%2230%25%22 r=%2280%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23ebe8de%22/%3E%3Cstop offset=%22.45%22 stop-color=%22%239c998f%22/%3E%3Cstop offset=%221%22 stop-color=%22%2347453f%22/%3E%3C/radialGradient%3E%3CradialGradient id=%22sS%22 cx=%2230%25%22 cy=%2225%25%22 r=%2240%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff%22 stop-opacity=%22.5%22/%3E%3Cstop offset=%221%22 stop-color=%22%23fff%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3CradialGradient id=%22sD%22%3E%3Cstop offset=%22.6%22 stop-color=%22%23000%22 stop-opacity=%22.55%22/%3E%3Cstop offset=%221%22 stop-color=%22%23000%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect x=%2214%22 y=%2230%22 width=%22132%22 height=%22216%22 rx=%228%22 filter=%22url(%23ps)%22/%3E%3Crect x=%2214%22 y=%2230%22 width=%22132%22 height=%22216%22 rx=%228%22 fill=%22url(%23plate)%22/%3E%3Crect x=%2214%22 y=%2230%22 width=%22132%22 height=%22216%22 rx=%228%22 fill=%22%23000%22 filter=%22url(%23grain)%22/%3E%3Crect x=%2215%22 y=%2231%22 width=%22130%22 height=%22214%22 rx=%227%22 fill=%22none%22 stroke=%22%23fff%22 stroke-opacity=%22.15%22/%3E%3Crect x=%2228%22 y=%2240%22 width=%22104%22 height=%2216%22 rx=%223%22 fill=%22url(%23lev)%22/%3E%3Crect x=%2228%22 y=%2240%22 width=%22104%22 height=%2216%22 rx=%223%22 fill=%22none%22 stroke=%22%23000%22 stroke-opacity=%22.6%22/%3E%3Crect x=%2234%22 y=%2244%22 width=%2292%22 height=%228%22 rx=%224%22 fill=%22%231b1b1b%22 opacity=%22.55%22/%3E%3Crect x=%2226%22 y=%2256%22 width=%2210%22 height=%22150%22 rx=%223%22 fill=%22%232b2c2a%22/%3E%3Crect x=%22124%22 y=%2256%22 width=%2210%22 height=%22150%22 rx=%223%22 fill=%22%232b2c2a%22/%3E%3Cpath d=%22M65.41 238.19Q64.13 238.19 63.28 237.72Q62.43 237.25 62 236.31Q61.56 235.37 61.50 233.90L63.91 233.50Q63.94 234.34 64.09 234.91Q64.23 235.48 64.53 235.76Q64.83 236.04 65.27 236.04Q65.81 236.04 66.01 235.71Q66.20 235.37 66.20 234.92Q66.20 234.06 65.79 233.47Q65.37 232.88 64.69 232.29L63.26 231.05Q62.50 230.40 62.01 229.59Q61.53 228.77 61.53 227.58Q61.53 225.88 62.52 224.97Q63.52 224.06 65.25 224.06Q66.29 224.06 66.95 224.40Q67.62 224.74 67.98 225.31Q68.35 225.88 68.49 226.55Q68.64 227.22 68.67 227.88L66.27 228.24Q66.24 227.61 66.16 227.14Q66.09 226.66 65.86 226.39Q65.63 226.12 65.17 226.12Q64.67 226.12 64.44 226.48Q64.20 226.85 64.20 227.29Q64.20 228.02 64.53 228.49Q64.86 228.96 65.44 229.47L66.83 230.69Q67.70 231.44 68.32 232.40Q68.94 233.36 68.94 234.77Q68.94 235.74 68.50 236.52Q68.06 237.30 67.27 237.75Q66.48 238.19 65.41 238.19M74.38 238L71.74 238L74.41 224.23L77.52 224.23L80.17 238L77.57 238L77.08 234.97L74.90 234.97L74.38 238M75.97 227.70L75.16 233.26L76.81 233.26M86.37 238L83.57 238L83.57 224.23L89.38 224.23L89.38 226.13L86.37 226.13L86.37 229.86L88.92 229.86L88.92 231.81L86.37 231.81M98.83 238L92.79 238L92.79 224.23L98.79 224.23L98.79 226.17L95.60 226.17L95.60 229.82L98.06 229.82L98.06 231.78L95.60 231.78L95.60 236.10L98.83 236.10%22 fill=%22%23eeecdf%22/%3E%3Ccircle cx=%2280%22 cy=%22150%22 r=%2230%22 fill=%22%23000%22 opacity=%22.45%22 filter=%22url(%23ps)%22/%3E%3Cpolygon points=%2293.5,126.62 107,150 93.5,173.38 66.5,173.38 53,150 66.5,126.62%22 fill=%22url(%23nut)%22 stroke=%22%232a2a28%22 stroke-width=%221%22/%3E%3Cpolygon points=%2290.5,131.81 101,150 90.5,168.19 69.5,168.19 59,150 69.5,131.81%22 fill=%22none%22 stroke=%22%23fff%22 stroke-opacity=%22.25%22/%3E%3Ccircle cx=%2280%22 cy=%22150%22 r=%2215%22 fill=%22url(%23bush)%22 stroke=%22%231d1d1b%22/%3E%3Ccircle cx=%2280%22 cy=%22150%22 r=%2211%22 fill=%22none%22 stroke=%22%23000%22 stroke-opacity=%22.35%22 stroke-dasharray=%221.2 1.6%22/%3E%3Ccircle cx=%2280%22 cy=%22150%22 r=%228%22 fill=%22%23111%22/%3E%3Cg filter=%22url(%23ls)%22%3E%3Cpath d=%22M71 150 L73.5 214 L86.5 214 L89 150 Z%22 fill=%22%23000%22/%3E%3Ccircle cx=%2280%22 cy=%22216%22 r=%2211%22 fill=%22%23000%22/%3E%3C/g%3E%3Cpath d=%22M71 152 L74 212 L86 212 L89 152 Z%22 fill=%22url(%23lev)%22/%3E%3Ccircle cx=%2280%22 cy=%22216%22 r=%2210.5%22 fill=%22url(%23ball)%22/%3E%3Cellipse cx=%2276.5%22 cy=%22212%22 rx=%223.6%22 ry=%222.4%22 fill=%22%23fff%22 opacity=%22.8%22/%3E%3C/svg%3E"
+  },
+  "gsw_on": {
+   "name": "gsw_on.svg",
+   "type": "image/svg+xml",
+   "data": "data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 160 260%22 width=%22160%22 height=%22260%22%3E%3Cdefs%3E%3Cfilter id=%22ls%22 x=%22-50%25%22 y=%22-30%25%22 width=%22200%25%22 height=%22160%25%22%3E%3CfeGaussianBlur stdDeviation=%223%22/%3E%3CfeOffset dx=%226%22 dy=%2210%22/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=%22linear%22 slope=%22.5%22/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id=%22ps%22 x=%22-10%25%22 y=%22-10%25%22 width=%22130%25%22 height=%22130%25%22%3E%3CfeGaussianBlur stdDeviation=%224%22/%3E%3CfeOffset dx=%222%22 dy=%225%22/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=%22linear%22 slope=%22.55%22/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id=%22grain%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.9%22 numOctaves=%222%22 seed=%223%22/%3E%3CfeColorMatrix values=%220 0 0 0 0.35 0 0 0 0 0.28 0 0 0 0 0.15 0 0 0 0.3 0%22/%3E%3CfeComposite in2=%22SourceGraphic%22 operator=%22in%22/%3E%3C/filter%3E%3ClinearGradient id=%22plate%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%233c3e3b%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%23232523%22/%3E%3Cstop offset=%221%22 stop-color=%22%23161716%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22lev%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%220%22%3E%3Cstop offset=%220%22 stop-color=%22%235d5d59%22/%3E%3Cstop offset=%22.3%22 stop-color=%22%23f2f2ee%22/%3E%3Cstop offset=%22.45%22 stop-color=%22%23bdbdb8%22/%3E%3Cstop offset=%22.75%22 stop-color=%22%236d6d69%22/%3E%3Cstop offset=%221%22 stop-color=%22%233b3b38%22/%3E%3C/linearGradient%3E%3CradialGradient id=%22ball%22 cx=%2235%25%22 cy=%2235%25%22 r=%2270%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff%22/%3E%3Cstop offset=%22.35%22 stop-color=%22%23c9c9c4%22/%3E%3Cstop offset=%22.8%22 stop-color=%22%235b5b57%22/%3E%3Cstop offset=%221%22 stop-color=%22%232d2d2b%22/%3E%3C/radialGradient%3E%3ClinearGradient id=%22nut%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23f0f0ea%22/%3E%3Cstop offset=%22.45%22 stop-color=%22%238d8d88%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%23b9b9b3%22/%3E%3Cstop offset=%221%22 stop-color=%22%234c4c48%22/%3E%3C/linearGradient%3E%3CradialGradient id=%22bush%22 cx=%2240%25%22 cy=%2240%25%22 r=%2260%25%22%3E%3Cstop offset=%220%22 stop-color=%22%239c9c96%22/%3E%3Cstop offset=%221%22 stop-color=%22%232e2e2b%22/%3E%3C/radialGradient%3E%3CradialGradient id=%22sH%22 cx=%2235%25%22 cy=%2230%25%22 r=%2280%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23ebe8de%22/%3E%3Cstop offset=%22.45%22 stop-color=%22%239c998f%22/%3E%3Cstop offset=%221%22 stop-color=%22%2347453f%22/%3E%3C/radialGradient%3E%3CradialGradient id=%22sS%22 cx=%2230%25%22 cy=%2225%25%22 r=%2240%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff%22 stop-opacity=%22.5%22/%3E%3Cstop offset=%221%22 stop-color=%22%23fff%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3CradialGradient id=%22sD%22%3E%3Cstop offset=%22.6%22 stop-color=%22%23000%22 stop-opacity=%22.55%22/%3E%3Cstop offset=%221%22 stop-color=%22%23000%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect x=%2214%22 y=%2230%22 width=%22132%22 height=%22216%22 rx=%228%22 filter=%22url(%23ps)%22/%3E%3Crect x=%2214%22 y=%2230%22 width=%22132%22 height=%22216%22 rx=%228%22 fill=%22url(%23plate)%22/%3E%3Crect x=%2214%22 y=%2230%22 width=%22132%22 height=%22216%22 rx=%228%22 fill=%22%23000%22 filter=%22url(%23grain)%22/%3E%3Crect x=%2215%22 y=%2231%22 width=%22130%22 height=%22214%22 rx=%227%22 fill=%22none%22 stroke=%22%23fff%22 stroke-opacity=%22.15%22/%3E%3Crect x=%2228%22 y=%2240%22 width=%22104%22 height=%2216%22 rx=%223%22 fill=%22url(%23lev)%22/%3E%3Crect x=%2228%22 y=%2240%22 width=%22104%22 height=%2216%22 rx=%223%22 fill=%22none%22 stroke=%22%23000%22 stroke-opacity=%22.6%22/%3E%3Crect x=%2234%22 y=%2244%22 width=%2292%22 height=%228%22 rx=%224%22 fill=%22%231b1b1b%22 opacity=%22.55%22/%3E%3Crect x=%2226%22 y=%2256%22 width=%2210%22 height=%22150%22 rx=%223%22 fill=%22%232b2c2a%22/%3E%3Crect x=%22124%22 y=%2256%22 width=%2210%22 height=%22150%22 rx=%223%22 fill=%22%232b2c2a%22/%3E%3Cpath d=%22M65.41 238.19Q64.13 238.19 63.28 237.72Q62.43 237.25 62 236.31Q61.56 235.37 61.50 233.90L63.91 233.50Q63.94 234.34 64.09 234.91Q64.23 235.48 64.53 235.76Q64.83 236.04 65.27 236.04Q65.81 236.04 66.01 235.71Q66.20 235.37 66.20 234.92Q66.20 234.06 65.79 233.47Q65.37 232.88 64.69 232.29L63.26 231.05Q62.50 230.40 62.01 229.59Q61.53 228.77 61.53 227.58Q61.53 225.88 62.52 224.97Q63.52 224.06 65.25 224.06Q66.29 224.06 66.95 224.40Q67.62 224.74 67.98 225.31Q68.35 225.88 68.49 226.55Q68.64 227.22 68.67 227.88L66.27 228.24Q66.24 227.61 66.16 227.14Q66.09 226.66 65.86 226.39Q65.63 226.12 65.17 226.12Q64.67 226.12 64.44 226.48Q64.20 226.85 64.20 227.29Q64.20 228.02 64.53 228.49Q64.86 228.96 65.44 229.47L66.83 230.69Q67.70 231.44 68.32 232.40Q68.94 233.36 68.94 234.77Q68.94 235.74 68.50 236.52Q68.06 237.30 67.27 237.75Q66.48 238.19 65.41 238.19M74.38 238L71.74 238L74.41 224.23L77.52 224.23L80.17 238L77.57 238L77.08 234.97L74.90 234.97L74.38 238M75.97 227.70L75.16 233.26L76.81 233.26M86.37 238L83.57 238L83.57 224.23L89.38 224.23L89.38 226.13L86.37 226.13L86.37 229.86L88.92 229.86L88.92 231.81L86.37 231.81M98.83 238L92.79 238L92.79 224.23L98.79 224.23L98.79 226.17L95.60 226.17L95.60 229.82L98.06 229.82L98.06 231.78L95.60 231.78L95.60 236.10L98.83 236.10%22 fill=%22%23eeecdf%22/%3E%3Ccircle cx=%2280%22 cy=%22150%22 r=%2230%22 fill=%22%23000%22 opacity=%22.45%22 filter=%22url(%23ps)%22/%3E%3Cpolygon points=%2293.5,126.62 107,150 93.5,173.38 66.5,173.38 53,150 66.5,126.62%22 fill=%22url(%23nut)%22 stroke=%22%232a2a28%22 stroke-width=%221%22/%3E%3Cpolygon points=%2290.5,131.81 101,150 90.5,168.19 69.5,168.19 59,150 69.5,131.81%22 fill=%22none%22 stroke=%22%23fff%22 stroke-opacity=%22.25%22/%3E%3Ccircle cx=%2280%22 cy=%22150%22 r=%2215%22 fill=%22url(%23bush)%22 stroke=%22%231d1d1b%22/%3E%3Ccircle cx=%2280%22 cy=%22150%22 r=%2211%22 fill=%22none%22 stroke=%22%23000%22 stroke-opacity=%22.35%22 stroke-dasharray=%221.2 1.6%22/%3E%3Ccircle cx=%2280%22 cy=%22150%22 r=%228%22 fill=%22%23111%22/%3E%3Cg filter=%22url(%23ls)%22%3E%3Cpath d=%22M71 150 L73.5 86 L86.5 86 L89 150 Z%22 fill=%22%23000%22/%3E%3Ccircle cx=%2280%22 cy=%2284%22 r=%2211%22 fill=%22%23000%22/%3E%3C/g%3E%3Cpath d=%22M71 148 L74 88 L86 88 L89 148 Z%22 fill=%22url(%23lev)%22/%3E%3Ccircle cx=%2280%22 cy=%2284%22 r=%2210.5%22 fill=%22url(%23ball)%22/%3E%3Cellipse cx=%2276.5%22 cy=%2280%22 rx=%223.6%22 ry=%222.4%22 fill=%22%23fff%22 opacity=%22.8%22/%3E%3C/svg%3E"
+  },
+  "guard_open": {
+   "name": "guard_open.svg",
+   "type": "image/svg+xml",
+   "data": "data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 160 260%22 width=%22160%22 height=%22260%22%3E%3Cdefs%3E%3Cfilter id=%22cs%22 x=%22-20%25%22 y=%22-50%25%22 width=%22140%25%22 height=%22200%25%22%3E%3CfeGaussianBlur stdDeviation=%224%22/%3E%3CfeOffset dx=%224%22 dy=%227%22/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=%22linear%22 slope=%22.5%22/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3ClinearGradient id=%22in%22 x1=%220%22 y1=%221%22 x2=%220%22 y2=%220%22%3E%3Cstop offset=%220%22 stop-color=%22%236f1310%22/%3E%3Cstop offset=%22.6%22 stop-color=%22%233d0a08%22/%3E%3Cstop offset=%221%22 stop-color=%22%232a0605%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22rim%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%220%22%3E%3Cstop offset=%220%22 stop-color=%22%236e120f%22/%3E%3Cstop offset=%22.35%22 stop-color=%22%23e0473c%22/%3E%3Cstop offset=%22.6%22 stop-color=%22%23b3201b%22/%3E%3Cstop offset=%221%22 stop-color=%22%235a0e0b%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d=%22M24 48 L32 2 H128 L136 48 Z%22 filter=%22url(%23cs)%22/%3E%3Cpath d=%22M24 48 L32 2 H128 L136 48 Z%22 fill=%22url(%23rim)%22/%3E%3Cpath d=%22M34 46 L40 10 H120 L126 46 Z%22 fill=%22url(%23in)%22/%3E%3Cpath d=%22M40 10 H120%22 stroke=%22%23000%22 stroke-opacity=%22.4%22 stroke-width=%222%22/%3E%3Crect x=%2222%22 y=%2240%22 width=%22116%22 height=%2216%22 rx=%223%22 fill=%22%232c2d2b%22/%3E%3Crect x=%2222%22 y=%2240%22 width=%22116%22 height=%227%22 rx=%223%22 fill=%22%23fff%22 opacity=%22.12%22/%3E%3C/svg%3E"
+  },
+  "guard_closed": {
+   "name": "guard_closed.svg",
+   "type": "image/svg+xml",
+   "data": "data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 160 260%22 width=%22160%22 height=%22260%22%3E%3Cdefs%3E%3Cfilter id=%22cs%22 x=%22-20%25%22 y=%22-20%25%22 width=%22140%25%22 height=%22150%25%22%3E%3CfeGaussianBlur stdDeviation=%225%22/%3E%3CfeOffset dx=%225%22 dy=%2210%22/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=%22linear%22 slope=%22.55%22/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3ClinearGradient id=%22red%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%220%22%3E%3Cstop offset=%220%22 stop-color=%22%235e0f0c%22/%3E%3Cstop offset=%22.12%22 stop-color=%22%23b3201b%22/%3E%3Cstop offset=%22.35%22 stop-color=%22%23e0473c%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%23b3201b%22/%3E%3Cstop offset=%22.9%22 stop-color=%22%237c1511%22/%3E%3Cstop offset=%221%22 stop-color=%22%234a0b09%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22top%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff%22 stop-opacity=%22.35%22/%3E%3Cstop offset=%22.2%22 stop-color=%22%23fff%22 stop-opacity=%220%22/%3E%3Cstop offset=%221%22 stop-color=%22%23000%22 stop-opacity=%22.3%22/%3E%3C/linearGradient%3E%3Cfilter id=%22grain%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.9%22 numOctaves=%222%22 seed=%223%22/%3E%3CfeColorMatrix values=%220 0 0 0 0.35 0 0 0 0 0.28 0 0 0 0 0.15 0 0 0 0.2 0%22/%3E%3CfeComposite in2=%22SourceGraphic%22 operator=%22in%22/%3E%3C/filter%3E%3C/defs%3E%3Cpath d=%22M28 48 H132 V182 Q132 206 108 206 H52 Q28 206 28 182 Z%22 filter=%22url(%23cs)%22/%3E%3Cpath d=%22M28 48 H132 V182 Q132 206 108 206 H52 Q28 206 28 182 Z%22 fill=%22url(%23red)%22/%3E%3Cpath d=%22M28 48 H132 V182 Q132 206 108 206 H52 Q28 206 28 182 Z%22 fill=%22url(%23top)%22/%3E%3Cpath d=%22M28 48 H132 V182 Q132 206 108 206 H52 Q28 206 28 182 Z%22 fill=%22%23000%22 filter=%22url(%23grain)%22/%3E%3Cpath d=%22M38 58 H122 V178 Q122 196 104 196 H56 Q38 196 38 178 Z%22 fill=%22none%22 stroke=%22%23000%22 stroke-opacity=%22.25%22 stroke-width=%222%22/%3E%3Cpath d=%22M39 59 H121%22 stroke=%22%23fff%22 stroke-opacity=%22.35%22 stroke-width=%221.5%22/%3E%3Crect x=%2222%22 y=%2240%22 width=%22116%22 height=%2216%22 rx=%223%22 fill=%22%232c2d2b%22/%3E%3Crect x=%2222%22 y=%2240%22 width=%22116%22 height=%227%22 rx=%223%22 fill=%22%23fff%22 opacity=%22.12%22/%3E%3Cpath d=%22M59.43 137.72L55.71 137.72L59.48 118.28L63.87 118.28L67.62 137.72L63.94 137.72L63.25 133.45L60.18 133.45L59.43 137.72M61.69 123.18L60.54 131.02L62.86 131.02M76.54 137.72L72.58 137.72L72.58 118.28L77.62 118.28Q79.59 118.28 81 118.72Q82.40 119.17 83.16 120.30Q83.91 121.42 83.91 123.42Q83.91 124.62 83.71 125.54Q83.50 126.46 82.99 127.15Q82.47 127.83 81.54 128.24L84.22 137.72L80.17 137.72L77.94 128.91L76.54 128.91L76.54 137.72M76.54 120.97L76.54 126.56L77.70 126.56Q78.66 126.56 79.21 126.25Q79.76 125.94 79.99 125.30Q80.22 124.66 80.22 123.73Q80.22 122.38 79.72 121.68Q79.23 120.97 77.89 120.97M92.41 137.72L89.50 137.72L89.84 118.28L94.04 118.28L96.44 130.54L99.01 118.28L103.06 118.28L103.40 137.72L100.52 137.72L100.21 124.54L97.74 137.72L95.26 137.72L92.67 124.45%22 fill=%22%23f6e9d8%22 opacity=%220.92%22/%3E%3Cpath d=%22M50 158 H110%22 stroke=%22%23f6e9d8%22 stroke-opacity=%22.7%22 stroke-width=%222%22/%3E%3Cellipse cx=%2260%22 cy=%2278%22 rx=%2222%22 ry=%226%22 fill=%22%23fff%22 opacity=%22.18%22/%3E%3C/svg%3E"
+  },
+  "mushroom": {
+   "name": "mushroom.svg",
+   "type": "image/svg+xml",
+   "data": "data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 260 260%22 width=%22260%22 height=%22260%22%3E%3Cdefs%3E%3Cpattern id=%22haz%22 width=%2226%22 height=%2226%22 patternUnits=%22userSpaceOnUse%22 patternTransform=%22rotate(45)%22%3E%3Crect width=%2226%22 height=%2226%22 fill=%22%23f2c214%22/%3E%3Crect width=%2213%22 height=%2226%22 fill=%22%23151515%22/%3E%3C/pattern%3E%3CradialGradient id=%22dome%22 cx=%2240%25%22 cy=%2232%25%22 r=%2275%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23ff8a74%22/%3E%3Cstop offset=%22.25%22 stop-color=%22%23ec3b2c%22/%3E%3Cstop offset=%22.7%22 stop-color=%22%23c4231b%22/%3E%3Cstop offset=%221%22 stop-color=%22%234c0805%22/%3E%3C/radialGradient%3E%3CradialGradient id=%22ring%22 cx=%2250%25%22 cy=%2250%25%22 r=%2250%25%22%3E%3Cstop offset=%22.8%22 stop-color=%22%23000%22 stop-opacity=%220%22/%3E%3Cstop offset=%221%22 stop-color=%22%23000%22 stop-opacity=%22.45%22/%3E%3C/radialGradient%3E%3ClinearGradient id=%22chrome%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23f6f6f2%22/%3E%3Cstop offset=%22.3%22 stop-color=%22%239a9a96%22/%3E%3Cstop offset=%22.5%22 stop-color=%22%23e2e2de%22/%3E%3Cstop offset=%22.72%22 stop-color=%22%236c6c68%22/%3E%3Cstop offset=%221%22 stop-color=%22%23d0d0cb%22/%3E%3C/linearGradient%3E%3Cfilter id=%22sh%22 x=%22-20%25%22 y=%22-20%25%22 width=%22150%25%22 height=%22150%25%22%3E%3CfeGaussianBlur stdDeviation=%227%22/%3E%3CfeOffset dx=%225%22 dy=%2211%22/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=%22linear%22 slope=%22.6%22/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id=%22bl%22%3E%3CfeGaussianBlur stdDeviation=%224%22/%3E%3C/filter%3E%3Cfilter id=%22grain%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.9%22 numOctaves=%222%22 seed=%223%22/%3E%3CfeColorMatrix values=%220 0 0 0 0.35 0 0 0 0 0.28 0 0 0 0 0.15 0 0 0 0.25 0%22/%3E%3CfeComposite in2=%22SourceGraphic%22 operator=%22in%22/%3E%3C/filter%3E%3C/defs%3E%3Ccircle cx=%22130%22 cy=%22130%22 r=%22118%22 filter=%22url(%23sh)%22/%3E%3Ccircle cx=%22130%22 cy=%22130%22 r=%22118%22 fill=%22url(%23haz)%22/%3E%3Ccircle cx=%22130%22 cy=%22130%22 r=%22118%22 fill=%22%23000%22 filter=%22url(%23grain)%22/%3E%3Ccircle cx=%22130%22 cy=%22130%22 r=%22118%22 fill=%22url(%23ring)%22/%3E%3Ccircle cx=%22130%22 cy=%22130%22 r=%22117%22 fill=%22none%22 stroke=%22%23000%22 stroke-opacity=%22.6%22 stroke-width=%222%22/%3E%3Ccircle cx=%22130%22 cy=%22130%22 r=%2284%22 fill=%22url(%23chrome)%22/%3E%3Ccircle cx=%22130%22 cy=%22130%22 r=%2278%22 fill=%22%23111%22/%3E%3Ccircle cx=%22134%22 cy=%22139%22 r=%2274%22 fill=%22%23000%22 opacity=%22.7%22 filter=%22url(%23bl)%22/%3E%3Ccircle cx=%22130%22 cy=%22130%22 r=%2272%22 fill=%22url(%23dome)%22/%3E%3Ccircle cx=%22130%22 cy=%22130%22 r=%2272%22 fill=%22%23000%22 filter=%22url(%23grain)%22 opacity=%22.6%22/%3E%3Cellipse cx=%22108%22 cy=%22100%22 rx=%2234%22 ry=%2220%22 transform=%22rotate(-30 108 100)%22 fill=%22%23fff%22 opacity=%22.42%22 filter=%22url(%23bl)%22/%3E%3Cellipse cx=%22104%22 cy=%2296%22 rx=%2214%22 ry=%227%22 transform=%22rotate(-30 104 96)%22 fill=%22%23fff%22 opacity=%22.7%22/%3E%3Cpath d=%22M170 180 A64 64 0 0 0 190 148%22 stroke=%22%23ffb3a6%22 stroke-opacity=%22.35%22 stroke-width=%224%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
+  }
+ }
+}

@@ -4,6 +4,11 @@
     "music.json",
     "weather.json",
     "blinds.json",
-    "security.json"
+    "security.json",
+    "coldwar-climate.json",
+    "coldwar-lighting.json",
+    "coldwar-security.json",
+    "coldwar-radar.json",
+    "coldwar-power.json"
   ]
 }

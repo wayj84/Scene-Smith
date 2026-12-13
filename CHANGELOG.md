@@ -2,6 +2,19 @@
 
 All notable changes to Layer Card. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.4.0
+
+The Cold War control panel pack: five starter designs drawn as vintage hardware, in the Starter designs gallery under their own heading.
+
+- **Climate station**: temperature and humidity gauges with needles that follow your sensors, a nixie-tube setpoint, a chicken-head knob to pick the mode, and heating and cooling lamps.
+- **Lighting control board**: six bat-handle switches with amber jewel lamps and Dymo labels.
+- **Perimeter annunciator**: backlit tiles that flash when a door, window, motion, smoke or leak sensor trips, a guarded arm switch (lift the red cover first), status lamps and a big siren button.
+- **Presence radar**: a radar scope with a sweeping beam and a blip for everyone at home, with a contact list.
+- **Power console**: an edgewise load meter, a mains voltage gauge, a nixie kWh counter and breaker switches.
+- New text filter `digit(n)`: one digit of a number, counted from the right, for nixie tubes and odometers.
+- Text in any Google font now uses the font's real weights: thin and bold no longer fall back to faked ones.
+- Designs can name a `pack`; the gallery shows each pack under its own heading.
+
 ## 1.3.0
 
 Drag pictures in from anywhere, and remove picture backgrounds.
