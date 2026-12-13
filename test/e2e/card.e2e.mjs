@@ -789,3 +789,102 @@ test("anchor point: picking one keeps a turned layer in place and shows its targ
   assert.deepEqual(await page.evaluate(() => window.errors), []);
   await page.close();
 });
+
+test("a clipped layer's blend mode still mixes with the layer below", async () => {
+  const page = await mount(
+    {
+      design: { width: 400, height: 200 },
+      layers: [
+        { name: "Base", shape: { type: "rectangle", fill: "#808080" }, x: 0, y: 0, width: 100, height: 100 },
+        { name: "Top", shape: { type: "rectangle", fill: "#ff0000" }, x: 0, y: 0, width: 100, height: 100, clip_to_below: true, blend_mode: "multiply" },
+      ],
+    },
+    [],
+  );
+  await page.waitForFunction(() => window.card.shadowRoot.querySelector('.cm[data-clip="1"]'));
+  const s = await page.evaluate(() => {
+    const cm = window.card.shadowRoot.querySelector('.cm[data-clip="1"]');
+    return { outer: getComputedStyle(cm).mixBlendMode, inner: getComputedStyle(cm.querySelector('.layer[data-layer="1"]')).mixBlendMode };
+  });
+  assert.deepEqual(s, { outer: "multiply", inner: "normal" });
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});
+
+test("mask handles: drag the centre and size on the canvas", async () => {
+  const page = await mount(
+    { design: { width: 800, height: 400 }, layers: [{ name: "Photo", shape: { type: "rectangle", fill: "teal" }, x: 0, y: 0, width: 50, height: 50, mask: { type: "circle" } }] },
+    [],
+  );
+  const ws = await openWorkspace(page);
+  await ws.locator("layer-card-editor").getByText("Photo", { exact: true }).first().click();
+  const c = ws.locator("layer-card-overlay .mcentre");
+  await c.waitFor();
+  const b = await c.boundingBox();
+  const box = await ws.locator('layer-card-overlay .box[data-i="0"]').boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2 - box.width / 8, b.y + b.height / 2, { steps: 3 });
+  await page.mouse.move(b.x + b.width / 2 - box.width / 4, b.y + b.height / 2, { steps: 3 });
+  await page.mouse.up();
+  let m = (await wsConfig(ws)).layers[0].mask;
+  assert.ok(Math.abs(m.x - 25) < 2 && Math.abs(m.y - 50) < 1, `centre moved: ${m.x}, ${m.y}`);
+  assert.ok(m.width > 100, `kept the old circle's size: ${m.width}`);
+  const sz = await ws.locator("layer-card-overlay .msize").boundingBox();
+  await page.mouse.move(sz.x + sz.width / 2, sz.y + sz.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(sz.x - 20, sz.y + sz.height / 2, { steps: 3 });
+  await page.mouse.move(sz.x - 40, sz.y + sz.height / 2, { steps: 3 });
+  await page.mouse.up();
+  const m2 = (await wsConfig(ws)).layers[0].mask;
+  assert.ok(m2.width < m.width, `smaller: ${m.width} → ${m2.width}`);
+  const style = await ws.locator('layer-card [data-layer="0"]').first().evaluate((el) => el.outerHTML);
+  assert.match(style, /mask-position/);
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});
+
+test("crop to content hides a picture's see-through edges", async () => {
+  const page = await mount({ design: { width: 400, height: 400 }, layers: [{ name: "Blank", shape: { type: "rectangle" } }] }, []);
+  // A 100 × 100 picture, see-through except a block from (20, 30) to (60, 90).
+  const url = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 100;
+    c.height = 100;
+    const x = c.getContext("2d");
+    x.fillStyle = "red";
+    x.fillRect(20, 30, 40, 60);
+    return c.toDataURL("image/png");
+  });
+  await page.evaluate((url) => window.card.setConfig({ type: "custom:layer-card", design: { width: 400, height: 400 }, layers: [{ name: "Pic", picture: { url, fit: "stretch" }, x: 0, y: 0, width: 50, height: 50 }] }), url);
+  const ws = await openWorkspace(page);
+  const ed = ws.locator("layer-card-editor");
+  await ed.getByText("Pic", { exact: true }).first().click();
+  await ed.locator(".tabs button", { hasText: "Layer" }).first().click();
+  await ed.getByText("Transform and crop").first().click();
+  await ed.getByRole("button", { name: "✂ Crop to content" }).click();
+  // The layer's box shrinks to the visible block; the rest of the picture reaches past it, hidden.
+  let l;
+  for (let k = 0; k < 20 && !l?.bleed; k++) {
+    l = (await wsConfig(ws)).layers[0];
+    if (!l.bleed) await page.waitForTimeout(100);
+  }
+  assert.deepEqual([l.x, l.y, l.width, l.height, l.crop], [10, 15, 20, 30, undefined]);
+  assert.deepEqual(l.bleed, { left: 50, top: 50, right: 100, bottom: 16.67 });
+  // Crop opens it out to the whole picture again, and Done shrinks it back.
+  await page.evaluate(() => { window.__layerCardBus.mode = "crop"; window.__layerCardBus.dispatchEvent(new CustomEvent("state")); });
+  for (let k = 0; k < 20 && l.bleed; k++) {
+    l = (await wsConfig(ws)).layers[0];
+    if (l.bleed) await page.waitForTimeout(100);
+  }
+  assert.deepEqual([l.x, l.y, l.width, l.height], [0, 0, 50, 50]);
+  assert.deepEqual(l.crop, { top: 30, left: 20, bottom: 10, right: 40 });
+  await page.evaluate(() => { window.__layerCardBus.mode = "move"; window.__layerCardBus.dispatchEvent(new CustomEvent("state")); });
+  for (let k = 0; k < 20 && !l.bleed; k++) {
+    l = (await wsConfig(ws)).layers[0];
+    if (!l.bleed) await page.waitForTimeout(100);
+  }
+  assert.deepEqual([l.x, l.y, l.width, l.height], [10, 15, 20, 30]);
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});

@@ -81,6 +81,11 @@ export interface LayerSettings {
   warp?: number[];
   /** Hides the edges of the layer, in % of its size. The layer keeps its size and position. */
   crop?: { top?: number; right?: number; bottom?: number; left?: number };
+  /**
+   * What a finished crop leaves: the layer's box is the cropped part, and its content reaches this far past each
+   * edge (hidden), in % of the box. Opening Crop again shows it all.
+   */
+  bleed?: { top?: number; right?: number; bottom?: number; left?: number };
   /** Text and icon colour, passed to the card through Home Assistant's theme variables. */
   color?: string | Binding;
   /** Recolours every visible pixel of the layer, keeping its transparency. Older form of a colour overlay effect. */
@@ -166,6 +171,18 @@ export interface MaskConfig {
   /** Swap the shown and hidden parts. */
   invert?: boolean;
   url?: string;
+  /** Centre of the circle, ellipse, radial fade or picture, in % of the layer (default 50, 50). */
+  x?: number;
+  y?: number;
+  /** Size in %: the ellipse or radial fade's width and height (of the layer's), the circle's diameter (of its shorter side) or the picture's size. Default 100. */
+  width?: number;
+  height?: number;
+  /** Soft edge for a circle or ellipse, in px. */
+  feather?: number;
+  /** How much the hidden part hides, in % (default 100; lower lets it show through faintly). */
+  density?: number;
+  /** Picture mask: stretch (default), contain or cover. */
+  fit?: "stretch" | "contain" | "cover";
 }
 
 /** Settings after bindings have been replaced by their current values. */

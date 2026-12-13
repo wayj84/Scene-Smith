@@ -260,7 +260,7 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
       <button data-m="transform" title="Free Transform: slant and perspective (T or Ctrl+T)">⬚</button>
       <button data-m="crop" title="Crop (C)">⛶</button>
     </div>
-    <div class="view"><div class="cond-toggle" title="On: layers show or hide by their conditions, as on the dashboard. Off: every layer shows, so you can edit them all."><span class="cond-text"></span><span class="sw"></span></div><div class="mode-bar"><span class="mode-text"></span><button data-a="mode-reset">Reset</button><button data-a="mode-done" class="primary">Done (Enter)</button></div>
+    <div class="view"><div class="cond-toggle" title="On: layers show or hide by their conditions, as on the dashboard. Off: every layer shows, so you can edit them all."><span class="cond-text"></span><span class="sw"></span></div><div class="mode-bar"><span class="mode-text"></span><button data-a="crop-trim" class="crop-only" title="Crop away a picture's see-through edges">✂ Crop to content</button><button data-a="mode-reset">Reset</button><button data-a="mode-done" class="primary">Done (Enter)</button></div>
       <div class="keys"><div class="sheet"><h3>Keyboard shortcuts</h3><div class="cols">${[
         ["Move tool", "V"], ["Hand tool", "H, or hold Space"], ["Zoom tool", "Z (Alt zooms out)"], ["Free Transform", "T or Ctrl+T"],
         ["Crop", "C"], ["Finish transform or crop", "Enter or Esc"], ["Zoom in / out", "Ctrl + / Ctrl −"], ["Fit on screen", "Ctrl 0"],
@@ -314,8 +314,10 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
     const m = b.mode;
     dialog?.querySelectorAll<HTMLElement>(".tools button[data-m]").forEach((el) => el.classList.toggle("on", el.dataset.m === m));
     modeBar.classList.toggle("on", m !== "move");
+    const trim = dialog?.querySelector(".mode-bar .crop-only") as HTMLElement | null;
+    if (trim) trim.style.display = m === "crop" ? "" : "none";
     const t = dialog?.querySelector(".mode-text") as HTMLElement | null;
-    if (t) t.textContent = m === "transform" ? "Free Transform: drag corners for perspective, edge dots to slant" : m === "crop" ? "Crop: drag the edges in" : "";
+    if (t) t.textContent = m === "transform" ? "Free Transform: drag corners for perspective, edge dots to slant" : m === "crop" ? "Crop: drag the edges in; Done shrinks the layer to what shows" : "";
   };
   b.addEventListener("state", syncMode);
   const setMode = (m: "move" | "transform" | "crop") => {
@@ -323,8 +325,10 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
     b.mode = m;
     dialog!.querySelectorAll<HTMLElement>(".tools button[data-m]").forEach((el) => el.classList.toggle("on", el.dataset.m === m));
     modeBar.classList.toggle("on", m !== "move");
+    const trim = dialog!.querySelector(".mode-bar .crop-only") as HTMLElement | null;
+    if (trim) trim.style.display = m === "crop" ? "" : "none";
     (dialog!.querySelector(".mode-text") as HTMLElement).textContent =
-      m === "transform" ? "Free Transform: drag corners for perspective, edge dots to slant" : m === "crop" ? "Crop: drag the edges in" : "";
+      m === "transform" ? "Free Transform: drag corners for perspective, edge dots to slant" : m === "crop" ? "Crop: drag the edges in; Done shrinks the layer to what shows" : "";
     emit("state");
   };
   dialog.querySelectorAll<HTMLElement>(".tools button[data-m]").forEach((el) =>

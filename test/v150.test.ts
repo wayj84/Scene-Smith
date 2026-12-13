@@ -109,3 +109,86 @@ describe("child-card font override", () => {
     expect(css).toContain("--ha-font-size-m: 21px");
   });
 });
+
+import { maskCss } from "../src/style";
+import { alphaBounds, cropToContent } from "../src/trim";
+
+describe("mask adjustments", () => {
+  const css = (m: object) => Object.fromEntries(maskCss(m as never));
+  it("keeps older circle and ellipse masks as they were", () => {
+    expect(css({ type: "circle" })["clip-path"]).toBe("circle(50% at 50% 50%)");
+    expect(css({ type: "ellipse" })["clip-path"]).toBe("ellipse(50% 50% at 50% 50%)");
+  });
+  it("moves and sizes a radial fade and an ellipse", () => {
+    expect(css({ type: "radial", x: 30, y: 70, width: 60 })["mask-image"]).toBe("radial-gradient(ellipse 30% 30% at 30% 70%, #000 50%, transparent 100%)");
+    expect(css({ type: "ellipse", x: 40, width: 80, height: 50, feather: 10 })["mask-image"]).toBe(
+      "radial-gradient(ellipse 40% 25% at 40% 50%, #000 calc(100% - 10px), transparent 100%)",
+    );
+  });
+  it("draws an adjusted circle in a tile centred on its centre, sized by the shorter side", () => {
+    const c = css({ type: "circle", x: 50, y: 50, width: 90 });
+    expect(c["mask-image"]).toBe("radial-gradient(circle closest-side, #000 30%, transparent 30%)");
+    expect(c["mask-size"]).toBe("300% 300%");
+    expect(c["mask-position"]).toBe("50% 50%");
+    expect(css({ type: "circle", x: 0, y: 100 })["mask-position"]).toBe("75% 25%");
+  });
+  it("lets the hidden part show through with density, inverted too", () => {
+    expect(css({ type: "linear", density: 60 })["mask-image"]).toBe("linear-gradient(180deg, #000 50%, rgba(0, 0, 0, 0.4) 100%)");
+    expect(css({ type: "linear", density: 60, invert: true })["mask-image"]).toBe("linear-gradient(180deg, rgba(0, 0, 0, 0.4) 50%, #000 100%)");
+    const im = css({ type: "image", url: "/m.png", density: 75, x: 20 });
+    expect(im["mask-image"]).toBe('url("/m.png"), linear-gradient(rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.25))');
+    expect(im["mask-position"]).toBe("20% 50%, 0 0");
+    expect(css({ type: "image", url: "/m.png", fit: "contain" })["mask-size"]).toBe("contain");
+  });
+});
+
+describe("crop to content", () => {
+  it("finds the visible part of a picture", () => {
+    const w = 10, h = 8;
+    const d = new Uint8ClampedArray(w * h * 4);
+    for (const [x, y] of [[2, 3], [6, 5], [4, 1]]) d[(y * w + x) * 4 + 3] = 255;
+    expect(alphaBounds(d, w, h)).toEqual({ x0: 2, y0: 1, x1: 7, y1: 6 });
+    expect(alphaBounds(new Uint8ClampedArray(w * h * 4), w, h)).toBeNull();
+  });
+  it("turns it into a crop for the way the layer shows the picture", () => {
+    const box = { iw: 100, ih: 100, x0: 25, y0: 10, x1: 75, y1: 100 };
+    expect(cropToContent(box, 200, 200, "stretch")).toEqual({ left: 25, top: 10, right: 25 });
+    // Whole picture in a wide layer: the picture sits in the middle 100 px of 300.
+    expect(cropToContent(box, 300, 100, "contain")).toEqual({ left: 41.7, top: 10, right: 41.7 });
+    expect(cropToContent(box, 300, 100, "contain", "left")).toEqual({ left: 8.3, top: 10, right: 75 });
+  });
+});
+
+import { finishCrop, openCrop } from "../src/crop";
+
+describe("finishing a crop", () => {
+  const rect = { left: 100, top: 50, width: 200, height: 100 };
+  it("shrinks the box to the crop and keeps the rest as bleed, and opens back out", () => {
+    const l = { x: 25, y: "12.5%", width: 50, height: "100px", crop: { left: 10, right: 40, top: 20 } };
+    const p = finishCrop(l as never, rect, 400, 400)!;
+    expect(p).toEqual({ x: 30, y: "17.5%", width: 25, height: "80px", crop: undefined, bleed: { left: 20, top: 25, right: 80 } });
+    const after = { ...l, ...p };
+    const back = openCrop(after as never, { left: 120, top: 70, width: 100, height: 80 }, 400, 400)!;
+    expect(back).toEqual({ x: 25, y: "12.5%", width: 50, height: "100px", crop: { left: 10, right: 40, top: 20 }, bleed: undefined });
+  });
+  it("leaves auto-height layers, folders and uncropped layers alone", () => {
+    expect(finishCrop({ height: "auto", crop: { top: 10 } } as never, rect, 400, 400)).toBeUndefined();
+    expect(finishCrop({ folder: {}, height: 50, crop: { top: 10 } } as never, rect, 400, 400)).toBeUndefined();
+    expect(finishCrop({ height: 50 } as never, rect, 400, 400)).toBeUndefined();
+  });
+  it("keeps a turned layer's content where it is", () => {
+    const l = { x: 0, y: 0, width: 50, height: 25, rotation: 30, crop: { left: 50 } };
+    const p = finishCrop(l as never, rect, 400, 400)!;
+    // Content point (0,0) of the box, on screen, before and after.
+    const screen = (T: [number, number], w: number, h: number, p: [number, number]) => {
+      const a = (30 * Math.PI) / 180, O = [T[0] + w / 2, T[1] + h / 2], d = [p[0] - O[0], p[1] - O[1]];
+      return [O[0] + d[0] * Math.cos(a) - d[1] * Math.sin(a), O[1] + d[0] * Math.sin(a) + d[1] * Math.cos(a)];
+    };
+    const nx = (Number(p.x) / 100) * 400, ny = (Number(p.y) / 100) * 400, nw = (Number(p.width) / 100) * 400, nh = (Number(p.height) / 100) * 400;
+    const bl = (p.bleed!.left! / 100) * nw;
+    const a = screen([100, 50], 200, 100, [100, 50]);
+    const b = screen([nx, ny], nw, nh, [nx - bl, ny]);
+    expect(b[0]).toBeCloseTo(a[0], 0);
+    expect(b[1]).toBeCloseTo(a[1], 0);
+  });
+});

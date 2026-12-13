@@ -1780,12 +1780,19 @@ export class LayerCard extends LitElement {
         this._clipping = i;
         const inner = this._renderLayer(i, tree, member);
         this._clipping = -1;
-        return html`<div class="cm" data-clip=${i} style="left:${m.x}px;top:${m.y}px;width:${m.w}px;height:${m.h}px;z-index:${i + 1};transform:${m.t};-webkit-mask:${m.mask};mask:${m.mask}${v.visible && !v.settings.hidden ? "" : ";display:none"}">
-          <div class="cm-in" style="left:${-m.x}px;top:${-m.y}px;width:${m.pw}px;height:${m.ph}px;transform-origin:${m.x + m.w / 2}px ${m.y + m.h / 2}px;transform:${m.inv}">${inner}</div>
+        // The clipped layer's blend mode goes on the masked group, so it still mixes with the base and everything
+        // under it (inside the group it would only have itself to blend with).
+        const blend = v.settings.blend_mode && v.settings.blend_mode !== "normal" ? `;mix-blend-mode:${v.settings.blend_mode}` : "";
+        // The base turns around its own anchor point.
+        const og = originOf(this._views[this._clipBase(i)]?.settings.origin);
+        return html`<div class="cm" data-clip=${i} style="left:${m.x}px;top:${m.y}px;width:${m.w}px;height:${m.h}px;z-index:${i + 1};transform-origin:${og.x}% ${og.y}%;transform:${m.t};-webkit-mask:${m.mask};mask:${m.mask}${blend}${v.visible && !v.settings.hidden ? "" : ";display:none"}">
+          <div class="cm-in" style="left:${-m.x}px;top:${-m.y}px;width:${m.pw}px;height:${m.ph}px;transform-origin:${m.x + (m.w * og.x) / 100}px ${m.y + (m.h * og.y) / 100}px;transform:${m.inv}">${inner}</div>
         </div>`;
       }
     }
     let style = v.style;
+    // Inside a clipping mask the blend mode is on the mask's group instead (see above).
+    if (this._clipping === i) style = style.replace(/(^|; )mix-blend-mode: [^;]+/, "");
     if (member) {
       style += member.arrange === "turns"
         ? "; left: 0; top: 0; width: 100%; height: 100%"

@@ -677,6 +677,110 @@ export class LayerCardOverlay extends LitElement {
       <span class="croph v" style="left:${R}px;top:${(T + B) / 2}px" @pointerdown=${(e: PointerEvent) => edge(e, "right")}></span>`;
   }
 
+  /**
+   * Mask handles: the centre (drag to move a circle, ellipse, radial fade or mask picture), the size (circle radius,
+   * ellipse and radial width and height), and for a fade in a direction its start and end along the line and a knob
+   * that turns it.
+   */
+  private _renderMask(i: number, l: OverlayLayer, r: Rect) {
+    const m = l.mask;
+    if (!m?.type) return nothing;
+    const w = r.width;
+    const h = r.height;
+    const num = (v: unknown, d: number) => (v === undefined || v === null || v === "" || !Number.isFinite(Number(v)) ? d : Number(v));
+    const send = (patch: Partial<NonNullable<OverlayLayer["mask"]>>) => ({ mask: { ...m, ...patch } }) as Partial<LayerSettings>;
+    const round = (n: number) => Math.round(n * 10) / 10;
+    const toBox = ([lx, ly]: [number, number]): [number, number] => [lx + w / 2, ly + h / 2];
+    const plain = [m.x, m.y, m.width, m.height, m.feather, m.density].every((v) => v === undefined);
+    const minSide = Math.min(w, h) || 1;
+    // An older plain circle was cut at half the box's diagonal over √2: keep its size when it first gets adjusted.
+    const circleR = m.type === "circle" && plain ? 0.5 * Math.sqrt((w * w + h * h) / 2) : (num(m.width, 100) / 100) * (minSide / 2);
+    const keep: Partial<NonNullable<OverlayLayer["mask"]>> = m.type === "circle" && plain ? { width: round((circleR / (minSide / 2)) * 100) } : {};
+    const cx = (num(m.x, 50) / 100) * w;
+    const cy = (num(m.y, 50) / 100) * h;
+    const centreDrag = (e: PointerEvent) =>
+      this._beginOp(e, i, (lp, ev) => {
+        const [bx, by] = toBox(lp);
+        let x = (bx / (w || 1)) * 100;
+        let y = (by / (h || 1)) * 100;
+        if (!ev.ctrlKey && !ev.metaKey) {
+          const s = this.scale || 1;
+          const near = (v: number, size: number) => [0, 50, 100].find((t) => Math.abs(((v - t) / 100) * size) < 8 / s);
+          x = near(x, w) ?? x;
+          y = near(y, h) ?? y;
+        }
+        this._readout = { left: r.left, top: r.top + r.height, text: `Mask centre ${round(x)}% × ${round(y)}%` };
+        return send({ ...keep, x: round(x), y: round(y) });
+      });
+    const centre = (draggable: boolean, x = cx, y = cy) =>
+      html`<span class="mcentre ${draggable ? "" : "fixed"}" style="left:${x}px;top:${y}px" title=${draggable ? "Mask centre: drag to move it (snaps to the middle and edges; Ctrl: no snap)" : "Middle of the fade"}
+        @pointerdown=${draggable ? centreDrag : undefined}></span>`;
+    if (m.type === "image") return centre(true);
+    if (m.type === "linear") {
+      const a0 = num(m.angle, 180);
+      const th = (a0 * Math.PI) / 180;
+      const L = Math.abs(w * Math.sin(th)) + Math.abs(h * Math.cos(th));
+      const dx = Math.sin(th);
+      const dy = -Math.cos(th);
+      const at = (p: number): [number, number] => [w / 2 + (p / 100 - 0.5) * L * dx, h / 2 + (p / 100 - 0.5) * L * dy];
+      const posOf = ([lx, ly]: [number, number]) => round(Math.max(0, Math.min(100, ((lx * dx + ly * dy) / (L || 1) + 0.5) * 100)));
+      const along = (e: PointerEvent, key: "start" | "end") =>
+        this._beginOp(e, i, (lp) => {
+          const p = posOf(lp);
+          this._readout = { left: r.left, top: r.top + r.height, text: `Fade ${key === "start" ? "starts" : "ends"} at ${p}%` };
+          return send({ [key]: p });
+        });
+      const turn = (e: PointerEvent) =>
+        this._beginOp(e, i, ([lx, ly], ev) => {
+          let a = ((Math.atan2(lx, -ly) * 180) / Math.PI + 360) % 360;
+          a = ev.shiftKey ? Math.round(a / 15) * 15 : Math.round(a);
+          this._readout = { left: r.left, top: r.top + r.height, text: `Fade direction ${a}°` };
+          return send({ angle: a });
+        });
+      const [x1, y1] = at(0);
+      const [x2, y2] = at(100);
+      const [s1, t1] = at(num(m.start, 50));
+      const [s2, t2] = at(num(m.end, 100));
+      const off = 18 / (this.scale || 1);
+      return html`<svg class="grad-line mask-line" width=${w} height=${h}>
+          <line x1=${x1} y1=${y1} x2=${x2} y2=${y2} class="shadow"></line>
+          <line x1=${x1} y1=${y1} x2=${x2} y2=${y2}></line>
+        </svg>
+        ${centre(false, w / 2, h / 2)}
+        <span class="mstop" title="Where the fade starts: drag along the line" style="left:${s1}px;top:${t1}px" @pointerdown=${(e: PointerEvent) => along(e, "start")}></span>
+        <span class="mstop end" title="Where the fade ends: drag along the line" style="left:${s2}px;top:${t2}px" @pointerdown=${(e: PointerEvent) => along(e, "end")}></span>
+        <span class="gend" title="Drag to turn the fade (Shift: 15° steps)" style="left:${x2 + dx * off}px;top:${y2 + dy * off}px" @pointerdown=${turn}></span>`;
+    }
+    // Circle, ellipse and radial fade: an outline at the edge, a centre and size handles.
+    const rx = m.type === "circle" ? circleR : (num(m.width, 100) / 100) * (w / 2);
+    const ry = m.type === "circle" ? circleR : (num(m.height, num(m.width, 100)) / 100) * (h / 2);
+    const size = (e: PointerEvent, axis: "x" | "y" | "r") =>
+      this._beginOp(e, i, (lp) => {
+        const [bx, by] = toBox(lp);
+        if (axis === "r") {
+          const d = Math.hypot(bx - cx, by - cy);
+          const v = round((d / (minSide / 2)) * 100);
+          this._readout = { left: r.left, top: r.top + r.height, text: `Mask size ${v}%` };
+          return send({ ...keep, width: v });
+        }
+        const v = axis === "x" ? round((Math.abs(bx - cx) / (w / 2 || 1)) * 100) : round((Math.abs(by - cy) / (h / 2 || 1)) * 100);
+        this._readout = { left: r.left, top: r.top + r.height, text: `Mask ${axis === "x" ? "width" : "height"} ${v}%` };
+        // A radial fade's height follows its width until it is set on its own.
+        const both = axis === "x" && m.height === undefined ? { width: v, height: num(m.width, 100) } : {};
+        return send(axis === "x" ? { ...both, width: v } : { height: v });
+      });
+    const rings = m.type === "radial" ? [num(m.start, 50), num(m.end, 100)] : [100];
+    return html`<svg class="grad-line mask-line" width=${w} height=${h}>
+        ${rings.map((p) => html`<ellipse cx=${cx} cy=${cy} rx=${(rx * p) / 100} ry=${(ry * p) / 100} class="shadow"></ellipse>
+          <ellipse cx=${cx} cy=${cy} rx=${(rx * p) / 100} ry=${(ry * p) / 100}></ellipse>`)}
+      </svg>
+      ${centre(true)}
+      ${m.type === "circle"
+        ? html`<span class="msize" title="Drag to resize the circle" style="left:${cx + rx}px;top:${cy}px" @pointerdown=${(e: PointerEvent) => size(e, "r")}></span>`
+        : html`<span class="msize" title="Drag to change the width" style="left:${cx + rx}px;top:${cy}px" @pointerdown=${(e: PointerEvent) => size(e, "x")}></span>
+            <span class="msize" title="Drag to change the height" style="left:${cx}px;top:${cy + ry}px" @pointerdown=${(e: PointerEvent) => size(e, "y")}></span>`}`;
+  }
+
   /** The gradient the handles edit, and how to send a changed one back. */
   private _gradTarget(l: OverlayLayer | undefined): { g?: GradientConfig; send: (g: GradientConfig) => Partial<LayerSettings> } {
     const key = this.gradEdit!.key;
@@ -915,6 +1019,7 @@ export class LayerCardOverlay extends LitElement {
           ${sel && !locked && this.mode === "transform" ? this._renderTransform(i, l, r) : nothing}
           ${sel && !locked && this.mode === "crop" ? this._renderCrop(i, l, r) : nothing}
           ${sel && !locked && this.mode === "move" && this.gradEdit?.index === i ? this._renderGradient(i, l, r) : nothing}
+          ${sel && !locked && this.mode === "move" && l.mask?.type && !this.multi.length ? this._renderMask(i, l, r) : nothing}
           ${anchor
             ? html`<span class="anchor" style="left:${og.x}%;top:${og.y}%" title="Anchor point: the layer turns and scales around it. Drag to move (snaps to corners, edges and middle; Ctrl: no snap); double-click for the middle"
                 @pointerdown=${(e: PointerEvent) => this._anchorDrag(e, i)}
@@ -1305,6 +1410,61 @@ export class LayerCardOverlay extends LitElement {
       border: 2px solid #fff;
       box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
       cursor: ew-resize;
+    }
+    .mask-line ellipse {
+      fill: none;
+      stroke: #fff;
+      stroke-width: calc(1.5px * var(--inv, 1));
+      stroke-dasharray: calc(5px * var(--inv, 1));
+    }
+    .mask-line ellipse.shadow {
+      stroke: rgba(0, 0, 0, 0.6);
+      stroke-width: calc(3px * var(--inv, 1));
+      stroke-dasharray: none;
+    }
+    .mcentre,
+    .msize,
+    .mstop {
+      position: absolute;
+      box-sizing: border-box;
+      translate: -50% -50%;
+      scale: calc(var(--inv, 1) * var(--lc-touch, 1));
+      z-index: 3;
+    }
+    .mcentre {
+      width: 14px;
+      height: 14px;
+      rotate: 45deg;
+      border: 2px solid #fff;
+      background: #e91e63;
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+      cursor: move;
+    }
+    .mcentre.fixed {
+      cursor: default;
+      pointer-events: none;
+      width: 10px;
+      height: 10px;
+    }
+    .msize {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 2px solid #e91e63;
+      background: #fff;
+      cursor: nwse-resize;
+    }
+    .mstop {
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      border: 2px solid #fff;
+      background: #000;
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+      cursor: grab;
+    }
+    .mstop.end {
+      background: transparent;
     }
     .gstop.removing {
       opacity: 0.35;

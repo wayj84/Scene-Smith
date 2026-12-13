@@ -12,7 +12,7 @@ const SETTING_KEYS: (keyof LayerSettings)[] = [
   "x", "y", "width", "height", "rotation", "opacity", "background", "color", "tint", "effects",
   "shadow", "blur", "backdrop_blur", "blend_mode", "radius", "mask", "background_gradient", "background_image", "background_opacity",
   "background_video", "auto_color", "text_shadow", "skew_x", "skew_y", "warp", "crop", "transition", "animation", "interactive", "overflow", "hidden", "css",
-  "origin", "font", "font_scale",
+  "origin", "font", "font_scale", "bleed",
 ];
 
 /**
@@ -255,6 +255,22 @@ export function transformCss(s: ResolvedSettings): string {
 /** Crop and mask declarations. Applied inside the layer's effects, like Photoshop: effects follow the cut shape. */
 export function clipCss(s: ResolvedSettings): string {
   const out: string[] = [];
+  const bl = s.bleed;
+  const b = [bl?.top, bl?.right, bl?.bottom, bl?.left].map((n) => Math.max(0, Number(n) || 0) / 100);
+  if (b.some(Boolean)) {
+    // A finished crop: the content is bigger than the box by the bleed, and only the box (less any new crop) shows.
+    const [t, r, bt, l] = b;
+    out.push(`inset: ${-t * 100}% ${-r * 100}% ${-bt * 100}% ${-l * 100}%; width: auto; height: auto`);
+    const c = s.crop ?? {};
+    const cc = [c.top, c.right, c.bottom, c.left].map((n) => Math.max(0, Math.min(100, Number(n) || 0)) / 100);
+    const fw = 1 + l + r;
+    const fh = 1 + t + bt;
+    const pc = (n: number) => `${Math.round(n * 100000) / 1000}%`;
+    const rad = s.radius !== undefined && s.radius !== "" && s.radius !== 0 ? ` round ${typeof s.radius === "number" ? `${s.radius}px` : s.radius}` : "";
+    out.push(`clip-path: inset(${pc((t + cc[0]) / fh)} ${pc((r + cc[1]) / fw)} ${pc((bt + cc[2]) / fh)} ${pc((l + cc[3]) / fw)}${rad})`);
+    for (const [k, v] of maskCss(s.mask)) if (k !== "clip-path") out.push(`${k}: ${v}`);
+    return out.join("; ");
+  }
   const crop = cropCss(s);
   if (crop) out.push(`clip-path: ${crop}`);
   for (const [k, v] of maskCss(s.mask)) if (!(crop && k === "clip-path")) out.push(`${k}: ${v}`);
@@ -409,32 +425,67 @@ export function computeLayer(
 /** CSS declarations for a layer mask. */
 export function maskCss(m: MaskConfig | undefined): [string, string][] {
   if (!m || !m.type) return [];
-  const a = m.invert ? "transparent" : "#000";
-  const b = m.invert ? "#000" : "transparent";
-  const start = Number(m.start ?? 50);
-  const end = Number(m.end ?? 100);
+  const num = (v: unknown, d: number) => (v === undefined || v === null || v === "" || !Number.isFinite(Number(v)) ? d : Number(v));
+  const dens = Math.max(0, Math.min(100, num(m.density, 100))) / 100;
+  const hid = dens >= 1 ? "transparent" : `rgba(0, 0, 0, ${Math.round((1 - dens) * 1000) / 1000})`;
+  const a = m.invert ? hid : "#000";
+  const b = m.invert ? "#000" : hid;
+  const start = num(m.start, 50);
+  const end = num(m.end, 100);
+  const x = num(m.x, 50);
+  const y = num(m.y, 50);
+  const w = Math.max(0, num(m.width, 100));
+  const h = Math.max(0, num(m.height, w));
+  const f = Math.max(0, num(m.feather, 0));
+  const edge = (r: string) => (f ? `${a} calc(${r} - ${f}px), ${b} ${r}` : `${a} ${r}, ${b} ${r}`);
+  // Older designs: the plain circle and ellipse cut, unchanged.
+  const plain = [m.x, m.y, m.width, m.height, m.feather, m.density].every((v) => v === undefined);
   const img = (v: string): [string, string][] => [
     ["-webkit-mask-image", v],
     ["mask-image", v],
   ];
+  const r = (n: number) => Math.round(n * 1000) / 1000;
   switch (m.type) {
     case "linear":
-      return img(`linear-gradient(${Number(m.angle ?? 180)}deg, ${a} ${start}%, ${b} ${end}%)`);
+      return img(`linear-gradient(${num(m.angle, 180)}deg, ${a} ${start}%, ${b} ${end}%)`);
     case "radial":
-      return img(`radial-gradient(closest-side, ${a} ${start}%, ${b} ${end}%)`);
-    case "circle":
-      return [["clip-path", "circle(50% at 50% 50%)"]];
-    case "ellipse":
-      return [["clip-path", "ellipse(50% 50% at 50% 50%)"]];
-    case "image":
-      if (!m.url) return [];
+      if (plain) return img(`radial-gradient(closest-side, ${a} ${start}%, ${b} ${end}%)`);
+      return img(`radial-gradient(ellipse ${r(w / 2)}% ${r(h / 2)}% at ${x}% ${y}%, ${a} ${start}%, ${b} ${end}%)`);
+    case "circle": {
+      if (plain) return [["clip-path", "circle(50% at 50% 50%)"]];
+      // A circle sized by the layer's shorter side wherever its centre goes: drawn in a tile three times the
+      // layer's size (so "closest-side" is 1.5× the shorter side) placed with its middle on the centre.
+      const stop = `${r(w / 3)}%`;
+      const pos = (c: number) => `${r((150 - c) / 2)}%`;
       return [
-        ...img(`url("${m.url.replace(/"/g, "%22")}")`),
-        ["-webkit-mask-size", "100% 100%"],
-        ["mask-size", "100% 100%"],
+        ...img(`radial-gradient(circle closest-side, ${edge(stop)})`),
+        ["-webkit-mask-size", "300% 300%"],
+        ["mask-size", "300% 300%"],
+        ["-webkit-mask-position", `${pos(x)} ${pos(y)}`],
+        ["mask-position", `${pos(x)} ${pos(y)}`],
         ["-webkit-mask-repeat", "no-repeat"],
         ["mask-repeat", "no-repeat"],
       ];
+    }
+    case "ellipse":
+      if (plain) return [["clip-path", "ellipse(50% 50% at 50% 50%)"]];
+      return img(`radial-gradient(ellipse ${r(w / 2)}% ${r(h / 2)}% at ${x}% ${y}%, ${edge("100%")})`);
+    case "image": {
+      if (!m.url) return [];
+      const size = m.fit === "contain" || m.fit === "cover" ? (m.width !== undefined ? `${w}% auto` : m.fit) : `${w}% ${h}%`;
+      // Density: a faint even layer added on top lets the hidden part show through a little.
+      const faint = dens < 1 ? `, linear-gradient(rgba(0, 0, 0, ${r(1 - dens)}), rgba(0, 0, 0, ${r(1 - dens)}))` : "";
+      const two = (v: string, all: string) => (faint ? `${v}, ${all}` : v);
+      return [
+        ...img(`url("${m.url.replace(/"/g, "%22")}")${faint}`),
+        ["-webkit-mask-size", two(size, "100% 100%")],
+        ["mask-size", two(size, "100% 100%")],
+        ["-webkit-mask-position", two(`${x}% ${y}%`, "0 0")],
+        ["mask-position", two(`${x}% ${y}%`, "0 0")],
+        ["-webkit-mask-repeat", "no-repeat"],
+        ["mask-repeat", "no-repeat"],
+      ];
+    }
   }
   return [];
 }

@@ -21,6 +21,8 @@ import { analysePerformance } from "./perf";
 import { prefs, savePrefs, loadPrefs, onPrefs, textStyles, type NewLayerLook, type TextStyle } from "./prefs";
 import { toYaml } from "./yamlish";
 import { deconstruct } from "./deconstruct";
+import { contentBox, cropToContent } from "./trim";
+import { canFinishCrop, finishCrop, openCrop, wholeRect } from "./crop";
 import { readPsdFile, readSvgFile, type ImportResult } from "./importfile";
 import { BG_MODELS, cutAuto, cutColour, fitPng, type BgMethod } from "./bgremove";
 import { fetchPicture, isLocal, localPath, mayHoldPicture, nameFrom, pictureSize, placePicture, prepareForUpload, readTransfer, type Dropped } from "./dropimport";
@@ -344,7 +346,45 @@ export class LayerCardEditor extends LitElement {
         /* ignore */
       }
     }
+    this._watchCrop();
   };
+
+  /** The canvas mode last seen, and the layer open in Crop. */
+  private _lastMode = "move";
+  private _cropAt = -1;
+
+  /**
+   * Crop opens a finished crop out to the whole content (so it can be uncropped), and leaving Crop, or picking
+   * another layer, finishes it: the layer's box shrinks to what shows.
+   */
+  private _watchCrop(): void {
+    if (!this.workspace || !this._config) return;
+    const m = bus().mode;
+    const sel = this._selected;
+    if (m === this._lastMode && (m !== "crop" || sel === this._cropAt)) return;
+    this._lastMode = m;
+    if (this._cropAt >= 0 && (m !== "crop" || sel !== this._cropAt)) {
+      const i = this._cropAt;
+      this._cropAt = -1;
+      this._cropBox(i, "finish");
+    }
+    if (m === "crop" && sel >= 0 && this._cropAt !== sel) {
+      this._cropAt = sel;
+      this._cropBox(sel, "open");
+    }
+  }
+
+  private _cropBox(i: number, how: "open" | "finish"): void {
+    const b = bus();
+    // Scenes and device layouts keep their own boxes: there the crop stays a plain crop.
+    if (b.scene || b.layout) return;
+    const raw = this._layers[i];
+    const r = b.rects[i];
+    if (!raw || !r?.width) return;
+    const l = this._view(raw, i);
+    const patch = how === "open" ? openCrop(l, r, b.canvas.width, b.canvas.height) : finishCrop(l, r, b.canvas.width, b.canvas.height);
+    if (patch) this._patchLayer(i, patch);
+  }
 
   private _onBusUndo = (): void => this.undo();
   /** ＋ / － page under the canvas: the layout's canvas grows or shrinks by one screen, layers stay where they are. */
@@ -558,6 +598,7 @@ export class LayerCardEditor extends LitElement {
   /** Lets the canvas show gradient handles for the gradient open in the side panel. */
   protected updated(): void {
     if (!this.workspace) return;
+    this._watchCrop();
     const b = bus();
     // A state is edited on its own layer: picking another layer (or removing the state) stops editing it.
     if (b.ruleEdit && (b.ruleEdit.layer !== this._selected || !this._layers[b.ruleEdit.layer]?.overrides?.[b.ruleEdit.rule])) {
@@ -1569,6 +1610,7 @@ export class LayerCardEditor extends LitElement {
     const a = (e as CustomEvent<string>).detail;
     const b = bus();
     switch (a) {
+      case "crop-trim": return void this._cropToContent(this._selected);
       case "gallery": return this._openGallery();
       case "ai": return this._openModal({ kind: "ai", index: -1 });
       case "new": return this._openModal({ kind: "new", index: -1 });
@@ -3673,6 +3715,49 @@ export class LayerCardEditor extends LitElement {
         : nothing}`;
   }
 
+  /** A mask's adjustments: direction and fade, centre, size, soft edge, density, invert, and the picture for a picture mask. */
+  private _maskFields(m: NonNullable<LayerConfig["mask"]>, setMask: (patch: Partial<NonNullable<LayerConfig["mask"]>>) => void): TemplateResult {
+    const t = m.type;
+    const centred = t === "radial" || t === "circle" || t === "ellipse" || t === "image";
+    const num = (v: unknown, d: number) => (v === undefined || v === null || !Number.isFinite(Number(v)) ? d : Number(v));
+    const reset = () => setMask({ x: undefined, y: undefined, width: undefined, height: undefined, feather: undefined, density: undefined });
+    return html`
+      ${t === "linear" ? this._range("Direction", num(m.angle, 180), 0, 360, 1, "°", (n) => setMask({ angle: n })) : nothing}
+      ${t === "linear" || t === "radial"
+        ? html`${this._range("Fade starts", num(m.start, 50), 0, 100, 1, "%", (n) => setMask({ start: n }))}
+            ${this._range("Fade ends", num(m.end, 100), 0, 100, 1, "%", (n) => setMask({ end: n }))}`
+        : nothing}
+      ${centred
+        ? html`<div class="grid2">
+              ${this._range("Centre across", num(m.x, 50), 0, 100, 0.5, "%", (n) => setMask({ x: n }))}
+              ${this._range("Centre down", num(m.y, 50), 0, 100, 0.5, "%", (n) => setMask({ y: n }))}
+            </div>
+            ${t === "circle"
+              ? this._range("Size", num(m.width, 100), 1, 300, 1, "%", (n) => setMask({ width: n }))
+              : html`<div class="grid2">
+                  ${this._range("Width", num(m.width, 100), 1, 300, 1, "%", (n) => setMask({ width: n, height: m.height ?? num(m.width, 100) }))}
+                  ${this._range("Height", num(m.height, num(m.width, 100)), 1, 300, 1, "%", (n) => setMask({ height: n }))}
+                </div>`}`
+        : nothing}
+      ${t === "circle" || t === "ellipse" ? this._range("Soft edge", num(m.feather, 0), 0, 200, 1, "px", (n) => setMask({ feather: n || undefined })) : nothing}
+      ${this._range("Density", num(m.density, 100), 0, 100, 1, "%", (n) => setMask({ density: n >= 100 ? undefined : n }))}
+      ${t === "image"
+        ? html`${this._pictureField("Mask picture", m.url ?? "", "/local/mask.png", (url) => setMask({ url: url || undefined }))}
+            <label>Fit <select @change=${(e: Event) => {
+              const v = (e.target as HTMLSelectElement).value;
+              setMask({ fit: v === "stretch" ? undefined : (v as "contain") });
+            }}>
+              ${[["stretch", "Stretch to the layer"], ["contain", "Whole picture"], ["cover", "Fill (crop)"]].map(
+                ([v, l]) => html`<option value=${v} ?selected=${(m.fit ?? "stretch") === v}>${l}</option>`,
+              )}
+            </select></label>`
+        : html`<label class="check"><input type="checkbox" .checked=${!!m.invert} @change=${(e: Event) => setMask({ invert: (e.target as HTMLInputElement).checked || undefined })} /> Invert</label>`}
+      <div class="row">
+        <span class="muted">${centred ? "Drag the pink diamond on the canvas to move it, and the round handles to resize." : t === "linear" ? "On the canvas, drag the squares along the line and the round knob to turn it." : ""} Density below 100% lets the hidden part show through faintly.</span>
+        <button @click=${reset}>↺ Reset</button>
+      </div>`;
+  }
+
   private _renderShape(i: number, l: LayerConfig): TemplateResult {
     const m = l.mask;
     const setMask = (patch: Partial<NonNullable<LayerConfig["mask"]>> | undefined) =>
@@ -3708,15 +3793,7 @@ export class LayerCardEditor extends LitElement {
           )}
         </select>
       </label>
-      ${m && (m.type === "linear" || m.type === "radial")
-        ? html`${m.type === "linear" ? this._range("Direction", Number(m.angle ?? 180), 0, 360, 1, "°", (n) => setMask({ angle: n })) : nothing}
-            ${this._range("Fade starts", Number(m.start ?? 50), 0, 100, 1, "%", (n) => setMask({ start: n }))}
-            ${this._range("Fade ends", Number(m.end ?? 100), 0, 100, 1, "%", (n) => setMask({ end: n }))}
-            <label class="check"><input type="checkbox" .checked=${!!m.invert} @change=${(e: Event) => setMask({ invert: (e.target as HTMLInputElement).checked || undefined })} /> Invert</label>`
-        : nothing}
-      ${m?.type === "image"
-        ? this._pictureField("Mask picture", m.url ?? "", "/local/mask.png", (url) => setMask({ url: url || undefined }))
-        : nothing}
+      ${m ? this._maskFields(m, setMask) : nothing}
     </div>`;
   }
 
@@ -4152,6 +4229,41 @@ export class LayerCardEditor extends LitElement {
     </label>`;
   }
 
+  /** Crop to content: hides the see-through edges of a picture layer's picture. */
+  private async _cropToContent(i: number): Promise<void> {
+    const l = this._layers[i];
+    const r = bus().rects[i];
+    const src = l?.picture?.url ? renderTemplate(l.picture.url, this._hass) : "";
+    if (!l || !src) {
+      this._note = "Crop to content works on picture layers";
+      return;
+    }
+    if (!r?.width || !r.height) return;
+    try {
+      const box = await contentBox(src);
+      if (!box) {
+        this._note = "The picture is see-through all over: nothing to crop to";
+        return;
+      }
+      const v = this._view(l, i);
+      // Measured on the whole picture, even when an earlier crop already shrank the box.
+      const whole = wholeRect(v, r);
+      const crop = cropToContent(box, whole.width, whole.height, l.picture!.fit, l.picture!.position);
+      const c = Object.keys(crop).length ? crop : undefined;
+      const cw = bus().canvas;
+      if (bus().mode === "crop" || !canFinishCrop(v) || bus().scene || bus().layout) this._patchLayer(i, { crop: c });
+      else {
+        // Not in Crop: finish it straight away, so the layer's box hugs the picture.
+        const open = v.bleed ? openCrop(v, r, cw.width, cw.height) ?? {} : {};
+        const next = { ...v, ...open, crop: c, bleed: undefined } as LayerConfig;
+        this._patchLayer(i, finishCrop(next, whole, cw.width, cw.height) ?? { ...open, crop: undefined, bleed: undefined });
+      }
+      this._note = Object.keys(crop).length ? "Cropped to the picture's visible part" : "No see-through edges to crop";
+    } catch (e) {
+      this._note = (e as Error).message;
+    }
+  }
+
   /** Free Transform and crop, also editable on the canvas (T and C). */
   private _renderTransform(i: number, l: LayerConfig, folder = false): TemplateResult {
     const c = l.crop ?? {};
@@ -4187,6 +4299,9 @@ export class LayerCardEditor extends LitElement {
       <div class="row">
         <button class=${bus().mode === "transform" ? "active-btn" : ""} @click=${() => mode("transform")}>⬚ Free Transform on canvas (T)</button>
         <button class=${bus().mode === "crop" ? "active-btn" : ""} @click=${() => mode("crop")}>⛶ Crop on canvas (C)</button>
+        ${l.picture?.url
+          ? html`<button title="Crops away the see-through edges of the picture" @click=${() => this._cropToContent(i)}>✂ Crop to content</button>`
+          : nothing}
       </div>
       ${this._range("Slant across", Number(l.skew_x ?? 0), -70, 70, 0.5, "°", (n) => this._patchLayer(i, { skew_x: n || undefined }))}
       ${this._range("Slant down", Number(l.skew_y ?? 0), -70, 70, 0.5, "°", (n) => this._patchLayer(i, { skew_y: n || undefined }))}

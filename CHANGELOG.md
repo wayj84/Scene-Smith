@@ -4,7 +4,7 @@ All notable changes to Layer Card. Versions follow [semantic versioning](https:/
 
 ## 1.5.0
 
-States that animate, anchor points, folders you can move and scale as one, and locked layers that stay out of the way.
+States that animate, anchor points, mask adjustments, crops that shrink the layer, folders you can move and scale as one, and locked layers that stay out of the way.
 
 - **States** (the Layer tab's *When* section, formerly conditional overrides): name each state, then press **✎ Edit on canvas** and move, resize, turn, recolour or fade the layer. Those changes go into the state, not the layer; press ✓ Done to go back. When the state's conditions change on the dashboard the layer animates between them, and the editor plays the same animation as you switch between editing a state and the layer.
   - Each state has its own **Animate into this state** time, feel (Ease, Smooth, Slow down, Speed up, Steady, Springy, Snappy, Bouncy) and delay. The same animation takes the layer back out unless the layer has smooth changes of its own.
@@ -14,6 +14,10 @@ States that animate, anchor points, folders you can move and scale as one, and l
 - **Anchor point** for rotation and scaling (Layer tab, under Rotation): a nine-point picker plus X and Y in %. Rotation, slant, perspective and loop animations (spin, pulse, wobble…) turn and scale around it. On the canvas a ⊕ target shows it in Free Transform (T), or whenever it is off-centre: drag it anywhere (it snaps to corners, edges and the middle; Ctrl to stop snapping), double-click it for the middle. Moving the anchor never moves a turned layer. Turning by the handle now pivots around the anchor, and resizing a turned layer keeps the opposite corner where it is. Stored as `origin`.
 - **Folders**: a selected folder now shows a box around everything in it. Drag it to move them all; drag a handle to scale them all together (places, sizes and text sizes). Arrow keys nudge the whole folder. Double-click inside the box to pick the layer under the pointer.
 - **Locked layers can't be picked on the canvas**: clicks go straight through to the layers under them, now even while the locked layer is selected, and layers inside a locked folder are locked too. Select them in the layers panel.
+- **Mask adjustments** (Layer tab › Mask): move the centre of a circle, ellipse, radial fade or mask picture; size the circle, the ellipse's width and height, the radial fade and the picture; a soft edge for circles and ellipses; density, so the hidden part can show through faintly; and how a mask picture fits. On the canvas the mask shows its centre (pink diamond) and size handles to drag, and a fade in a direction shows its line, with its start and end to slide along it and a knob to turn it. Older circle and ellipse masks look the same until you adjust them.
+- **Crop to content**: ✂ on a picture layer (Transform and crop, or the Crop bar on the canvas) crops away the see-through edges of the picture.
+- **Finished crops shrink the layer**: leaving Crop (Done, Enter, another tool or another layer) shrinks the layer's box to what shows, so its handles, snapping, alignment and anchor point fit the visible part. Opening Crop again shows the whole picture to uncrop it. Stored as `bleed`.
+- **Clipping masks keep blend modes**: a clipped layer set to multiply, screen, overlay… now mixes with the layer it is clipped to and everything under it, as in Photoshop. Clipping to a layer with its own anchor point now turns the clipped layer with it correctly.
 - Fixed: a layer's *Font* and *Text size* for the cards inside it had no effect on the dashboard.
 
 ## 1.4.0

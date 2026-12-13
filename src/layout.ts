@@ -48,7 +48,7 @@ export function inScene(l: LayerConfig, scene: string | undefined): LayerConfig 
 export const STATE_KEYS = [
   "x", "y", "width", "height", "rotation", "opacity", "hidden", "background", "background_gradient", "background_image", "background_opacity",
   "color", "tint", "effects", "shadow", "blur", "backdrop_blur", "blend_mode", "radius", "mask", "skew_x", "skew_y", "warp", "crop",
-  "transition", "animation", "origin", "font", "font_scale", "auto_color", "text_shadow", "interactive", "overflow", "css",
+  "transition", "animation", "origin", "font", "font_scale", "bleed", "auto_color", "text_shadow", "interactive", "overflow", "css",
 ] as const;
 
 /** While a layer's state is being edited, changes to what a state can hold go into that state. */
