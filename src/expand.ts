@@ -379,6 +379,8 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
   const setSide = (w: number) => ws.style.setProperty("--lc-side", `${Math.round(Math.min(Math.max(w, 300), window.innerWidth - 360))}px`);
   const savedSide = Number(localStorage.getItem("layer-card-side"));
   if (savedSide) setSide(savedSide);
+  // A portrait tablet: a narrower panel by default, so the canvas gets more of the screen.
+  else if (window.matchMedia("(pointer: coarse)").matches && window.innerWidth > 700 && window.innerWidth < 900) setSide(340);
   grip.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -817,6 +819,7 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
     hass: () => card?.hass,
     act: (a) => act(a),
     flags: () => ({ grid: b.grid > 0, rulers: b.rulers, navigator: navOn, conditions: !b.showAll }),
+    tool: () => tool,
   });
 
   // ---------- keyboard ----------

@@ -2,6 +2,14 @@
 
 All notable changes to Layer Card. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.7.0
+
+- **Editing on an iPad**. On a touch screen wider than a phone the workspace keeps its desktop layout with finger-sized targets: taller menu bar and buttons, bigger menu items, 44 px layer rows with larger eye, lock and clip buttons, bigger resize and rotate handles, a bigger anchor grid, and a wider side-panel edge to drag. Fields use 16 px text so Safari no longer zooms the page when you tap one.
+- **Touch versions of the mouse and keyboard moves**. Double-tap a text layer to type in it. Hold a layer's row in the Layers list for its menu (Safari sends no right-click), as you already could on the canvas. The layer menu has a new **Rename**. Drag one finger on the empty canvas or the area around it to pan (two fingers and pinch still work). The status bar shows the touch gestures, and Help › Canvas tips lists them.
+- **The on-screen keyboard no longer covers fields**. On an iPad or iPhone the workspace shrinks to the part of the screen above the keyboard and scrolls the field you're typing in into view.
+- On a portrait iPad the side panel starts narrower (340 px) so the canvas gets more room; drag its edge to change it, as before.
+- Fixed: the right-click (or hold) menu could run off the bottom of the screen. It now opens towards the side with more room and scrolls when it is still too tall.
+
 ## 1.6.0
 
 - **Drop a picture onto a layer to replace it**. Drag a picture in from your computer, a web page or another app. A picture layer, a picture card or a control lights up with its name under the pointer. Let go and choose **Replace picture** (size, place, crop, effects and states stay), **Add as a new layer**, or Cancel. On empty canvas it adds a layer as before.

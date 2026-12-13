@@ -46,7 +46,7 @@ function textStyle(t: NonNullable<LayerConfig["text"]>): string {
   ].filter(Boolean).join(";");
 }
 
-export const CARD_VERSION = "1.6.0";
+export const CARD_VERSION = "1.7.0";
 
 interface CardHelpers {
   createCardElement(config: unknown): LovelaceCard;
@@ -898,7 +898,7 @@ export class LayerCard extends LitElement {
   private _onOverlayDbl = (e: MouseEvent): void => {
     const i = this._selected;
     const l = this._config?.layers[i];
-    if (!l?.text || !this.expanded) return;
+    if (!l?.text || !this.expanded || this._typing === i) return;
     const el = this.renderRoot?.querySelector(`.layer[data-layer="${i}"]:not(.ghost)`) as HTMLElement | null;
     const r = el?.getBoundingClientRect();
     if (!r || e.clientX < r.left - 4 || e.clientX > r.right + 4 || e.clientY < r.top - 4 || e.clientY > r.bottom + 4) return;

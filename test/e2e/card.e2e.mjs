@@ -1189,3 +1189,55 @@ test("dropping a picture on a picture layer or a control part offers to replace 
   assert.deepEqual(await page.evaluate(() => window.errors), []);
   await page.close();
 });
+
+test("on an iPad the workspace has finger-sized targets, double-tap types, holding a row opens its menu, the pasteboard pans", async () => {
+  const page = await mount(
+    {
+      design: { width: 800, height: 500 },
+      layers: [
+        { name: "Title", text: { content: "Hello" }, x: 5, y: 5, width: 60, height: 15 },
+        { name: "Dot", shape: { type: "ellipse", fill: "orange" }, x: 70, y: 30, width: 15, height: 20 },
+      ],
+    },
+    [],
+    { viewport: { width: 1194, height: 834 }, hasTouch: true, isMobile: true },
+  );
+  const ws = await openWorkspace(page);
+  assert.ok(await ws.evaluate((d) => d.classList.contains("tablet") && !d.classList.contains("phone")), "tablet layout");
+  const ed = ws.locator("layer-card-editor");
+  assert.ok(await ed.evaluate((e) => e.hasAttribute("touch")), "editor knows it is on a touch screen");
+  const row = ed.locator(".layer-row", { hasText: "Dot" }).first();
+  assert.ok((await row.boundingBox()).height >= 44, "layer rows are finger height");
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+  // Double-tap a text layer: the box to type in opens.
+  const [tx, ty] = await boxCentre(ws, 0);
+  await page.touchscreen.tap(tx, ty);
+  await page.waitForTimeout(120);
+  await page.touchscreen.tap(tx, ty);
+  await ed.locator(".inline-text").waitFor();
+  await page.evaluate(() => window.__layerCardBus.dispatchEvent(new CustomEvent("menu", { detail: "deselect" })));
+  await ed.evaluate((e) => e._closeInline?.());
+  // Holding a row opens the layer's menu, with Rename.
+  const rb = await row.boundingBox();
+  await touch("touchStart", [[rb.x + rb.width / 2, rb.y + rb.height / 2]]);
+  await page.waitForTimeout(800);
+  await touch("touchEnd", []);
+  await ed.locator(".ctx-menu").getByText("Rename", { exact: true }).waitFor();
+  await ed.locator(".menu-back").dispatchEvent("pointerdown");
+  // One finger on the empty pasteboard pans the canvas.
+  const before = await ws.locator('layer-card-overlay .box[data-i="1"]').boundingBox().catch(() => null);
+  const v = await ws.locator(".view").boundingBox();
+  const from = [v.x + 20, v.y + v.height - 20];
+  await touch("touchStart", [from]);
+  for (let k = 1; k <= 8; k++) {
+    await touch("touchMove", [[from[0] + k * 10, from[1] - k * 5]]);
+    await page.waitForTimeout(16);
+  }
+  await touch("touchEnd", []);
+  await page.waitForTimeout(100);
+  const [cx] = await boxCentre(ws, 1).catch(() => [NaN]);
+  if (before) assert.ok(Math.abs(cx - (before.x + before.width / 2) - 80) < 3, `panned by the finger (${cx - (before.x + before.width / 2)})`);
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});
