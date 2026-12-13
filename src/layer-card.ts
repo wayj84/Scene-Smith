@@ -46,7 +46,7 @@ function textStyle(t: NonNullable<LayerConfig["text"]>): string {
   ].filter(Boolean).join(";");
 }
 
-export const CARD_VERSION = "1.5.1";
+export const CARD_VERSION = "1.5.2";
 
 interface CardHelpers {
   createCardElement(config: unknown): LovelaceCard;
@@ -2547,6 +2547,10 @@ export class LayerCard extends LitElement {
       width: 100%;
       height: 100%;
       --ha-card-height: 100%;
+    }
+    /* Text keeps its flex box so Align and In the box still place it. */
+    .layer.scale-locked > .scale-box > .text {
+      display: flex;
     }
     .layer.auto-height > * {
       display: block;

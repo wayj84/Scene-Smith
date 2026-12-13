@@ -2,6 +2,14 @@
 
 All notable changes to Layer Card. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.5.2
+
+- **Device picker on entity links**. A 🔗 linked setting now has a Device field above Entity: pick a device and only its entities are offered. It starts on the linked entity's own device; choose "Any device" to see everything.
+- **Smarter new states**. + Add state starts with the state that means "active" for the entity: playing for media players, open for covers, unlocked for locks, home for people, and so on (on for the rest).
+- **Duplicate stays put**. Duplicate (Ctrl+D, ⧉, or the layer menu) puts the copy exactly on top of the original, like Photoshop. Paste still offsets a copy so you can see it.
+- Fixed: the Text tab's Align didn't move lines that had their own alignment from the formatting bar. It now applies to every line.
+- Fixed: In the box (top, middle, bottom) did nothing when the box hugged the text (auto height) or when lock scale was on. An auto-height box now gets room so the text can move.
+
 ## 1.5.1
 
 - **Anchor point: ⊕ Adjust**. The anchor point now has its own mode: press ⊕ Adjust (Layer tab, beside Anchor point), then drag the target or click anywhere in the layer to put it there (it snaps to corners, edges and the middle; Ctrl to stop snapping), and press ✓ Done (or Enter) to confirm. ✕ Cancel (or Esc) puts it back where it was, Reset puts it in the middle. Outside Adjust the target only shows where the anchor is, so it can't be dragged by accident.

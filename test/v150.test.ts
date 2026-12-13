@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { inRule, routeRule } from "../src/layout";
 import { computeLayer, easingCss, layerStyle, originOf, originValue, resolveSettings, transitionOf } from "../src/style";
 import { originShift } from "../src/geometry";
+import { activeState } from "../src/edithelp";
 
 const on = { states: { "binary_sensor.door": { entity_id: "binary_sensor.door", state: "on", attributes: {} } } } as never;
 const off = { states: { "binary_sensor.door": { entity_id: "binary_sensor.door", state: "off", attributes: {} } } } as never;
@@ -190,5 +191,15 @@ describe("finishing a crop", () => {
     const b = screen([nx, ny], nw, nh, [nx - bl, ny]);
     expect(b[0]).toBeCloseTo(a[0], 0);
     expect(b[1]).toBeCloseTo(a[1], 0);
+  });
+});
+
+describe("activeState", () => {
+  it("picks the state that means active for the domain", () => {
+    expect(activeState("media_player.deck")).toBe("playing");
+    expect(activeState("cover.blind")).toBe("open");
+    expect(activeState("lock.front")).toBe("unlocked");
+    expect(activeState("person.wayne")).toBe("home");
+    expect(activeState("light.lamp")).toBe("on");
   });
 });
