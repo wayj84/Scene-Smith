@@ -2397,6 +2397,8 @@ export class LayerCardEditor extends LitElement {
       <p><b>T</b> Free Transform (slant and perspective), <b>C</b> crop, <b>Space</b>+drag pans, <b>Ctrl</b>+wheel zooms.</p>
       <p>In the layers list: drag ⋮⋮ to reorder or drop onto a folder, double-click a name to rename it, Shift or Ctrl click to select several.</p>
       <p>Drag pictures in from anywhere (files, another app, a web page) or paste one with Ctrl+V: each becomes a picture layer.</p>
+      <p><b>Touch screens (iPad)</b>: pinch to zoom, drag the empty canvas or use two fingers to pan. Hold a layer, or its row in the
+        list, for its menu (rename, order, lock, Free Transform, crop). Double-tap text to type. Edit › Paste pastes a copied picture.</p>
     </div>`;
   }
 
@@ -2483,6 +2485,47 @@ export class LayerCardEditor extends LitElement {
     if (this._panel === "picker") this._panel = "settings";
   }
 
+  /** Touch: holding a finger on a row opens its menu, like a right-click (Safari sends no contextmenu). */
+  private _rowPress(e: PointerEvent, i: number): void {
+    if (e.pointerType !== "touch" || (e.composedPath()[0] as HTMLElement)?.closest?.("button, input")) return;
+    const x0 = e.clientX, y0 = e.clientY, id = e.pointerId;
+    const stop = () => {
+      clearTimeout(timer);
+      window.removeEventListener("pointermove", move, true);
+      window.removeEventListener("pointerup", stop, true);
+      window.removeEventListener("pointercancel", stop, true);
+    };
+    const move = (m: PointerEvent) => {
+      if (m.pointerId === id && Math.hypot(m.clientX - x0, m.clientY - y0) > 10) stop();
+    };
+    const timer = window.setTimeout(() => {
+      stop();
+      if (this._renaming === i) return;
+      // The finger lifting would click the row (or the menu item that opens under it).
+      const eat = (ev: Event) => {
+        ev.stopPropagation();
+        ev.preventDefault();
+      };
+      window.addEventListener("click", eat, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener("click", eat, { capture: true }), 900);
+      if (!this._multi.includes(i)) this._rowClick(new MouseEvent("click"), i);
+      this._menu = { index: i, x: x0, y: y0 };
+    }, 550);
+    window.addEventListener("pointermove", move, true);
+    window.addEventListener("pointerup", stop, true);
+    window.addEventListener("pointercancel", stop, true);
+  }
+
+  /** Puts a name box over the layer's row. */
+  private _startRename(i: number): void {
+    this._renaming = i;
+    this.updateComplete.then(() => {
+      const inp = this.renderRoot.querySelector("input.rename") as HTMLInputElement | null;
+      inp?.focus();
+      inp?.select();
+    });
+  }
+
   private _renderRow(i: number, depth: number, tree: ReturnType<typeof layerTree>): TemplateResult {
     const l = this._layers[i];
     const sel = this._selected;
@@ -2523,6 +2566,7 @@ export class LayerCardEditor extends LitElement {
           if (!this._multi.includes(i)) this._rowClick(new MouseEvent("click"), i);
           this._menu = { index: i, x: e.clientX, y: e.clientY };
         }}
+        @pointerdown=${(e: PointerEvent) => this._rowPress(e, i)}
       >
         ${box
           ? html`<button class="twisty" title=${collapsed ? "Open" : "Close"} @click=${(e: Event) => {
@@ -2555,12 +2599,7 @@ export class LayerCardEditor extends LitElement {
           : nothing}
         <span class="name ${l.hidden ? "dim" : ""} ${this._renaming === i ? "gone" : ""}" @dblclick=${(e: Event) => {
           e.stopPropagation();
-          this._renaming = i;
-          this.updateComplete.then(() => {
-            const inp = this.renderRoot.querySelector("input.rename") as HTMLInputElement | null;
-            inp?.focus();
-            inp?.select();
-          });
+          this._startRename(i);
         }} ${this._layers[i + 1]?.clip_to_below && this._layers[i + 1]?.parent === l.parent ? "clip-base" : ""}"
           title=${this._layers[i + 1]?.clip_to_below && this._layers[i + 1]?.parent === l.parent ? "Clipping mask: the layers above with ↳ show only inside this one" : ""}>${l.name ?? l.card?.type ?? l.shape?.type ?? (l.picture ? "Picture" : l.text ? l.text.content.slice(0, 24) : l.adjust ? ADJUST_DEFAULTS[l.adjust.type]?.label : "Layer")}</span>
         ${l.share ? html`<button class="icon" title="Shared space options" @click=${(e: Event) => { e.stopPropagation(); this._select(i); this._openModal({ kind: "share", index: i }); }}>⚙</button>` : nothing}
@@ -4739,9 +4778,12 @@ export class LayerCardEditor extends LitElement {
       emit("state");
     };
     const n = this._layers.length;
-    const x = Math.min(m.x, window.innerWidth - 230);
-    // Open upwards in the lower half of the screen so the menu stays on it.
-    const pos = m.y > window.innerHeight / 2 ? `bottom:${Math.max(4, window.innerHeight - m.y)}px` : `top:${Math.max(4, m.y)}px`;
+    const x = Math.max(4, Math.min(m.x, window.innerWidth - (this.hasAttribute("touch") ? 270 : 230)));
+    // Open towards the side with more room, and scroll inside when even that is too short.
+    const H = window.innerHeight;
+    const up = m.y > H / 2;
+    const room = this.hasAttribute("sheet") ? "" : `;max-height:${Math.max(160, (up ? m.y : H - m.y) - 8)}px`;
+    const pos = (up ? `bottom:${Math.max(4, H - m.y)}px` : `top:${Math.max(4, m.y)}px`) + room;
     return html`<div class="menu-back" @pointerdown=${close} @contextmenu=${(e: Event) => { e.preventDefault(); close(); }}></div>
       <div class="ctx-menu" style="left:${x}px;${pos}">
         ${(m.under?.length ?? 0) > 1
@@ -4759,6 +4801,7 @@ export class LayerCardEditor extends LitElement {
               ${l.card ? item("Edit card…", () => this._openModal({ kind: "card", index: i })) : nothing}
               ${l.card ? item("Change card…", () => this._openModal({ kind: "change", index: i })) : nothing}
               ${l.share ? item("Shared space options…", () => this._openModal({ kind: "share", index: i })) : nothing}
+              ${item("Rename", () => this._startRename(i))}
               ${item("Duplicate", () => this._duplicate(i))}
               ${item("Delete", () => this._delete(i))}
               ${l.clip_to_below
@@ -7823,6 +7866,68 @@ export class LayerCardEditor extends LitElement {
       max-height: 92vh !important;
       border-radius: 14px 14px 0 0 !important;
       align-self: flex-end;
+    }
+
+    /* ---------- touch screens (tablets): finger-sized targets (v1.7) ---------- */
+    :host([touch]) .layer-row {
+      min-height: 44px;
+    }
+    :host([touch]) .layer-row .icon {
+      min-width: 34px;
+      min-height: 34px;
+      font-size: 16px;
+    }
+    :host([touch]) .layer-row .grip {
+      padding: 10px 6px;
+      font-size: 16px;
+    }
+    :host([touch]) .icon-btn,
+    :host([touch]) .add-btn,
+    :host([touch]) .pop-btn {
+      min-height: 36px;
+      min-width: 40px;
+    }
+    :host([touch]) .link-btn {
+      min-width: 30px;
+      min-height: 30px;
+      font-size: 15px;
+    }
+    :host([touch]) .ctx-menu {
+      min-width: 250px;
+    }
+    :host([touch]) .ctx-menu button {
+      padding: 11px 14px;
+      font-size: 15px;
+    }
+    :host([touch]) .origin-grid {
+      grid-template-columns: repeat(3, 26px);
+      gap: 6px;
+    }
+    :host([touch]) .origin-grid button {
+      width: 26px;
+      height: 26px;
+      min-height: 0;
+    }
+    :host([touch]) button,
+    :host([touch]) select {
+      min-height: 34px;
+    }
+    /* 16px and up: Safari zooms the whole page into a smaller field when it gets focus. */
+    :host([touch]) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    :host([touch]) select,
+    :host([touch]) textarea {
+      min-height: 36px;
+      font-size: 16px;
+      box-sizing: border-box;
+    }
+    :host([touch]) input[type="checkbox"],
+    :host([touch]) input[type="radio"] {
+      width: 20px;
+      height: 20px;
+    }
+    :host([touch]) .tabs button,
+    :host([touch]) .tab {
+      min-height: 40px;
     }
 
     /* ---------- workspace side panel (v0.50) ---------- */

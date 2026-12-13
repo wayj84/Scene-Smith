@@ -12,6 +12,28 @@ export const PHONE_CSS = `
 .lc-ws .pm-btn, .lc-ws .p-title, .lc-ws .p-prev, .lc-ws .pbar, .lc-ws .pmenu, .lc-ws .pm-back, .lc-ws .p-head, .lc-ws .p-hint { display: none; }
 .lc-ws.touch .view { touch-action: none; }
 .lc-ws.touch { --lc-touch: 1.25; --lc-touch-hit: 1; }
+/* A tablet (touch, wider than a phone): the desktop layout with finger-sized targets (v1.7). */
+.lc-ws.tablet { --lc-touch: 1.6; }
+.lc-ws.tablet .ws { grid-template-columns: 52px 1fr var(--lc-side, 400px); grid-template-rows: 48px 1fr 34px; }
+.lc-ws.tablet .opts { gap: 8px; }
+.lc-ws.tablet .opts button, .lc-ws.tablet .menubar > .m > button { min-height: 38px; min-width: 40px; padding: 4px 12px; }
+.lc-ws.tablet .opts .vsep { height: 28px; }
+.lc-ws.tablet .menu { min-width: 280px; }
+.lc-ws.tablet .menu button { padding: 11px 18px; font-size: 15px; }
+.lc-ws.tablet .menu button .k { display: none; }
+.lc-ws.tablet .tools button { width: 42px; height: 42px; font-size: 19px; }
+.lc-ws.tablet .grip { width: 22px; margin-left: -11px; background: linear-gradient(90deg, transparent 9px, #555 9px 13px, transparent 13px); }
+.lc-ws.tablet .nav-head button { min-width: 40px; min-height: 36px; font-size: 16px; }
+.lc-ws.tablet .status button { min-height: 28px; white-space: nowrap; }
+.lc-ws.tablet .status > span { white-space: nowrap; }
+.lc-ws.tablet .status .st-hint { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lc-ws.tablet .status .spacer { flex: 0 0 8px; }
+.lc-ws.tablet .opts .title { white-space: nowrap; }
+@media (max-width: 900px) { .lc-ws.tablet .opts .ver, .lc-ws.tablet .opts .title, .lc-ws.tablet .status .st-size { display: none; } }
+.lc-ws.tablet .mode-bar button { min-height: 40px; padding: 6px 14px; font-size: 15px; }
+.lc-ws.tablet .cond-toggle { padding: 8px 14px; }
+/* The on-screen keyboard: the workspace fits the part of the screen above it (v1.7). */
+.lc-ws.touch.kb { height: var(--lc-vvh, 100dvh); translate: 0 var(--lc-vvtop, 0px); }
 /* Clear the iPhone's status bar and notch at the top, and use the height the browser really shows. */
 .lc-ws.phone { --lc-st: var(--lc-safe-top, max(60px, calc(env(safe-area-inset-top, 0px) + 12px))); height: 100vh; height: 100dvh; }
 .lc-ws.phone .ws { grid-template-columns: minmax(0, 1fr); grid-template-rows: 48px 1fr auto; position: relative;
@@ -137,6 +159,8 @@ export interface PhoneHost {
   act: (a: string) => void;
   /** Ticks for the ⋯ menu's on/off items. */
   flags: () => Record<string, boolean>;
+  /** The tool picked in the tools bar (move, hand, zoom). */
+  tool?: () => string;
 }
 
 const SWATCHES = ["#ffffff", "#000000", "#03a9f4", "#ff9800", "#4caf50", "#f44336", "#9c27b0", "#ffeb3b", "transparent"];
@@ -158,6 +182,7 @@ export function setupPhone(h: PhoneHost): () => void {
   let chip: Chip = "move";
   let big = false;
   const isPhone = () => dialog.classList.contains("phone");
+  const isTablet = () => dialog.classList.contains("tablet");
 
   const cfg = (): LayerCardConfig | undefined => {
     try {
@@ -510,6 +535,9 @@ export function setupPhone(h: PhoneHost): () => void {
   // the canvas, background layers included, is "anywhere".
   const onBox = (e: Event) =>
     has(e, ["handle", "rotate", "mode-bar", "pv", "gear", "lc-text-edit"]) || (b.selected >= 0 ? has(e, ["selected"]) : has(e, ["box"]));
+  // On a tablet every layer can be dragged straight away (as with a mouse): only the empty canvas and the
+  // pasteboard around it pan.
+  const onAnyBox = (e: Event) => has(e, ["handle", "rotate", "mode-bar", "pv", "gear", "lc-text-edit", "box", "anchor"]);
   const down = (e: PointerEvent) => {
     if (e.pointerType !== "touch") return;
     fingers++;
@@ -520,10 +548,10 @@ export function setupPhone(h: PhoneHost): () => void {
       h.card()?.cancelDrag();
       one = undefined;
       pinch = mid();
-    } else if (touches.size === 1 && isPhone() && !onBox(e)) {
+    } else if (touches.size === 1 && (isPhone() || (isTablet() && (h.tool?.() ?? "move") === "move" && !onAnyBox(e))) && !onBox(e)) {
       e.stopPropagation();
       e.preventDefault();
-      const remote = b.selected >= 0 && !!h.card()?.remoteDrag(e, 0.5);
+      const remote = isPhone() && b.selected >= 0 && !!h.card()?.remoteDrag(e, 0.5);
       one = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, remote, box: boxAt(e) };
     }
   };
@@ -582,13 +610,52 @@ export function setupPhone(h: PhoneHost): () => void {
   dialog.addEventListener("gesturestart", noPageZoom);
   dialog.addEventListener("gesturechange", noPageZoom);
   dialog.addEventListener("touchmove", noTouchZoom, { passive: false });
+  // A double tap does what a double-click does (type into a text layer): Safari doesn't always send dblclick
+  // for taps, and never while a finger gesture is being handled here.
+  let tapDown: { id: number; x: number; y: number; t: number } | undefined;
+  let lastTap: { x: number; y: number; t: number } | undefined;
+  let dblAt = 0;
+  const tapStart = (e: PointerEvent) => {
+    if (e.pointerType !== "touch") return;
+    tapDown = touches.size === 0 ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp } : undefined;
+  };
+  const tapEnd = (e: PointerEvent) => {
+    const d = tapDown;
+    if (!d || e.pointerId !== d.id || e.type !== "pointerup") return;
+    tapDown = undefined;
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12 || e.timeStamp - d.t > 400) return (lastTap = undefined);
+    const prev = lastTap;
+    lastTap = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+    if (!prev || e.timeStamp - prev.t > 420 || Math.hypot(e.clientX - prev.x, e.clientY - prev.y) > 30) return;
+    lastTap = undefined;
+    dblAt = performance.now();
+    const target = (e.composedPath()[0] as Element | undefined) ?? view;
+    const x = e.clientX, y = e.clientY;
+    // After this lift is handled, so the layer is selected first.
+    setTimeout(() => target.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, composed: true, clientX: x, clientY: y, detail: 2 })));
+  };
+  // Safari's own dblclick right after ours would do it twice.
+  const nativeDbl = (e: MouseEvent) => {
+    if (e.isTrusted && performance.now() - dblAt < 600) e.stopPropagation();
+  };
+  view.addEventListener("pointerdown", tapStart, true);
+  view.addEventListener("pointerup", tapEnd, true);
+  view.addEventListener("dblclick", nativeDbl, true);
   view.addEventListener("pointerdown", down, true);
   view.addEventListener("pointermove", move, true);
   view.addEventListener("pointerup", up, true);
   view.addEventListener("pointercancel", up, true);
 
+  const stHint = dialog.querySelector(".st-hint") as HTMLElement | null;
   const apply = () => {
-    dialog.classList.toggle("touch", touchMq.matches || phoneMq.matches);
+    const touch = touchMq.matches || phoneMq.matches;
+    dialog.classList.toggle("touch", touch);
+    dialog.classList.toggle("tablet", touchMq.matches && !phoneMq.matches);
+    h.editor()?.toggleAttribute("touch", touch);
+    if (stHint)
+      stHint.textContent = touch
+        ? "Pinch to zoom · drag the empty canvas to pan · hold a layer for its menu · double-tap text to type"
+        : "Space+drag pans · Ctrl+wheel zooms · wheel scrolls";
     const was = isPhone();
     dialog.classList.toggle("phone", phoneMq.matches);
     if (was !== phoneMq.matches) {
@@ -610,6 +677,37 @@ export function setupPhone(h: PhoneHost): () => void {
       showHint("Tap a layer · pinch to zoom · two fingers to pan", "phone-intro");
     }
   };
+  // ---------- the on-screen keyboard ----------
+  // iPad and iPhone Safari put the keyboard over the page without making it shorter: the workspace shrinks to the
+  // part still showing, and the field being typed in is scrolled into view.
+  const vv = window.visualViewport;
+  const deepFocus = (): HTMLElement | undefined => {
+    let a: Element | null = document.activeElement;
+    while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
+    return a instanceof HTMLElement ? a : undefined;
+  };
+  let kbTimer = 0;
+  const fitKeyboard = () => {
+    if (!vv) return;
+    const hidden = window.innerHeight - vv.height;
+    const kb = dialog.classList.contains("touch") && hidden > 120;
+    dialog.classList.toggle("kb", kb);
+    if (kb) {
+      dialog.style.setProperty("--lc-vvh", `${Math.round(vv.height)}px`);
+      dialog.style.setProperty("--lc-vvtop", `${Math.round(vv.offsetTop)}px`);
+      clearTimeout(kbTimer);
+      kbTimer = window.setTimeout(() => {
+        const f = deepFocus();
+        if (f && (/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) || f.isContentEditable)) f.scrollIntoView({ block: "center" });
+      }, 60);
+    } else {
+      dialog.style.removeProperty("--lc-vvh");
+      dialog.style.removeProperty("--lc-vvtop");
+    }
+  };
+  vv?.addEventListener("resize", fitKeyboard);
+  vv?.addEventListener("scroll", fitKeyboard);
+
   b.addEventListener("select", onSelect);
   b.addEventListener("config-json", onConfig);
   b.addEventListener("state", onConfig);
@@ -624,6 +722,9 @@ export function setupPhone(h: PhoneHost): () => void {
     b.removeEventListener("config-json", onConfig);
     b.removeEventListener("state", onConfig);
     clearTimeout(hintTimer);
+    clearTimeout(kbTimer);
+    vv?.removeEventListener("resize", fitKeyboard);
+    vv?.removeEventListener("scroll", fitKeyboard);
     dialog.removeEventListener("gesturestart", noPageZoom);
     dialog.removeEventListener("gesturechange", noPageZoom);
     dialog.removeEventListener("touchmove", noTouchZoom);
