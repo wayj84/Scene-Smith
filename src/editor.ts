@@ -1136,20 +1136,19 @@ export class LayerCardEditor extends LitElement {
   /** The device picked to narrow a layer's entity list (not saved in the card: it only helps pick). */
   private _devicePick = new Map<number | string, string>();
 
-  private _deviceEntities(i: number | string, entity?: string): string[] | undefined {
-    const ents = (this._hass as unknown as { entities?: Record<string, { device_id?: string }> })?.entities ?? {};
-    // Until a device is picked (or "Any device" is), the linked entity's own device narrows the list.
-    const dev = this._devicePick.has(i) ? this._devicePick.get(i) : entity ? ents[entity]?.device_id : undefined;
+  private _deviceEntities(i: number | string): string[] | undefined {
+    // Only a device the user picked narrows the list: starting on the entity's own device hid every other device's entities.
+    const dev = this._devicePick.get(i);
     if (!dev) return undefined;
+    const ents = (this._hass as unknown as { entities?: Record<string, { device_id?: string }> })?.entities ?? {};
     return Object.keys(ents).filter((e) => ents[e]?.device_id === dev);
   }
 
   /** Optional "Device" picker above an entity field: pick the device first, then only its entities show. */
-  private _deviceField(i: number | string, entity?: string): TemplateResult {
+  private _deviceField(i: number | string): TemplateResult {
     const devs = (this._hass as unknown as { devices?: Record<string, { name?: string; name_by_user?: string }> })?.devices ?? {};
     if (!Object.keys(devs).length) return html``;
-    const ents = (this._hass as unknown as { entities?: Record<string, { device_id?: string }> })?.entities ?? {};
-    const cur = (this._devicePick.has(i) ? this._devicePick.get(i) : entity ? ents[entity]?.device_id : undefined) ?? "";
+    const cur = this._devicePick.get(i) ?? "";
     const setDev = (v: unknown) => {
       this._devicePick.set(i, typeof v === "string" ? v : "");
       this.requestUpdate();
@@ -3267,9 +3266,9 @@ export class LayerCardEditor extends LitElement {
           ${styles.map(([k, n]) => html`<option value=${k} ?selected=${(c.style ?? styles[0]?.[0]) === k}>${n}</option>`)}
         </select></label>
       </div>
-      ${this._deviceField(i, c.entity)}
+      ${this._deviceField(i)}
       ${this._entityField(ty === "button" ? "Entity (optional with an action)" : "Entity", c.entity, (id) => set({ entity: id }), okDomains,
-        ty === "gauge" ? "sensor.lounge_temperature" : ty === "select" ? "input_select.mode" : "light.lounge", this._deviceEntities(i, c.entity))}
+        ty === "gauge" ? "sensor.lounge_temperature" : ty === "select" ? "input_select.mode" : "light.lounge", this._deviceEntities(i))}
       <div class="muted">${{ toggle: "Shows things that switch on and off.", slider: "Shows things with a level: brightness, volume, position, temperature.", knob: "Shows things with a level: brightness, volume, position, temperature.", stepper: "Shows things with a level you step up and down.", button: "Shows things you can press, switch or run.", select: "Shows things with a list of choices.", gauge: "Shows things with a reading or level." }[ty] ?? ""}</div>
       ${t && valued
         ? html`<div class="muted">${ty === "gauge" ? "Shows" : "Changes"} ${{ light: "brightness", fan: "speed", cover: "position", media_player: "volume", climate: "target temperature", water_heater: "temperature", input_number: "the number", number: "the number", sensor: "the reading", counter: "the count" }[c.entity.split(".")[0]] ?? "on and off"} · now ${Math.round(t.value * 10) / 10}${t.unit} (${t.min} to ${t.max})</div>`
@@ -3870,8 +3869,8 @@ export class LayerCardEditor extends LitElement {
         <b>${label}</b> follows an entity
         <button class="unlink" title="Stop following the entity" @click=${() => this._patchLayer(i, { [key]: undefined })}>Unlink</button>
       </div>
-      ${this._deviceField(`bind:${i}:${key}`, b.entity)}
-      ${this._entityField("Entity", b.entity, (id) => set({ entity: id }), undefined, "", this._deviceEntities(`bind:${i}:${key}`, b.entity))}
+      ${this._deviceField(`bind:${i}:${key}`)}
+      ${this._entityField("Entity", b.entity, (id) => set({ entity: id }), undefined, "", this._deviceEntities(`bind:${i}:${key}`))}
       ${haSelector(this._hass, { attribute: { entity_id: b.entity } }, b.attribute || undefined, (v) => set({ attribute: (typeof v === "string" && v) || undefined }), {
         label: "Attribute (optional, empty uses the state)",
         fallback: () => html`<label>Attribute (optional) <input type="text" .value=${b.attribute ?? ""} placeholder="state"

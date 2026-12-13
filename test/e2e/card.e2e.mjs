@@ -978,9 +978,12 @@ test("an entity link can be narrowed to one device's entities", async () => {
   const bind = ed.locator(".binding").first();
   await bind.waitFor();
   const dev = bind.locator("select").first();
-  // The device of the linked entity is picked already, so only its entities are offered.
-  assert.equal(await dev.inputValue(), "d1");
+  // Nothing narrows the list until a device is picked; then only its entities are offered.
   const opts = () => bind.locator("datalist option").evaluateAll((o) => o.map((x) => x.value).sort());
+  assert.equal(await dev.inputValue(), "");
+  assert.ok((await opts()).length >= 3);
+  await dev.selectOption("d1");
+  await page.waitForTimeout(100);
   assert.deepEqual(await opts(), ["media_player.deck", "sensor.deck_level"]);
   await dev.selectOption("d2");
   await page.waitForTimeout(100);
