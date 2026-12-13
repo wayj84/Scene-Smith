@@ -67,7 +67,7 @@ export class LayerCardOverlay extends LitElement {
   grid = 0;
   rulers = false;
   /** move: normal handles; transform: Free Transform corners and slant; crop: crop edges. */
-  mode: "move" | "transform" | "crop" = "move";
+  mode: "move" | "transform" | "crop" | "anchor" = "move";
   gradEdit?: { index: number; key: GradKey };
   /** The card's background gradient, for its handles. */
   cardGradient?: GradientConfig;
@@ -145,6 +145,15 @@ export class LayerCardOverlay extends LitElement {
   private _start(e: PointerEvent, index: number, mode: Mode) {
     e.stopPropagation();
     e.preventDefault();
+    if (this.mode === "anchor") {
+      // Adjusting the anchor point: a click in the selected layer puts it there; another layer is only picked.
+      if (index === this.selected && !this._locked(index)) this._anchorDrag(e, index, true);
+      else {
+        this._setMulti([]);
+        this._select(index);
+      }
+      return;
+    }
     if (mode === "move" && e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
       // Alt+click picks the next layer down under the pointer, round and round.
       const here = this._under(e.clientX, e.clientY);
@@ -239,7 +248,7 @@ export class LayerCardOverlay extends LitElement {
   }
 
   /** Drag the anchor point (the small target) to where the layer should turn and scale around; it snaps to the nine points. */
-  private _anchorDrag(e: PointerEvent, i: number) {
+  private _anchorDrag(e: PointerEvent, i: number, jump = false) {
     const l = this.layers[i];
     const r0 = { ...this.rects[i] };
     const og0 = this._origin(l);
@@ -273,6 +282,11 @@ export class LayerCardOverlay extends LitElement {
       this._readout = { left: r0.left, top: r0.top + r0.height, text: `Anchor ${x}% × ${y}%` };
       return this._anchorPatch(i, x, y, r0, og0);
     };
+    // A click anywhere in the box puts the anchor there.
+    if (jump) {
+      last = at(e);
+      this._emit("lc-patch", { index: i, patch: last, commit: false });
+    }
     this._op = {
       id: e.pointerId,
       move: (ev) => {
@@ -985,9 +999,11 @@ export class LayerCardOverlay extends LitElement {
         if (!sel && this.mode === "transform" && this.layers[this.selected]?.folder) return nothing;
         const locked = this._locked(i);
         const og = this._origin(l);
-        const anchor = sel && !locked && !l._bound?.includes("rotation") && (this.mode === "transform" || og.x !== 50 || og.y !== 50);
+        // The anchor point is moved in its own mode (⊕ Adjust); elsewhere it only shows where it is, when off-centre.
+        const adjusting = sel && !locked && this.mode === "anchor" && !l._bound?.includes("rotation");
+        const anchor = adjusting || (sel && !locked && (og.x !== 50 || og.y !== 50) && this.mode !== "crop");
         return html`<div
-          class="box ${sel ? "selected" : ""} ${this.multi.includes(i) ? "multi" : ""} ${locked ? "locked" : ""} ${l.folder ? "folder" : ""}"
+          class="box ${sel ? "selected" : ""} ${this.multi.includes(i) ? "multi" : ""} ${locked ? "locked" : ""} ${l.folder ? "folder" : ""} ${adjusting ? "anchoring" : ""}"
           data-i=${i}
           style="left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;z-index:${l.folder ? 10000 : sel ? 9000 : i + 1};transform:rotate(${Number(l.rotation ?? 0)}deg);transform-origin:${og.x}% ${og.y}%"
           @dblclick=${l.folder
@@ -1021,12 +1037,14 @@ export class LayerCardOverlay extends LitElement {
           ${sel && !locked && this.mode === "move" && this.gradEdit?.index === i ? this._renderGradient(i, l, r) : nothing}
           ${sel && !locked && this.mode === "move" && l.mask?.type && !this.multi.length ? this._renderMask(i, l, r) : nothing}
           ${anchor
-            ? html`<span class="anchor" style="left:${og.x}%;top:${og.y}%" title="Anchor point: the layer turns and scales around it. Drag to move (snaps to corners, edges and middle; Ctrl: no snap); double-click for the middle"
-                @pointerdown=${(e: PointerEvent) => this._anchorDrag(e, i)}
-                @dblclick=${(e: MouseEvent) => {
-                  e.stopPropagation();
-                  this._emit("lc-patch", { index: i, patch: this._anchorPatch(i, 50, 50), commit: true });
-                }}></span>`
+            ? adjusting
+              ? html`<span class="anchor" style="left:${og.x}%;top:${og.y}%" title="Anchor point: drag it, or click anywhere in the layer (snaps to corners, edges and middle; Ctrl: no snap); double-click for the middle"
+                  @pointerdown=${(e: PointerEvent) => this._anchorDrag(e, i)}
+                  @dblclick=${(e: MouseEvent) => {
+                    e.stopPropagation();
+                    this._emit("lc-patch", { index: i, patch: this._anchorPatch(i, 50, 50), commit: true });
+                  }}></span>`
+              : html`<span class="anchor passive" style="left:${og.x}%;top:${og.y}%"></span>`
             : nothing}
           ${sel && !locked && this.mode === "move"
             ? html`${HANDLES.map((h) => html`<span class="handle ${h}" @pointerdown=${(e: PointerEvent) => this._start(e, i, h)}></span>`)}${l._bound?.includes("rotation")
@@ -1174,6 +1192,16 @@ export class LayerCardOverlay extends LitElement {
       cursor: crosshair;
       scale: calc(var(--inv, 1) * var(--lc-touch, 1));
       z-index: 2;
+    }
+    .anchor.passive {
+      pointer-events: none;
+      opacity: 0.75;
+      width: 10px;
+      height: 10px;
+      margin: -5px 0 0 -5px;
+    }
+    .box.selected.anchoring {
+      cursor: crosshair;
     }
     .anchor::before,
     .anchor::after {

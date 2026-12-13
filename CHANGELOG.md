@@ -2,6 +2,10 @@
 
 All notable changes to Layer Card. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.5.1
+
+- **Anchor point: ⊕ Adjust**. The anchor point now has its own mode: press ⊕ Adjust (Layer tab, beside Anchor point), then drag the target or click anywhere in the layer to put it there (it snaps to corners, edges and the middle; Ctrl to stop snapping), and press ✓ Done (or Enter) to confirm. ✕ Cancel (or Esc) puts it back where it was, Reset puts it in the middle. Outside Adjust the target only shows where the anchor is, so it can't be dragged by accident.
+
 ## 1.5.0
 
 States that animate, anchor points, mask adjustments, crops that shrink the layer, folders you can move and scale as one, and locked layers that stay out of the way.

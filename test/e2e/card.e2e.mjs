@@ -786,6 +786,27 @@ test("anchor point: picking one keeps a turned layer in place and shows its targ
   assert.notEqual(turned.layers[0].rotation, 45, "turned");
   const a1 = await centre(anchor);
   assert.ok(Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) < 3, `anchor stays: ${a0} → ${a1}`);
+  // ⊕ Adjust: a click in the layer moves the anchor there; Esc puts it back; ✓ keeps it.
+  const box = ws.locator('layer-card-overlay .box[data-i="0"]');
+  await ed.getByRole("button", { name: "⊕ Adjust" }).click();
+  await page.waitForFunction(() => window.__layerCardBus.mode === "anchor");
+  await ws.locator('layer-card-overlay .anchor:not(.passive)').waitFor();
+  let c0 = await centre(box);
+  await page.mouse.click(c0[0], c0[1]);
+  let cfg = await wsConfig(ws);
+  assert.equal(cfg.layers[0].origin, undefined, "clicked the middle");
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => window.__layerCardBus.mode === "move");
+  cfg = await wsConfig(ws);
+  assert.equal(cfg.layers[0].origin, "bottom right", "Esc puts it back");
+  await ed.getByRole("button", { name: "⊕ Adjust" }).click();
+  await page.waitForFunction(() => window.__layerCardBus.mode === "anchor");
+  c0 = await centre(box);
+  await page.mouse.click(c0[0], c0[1]);
+  await ws.locator('.mode-bar button[data-a="mode-done"]').click();
+  await page.waitForFunction(() => window.__layerCardBus.mode === "move");
+  cfg = await wsConfig(ws);
+  assert.equal(cfg.layers[0].origin, undefined, "✓ keeps it");
   assert.deepEqual(await page.evaluate(() => window.errors), []);
   await page.close();
 });

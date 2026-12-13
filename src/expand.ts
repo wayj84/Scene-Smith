@@ -260,7 +260,7 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
       <button data-m="transform" title="Free Transform: slant and perspective (T or Ctrl+T)">⬚</button>
       <button data-m="crop" title="Crop (C)">⛶</button>
     </div>
-    <div class="view"><div class="cond-toggle" title="On: layers show or hide by their conditions, as on the dashboard. Off: every layer shows, so you can edit them all."><span class="cond-text"></span><span class="sw"></span></div><div class="mode-bar"><span class="mode-text"></span><button data-a="crop-trim" class="crop-only" title="Crop away a picture's see-through edges">✂ Crop to content</button><button data-a="mode-reset">Reset</button><button data-a="mode-done" class="primary">Done (Enter)</button></div>
+    <div class="view"><div class="cond-toggle" title="On: layers show or hide by their conditions, as on the dashboard. Off: every layer shows, so you can edit them all."><span class="cond-text"></span><span class="sw"></span></div><div class="mode-bar"><span class="mode-text"></span><button data-a="crop-trim" class="crop-only" title="Crop away a picture's see-through edges">✂ Crop to content</button><button data-a="mode-reset">Reset</button><button data-a="mode-cancel" class="anchor-only" title="Put the anchor back where it was (Esc)">✕ Cancel</button><button data-a="mode-done" class="primary">✓ Done (Enter)</button></div>
       <div class="keys"><div class="sheet"><h3>Keyboard shortcuts</h3><div class="cols">${[
         ["Move tool", "V"], ["Hand tool", "H, or hold Space"], ["Zoom tool", "Z (Alt zooms out)"], ["Free Transform", "T or Ctrl+T"],
         ["Crop", "C"], ["Finish transform or crop", "Enter or Esc"], ["Zoom in / out", "Ctrl + / Ctrl −"], ["Fit on screen", "Ctrl 0"],
@@ -310,25 +310,33 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
     e.stopPropagation();
     keys.classList.remove("on");
   }, true);
+  const modeText = (m: string) =>
+    m === "transform" ? "Free Transform: drag corners for perspective, edge dots to slant"
+      : m === "crop" ? "Crop: drag the edges in; Done shrinks the layer to what shows"
+      : m === "anchor" ? "Anchor point: drag the target or click in the layer; ✓ to confirm"
+      : "";
+  const showFor = (m: string) => {
+    const trim = dialog?.querySelector(".mode-bar .crop-only") as HTMLElement | null;
+    if (trim) trim.style.display = m === "crop" ? "" : "none";
+    const cancel = dialog?.querySelector(".mode-bar .anchor-only") as HTMLElement | null;
+    if (cancel) cancel.style.display = m === "anchor" ? "" : "none";
+  };
   const syncMode = () => {
     const m = b.mode;
     dialog?.querySelectorAll<HTMLElement>(".tools button[data-m]").forEach((el) => el.classList.toggle("on", el.dataset.m === m));
     modeBar.classList.toggle("on", m !== "move");
-    const trim = dialog?.querySelector(".mode-bar .crop-only") as HTMLElement | null;
-    if (trim) trim.style.display = m === "crop" ? "" : "none";
+    showFor(m);
     const t = dialog?.querySelector(".mode-text") as HTMLElement | null;
-    if (t) t.textContent = m === "transform" ? "Free Transform: drag corners for perspective, edge dots to slant" : m === "crop" ? "Crop: drag the edges in; Done shrinks the layer to what shows" : "";
+    if (t) t.textContent = modeText(m);
   };
   b.addEventListener("state", syncMode);
-  const setMode = (m: "move" | "transform" | "crop") => {
+  const setMode = (m: "move" | "transform" | "crop" | "anchor") => {
     if (m !== "move" && bus().selected < 0) m = "move";
     b.mode = m;
     dialog!.querySelectorAll<HTMLElement>(".tools button[data-m]").forEach((el) => el.classList.toggle("on", el.dataset.m === m));
     modeBar.classList.toggle("on", m !== "move");
-    const trim = dialog!.querySelector(".mode-bar .crop-only") as HTMLElement | null;
-    if (trim) trim.style.display = m === "crop" ? "" : "none";
-    (dialog!.querySelector(".mode-text") as HTMLElement).textContent =
-      m === "transform" ? "Free Transform: drag corners for perspective, edge dots to slant" : m === "crop" ? "Crop: drag the edges in; Done shrinks the layer to what shows" : "";
+    showFor(m);
+    (dialog!.querySelector(".mode-text") as HTMLElement).textContent = modeText(m);
     emit("state");
   };
   dialog.querySelectorAll<HTMLElement>(".tools button[data-m]").forEach((el) =>
@@ -512,6 +520,10 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
     else if (a === "preview") openPreview();
     else if (a === "mode-done") setMode("move");
     else if (a === "mode-reset") b.dispatchEvent(new CustomEvent("mode-reset", { detail: b.mode }));
+    else if (a === "mode-cancel") {
+      b.dispatchEvent(new CustomEvent("mode-cancel", { detail: b.mode }));
+      setMode("move");
+    }
     else if (a === "navigator") {
       navOn = !navOn;
       nav.classList.toggle("folded", !navOn);
@@ -780,6 +792,8 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
       e.preventDefault();
       e.stopPropagation();
       keys.classList.remove("on");
+      // Esc while adjusting the anchor point puts it back; Enter confirms.
+      if (e.key === "Escape" && b.mode === "anchor") b.dispatchEvent(new CustomEvent("mode-cancel", { detail: b.mode }));
       setMode("move");
       return;
     }

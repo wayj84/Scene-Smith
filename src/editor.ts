@@ -361,7 +361,7 @@ export class LayerCardEditor extends LitElement {
     if (!this.workspace || !this._config) return;
     const m = bus().mode;
     const sel = this._selected;
-    if (m === this._lastMode && (m !== "crop" || sel === this._cropAt)) return;
+    if (m === this._lastMode && (m !== "crop" || sel === this._cropAt) && (m !== "anchor" || sel === this._anchorStart?.i)) return;
     this._lastMode = m;
     if (this._cropAt >= 0 && (m !== "crop" || sel !== this._cropAt)) {
       const i = this._cropAt;
@@ -371,6 +371,12 @@ export class LayerCardEditor extends LitElement {
     if (m === "crop" && sel >= 0 && this._cropAt !== sel) {
       this._cropAt = sel;
       this._cropBox(sel, "open");
+    }
+    // Adjusting the anchor point: remember where it was, for Cancel.
+    if (m !== "anchor") this._anchorStart = undefined;
+    else if (sel >= 0 && this._anchorStart?.i !== sel && this._layers[sel]) {
+      const v = this._view(this._layers[sel], sel);
+      this._anchorStart = { i: sel, origin: v.origin, x: v.x, y: v.y };
     }
   }
 
@@ -525,6 +531,7 @@ export class LayerCardEditor extends LitElement {
     b.addEventListener("share", this._onBusShare);
     b.addEventListener("edit-text", this._onEditText);
     b.addEventListener("mode-reset", this._onModeReset);
+    b.addEventListener("mode-cancel", this._onModeCancel);
     b.addEventListener("menu", this._onMenu);
     window.addEventListener("keydown", this._onKey, true);
     window.addEventListener("paste", this._onPaste, true);
@@ -550,6 +557,7 @@ export class LayerCardEditor extends LitElement {
     b.removeEventListener("context", this._onBusContext);
     b.removeEventListener("share", this._onBusShare);
     b.removeEventListener("mode-reset", this._onModeReset);
+    b.removeEventListener("mode-cancel", this._onModeCancel);
     b.removeEventListener("menu", this._onMenu);
     b.removeEventListener("edit-text", this._onEditText);
     if (this.workspace) {
@@ -582,7 +590,22 @@ export class LayerCardEditor extends LitElement {
     if (i < 0) return;
     if (m === "transform") this._patchLayer(i, { skew_x: undefined, skew_y: undefined, warp: undefined });
     else if (m === "crop") this._patchLayer(i, { crop: undefined });
+    else if (m === "anchor") {
+      const l = this._layers[i];
+      if (l) this._setOrigin(i, this._view(l, i), 50, 50);
+    }
   };
+
+  /** Cancel while adjusting the anchor point: back to where it was when Adjust began. */
+  private _onModeCancel = (e: Event): void => {
+    if (!this.workspace || (e as CustomEvent<string>).detail !== "anchor") return;
+    const a = this._anchorStart;
+    this._anchorStart = undefined;
+    if (a && this._layers[a.i]) this._patchLayer(a.i, { origin: a.origin, x: a.x, y: a.y });
+  };
+
+  /** The anchor point and place of the layer when Adjust began, for Cancel. */
+  private _anchorStart?: { i: number; origin?: string; x: LayerConfig["x"]; y: LayerConfig["y"] };
 
   private _openModal(m: LayerCardEditor["_modal"]): void {
     this._modal = m;
@@ -5928,27 +5951,20 @@ export class LayerCardEditor extends LitElement {
   /** The anchor point the layer turns, slants and animates around: nine presets, or any point by number. */
   private _originField(i: number, l: LayerConfig): TemplateResult {
     const og = originOf(l.origin);
-    const set = (x: number, y: number) => {
-      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-      const patch: Partial<LayerConfig> = { origin: originValue(x, y) };
-      // A turned layer would swing round the new point: move it so it stays where it is.
-      const r = bus().rects[i];
-      const c = bus().canvas;
-      if (!l.folder && r?.width && !isBinding(l.rotation) && !isBinding(l.x) && !isBinding(l.y)) {
-        const { dx, dy } = originShift(r, Number(l.rotation) || 0, og, { x, y });
-        if (dx || dy) {
-          patch.x = fromPx(r.left + dx, c.width, l.x as Length);
-          patch.y = fromPx(r.top + dy, c.height, l.y as Length);
-        }
-      }
-      this._patchLayer(i, patch);
-    };
+    const set = (x: number, y: number) => this._setOrigin(i, l, x, y);
+    const adjusting = bus().mode === "anchor";
     const names: Record<string, string> = {
       "0,0": "Top left", "50,0": "Top", "100,0": "Top right", "0,50": "Left", "50,50": "Middle", "100,50": "Right",
       "0,100": "Bottom left", "50,100": "Bottom", "100,100": "Bottom right",
     };
     return html`<div class="origin-row">
       <span class="origin-label">Anchor point</span>
+      <button class=${adjusting ? "active-btn" : ""} title=${adjusting ? "Confirm the anchor point (Enter)" : "Move the anchor point on the canvas, then press ✓"}
+        @click=${() => {
+          bus().mode = adjusting ? "move" : "anchor";
+          emit("state");
+          this.requestUpdate();
+        }}>${adjusting ? "✓ Done" : "⊕ Adjust"}</button>
       <div class="origin-grid" role="group" aria-label="Anchor point">
         ${[0, 50, 100].flatMap((y) => [0, 50, 100].map((x) => html`<button class=${og.x === x && og.y === y ? "on" : ""} title=${names[`${x},${y}`]}
           aria-label=${names[`${x},${y}`]} aria-pressed=${og.x === x && og.y === y ? "true" : "false"} @click=${() => set(x, y)}></button>`))}
@@ -5956,7 +5972,24 @@ export class LayerCardEditor extends LitElement {
       <label>X <span class="pair"><input type="number" step="1" .value=${String(og.x)} @change=${(e: Event) => set(Number((e.target as HTMLInputElement).value), og.y)} /><span class="muted">%</span></span></label>
       <label>Y <span class="pair"><input type="number" step="1" .value=${String(og.y)} @change=${(e: Event) => set(og.x, Number((e.target as HTMLInputElement).value))} /><span class="muted">%</span></span></label>
     </div>
-    <div class="muted">Rotation, slant and animations (spin, pulse, wobble) turn and scale around this point. On the canvas, drag the ⊕ target (Free Transform, T).</div>`;
+    <div class="muted">Rotation, slant and animations (spin, pulse, wobble) turn and scale around this point. ⊕ Adjust shows it on the canvas: drag it or click where it should go, then ✓.</div>`;
+  }
+
+  /** Moves a layer's anchor point; a turned layer moves too so it stays where it is on screen. */
+  private _setOrigin(i: number, l: LayerConfig, x: number, y: number): void {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    const og = originOf(l.origin);
+    const patch: Partial<LayerConfig> = { origin: originValue(x, y) };
+    const r = bus().rects[i];
+    const c = bus().canvas;
+    if (!l.folder && r?.width && !isBinding(l.rotation) && !isBinding(l.x) && !isBinding(l.y)) {
+      const { dx, dy } = originShift(r, Number(l.rotation) || 0, og, { x, y });
+      if (dx || dy) {
+        patch.x = fromPx(r.left + dx, c.width, l.x as Length);
+        patch.y = fromPx(r.top + dy, c.height, l.y as Length);
+      }
+    }
+    this._patchLayer(i, patch);
   }
 
   private _conditionsEditor(value: Condition[], set: (v: Condition[]) => void): TemplateResult {
