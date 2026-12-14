@@ -1,3 +1,4 @@
+import { alphaBounds } from "./trim";
 /**
  * Pictures dragged in from anywhere (files from the desktop or another app, pictures and links from a web
  * page, the clipboard) turned into something the editor can add as a picture layer.
@@ -126,6 +127,34 @@ export interface Prepared {
   file: File;
   width: number;
   height: number;
+  /** See-through edges were cut off. */
+  trimmed?: boolean;
+}
+
+/** The picture drawn without its see-through edges, or nothing when there are none (or it is all see-through). */
+function trimmed(im: HTMLImageElement, w: number, h: number, svg: boolean): { canvas: HTMLCanvasElement; width: number; height: number } | undefined {
+  const k = Math.min(svg ? 2 : 1, MAX_SIDE / Math.max(w, h));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(w * k));
+  c.height = Math.max(1, Math.round(h * k));
+  const g = c.getContext("2d", { willReadFrequently: true })!;
+  g.drawImage(im, 0, 0, c.width, c.height);
+  let b;
+  try {
+    b = alphaBounds(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+  } catch {
+    return undefined;
+  }
+  if (!b) return undefined;
+  const bw = b.x1 - b.x0;
+  const bh = b.y1 - b.y0;
+  // Nothing worth cutting: a pixel or two of edge.
+  if (bw >= c.width - 2 && bh >= c.height - 2) return undefined;
+  const out = document.createElement("canvas");
+  out.width = bw;
+  out.height = bh;
+  out.getContext("2d")!.drawImage(c, b.x0, b.y0, bw, bh, 0, 0, bw, bh);
+  return { canvas: out, width: bw / (svg ? 2 : 1), height: bh / (svg ? 2 : 1) };
 }
 
 function decode(blob: Blob): Promise<HTMLImageElement> {
@@ -145,7 +174,7 @@ const canvasBlob = (c: HTMLCanvasElement, type: string, q?: number) =>
  * Makes a picture Home Assistant will take: WebP, AVIF, SVG, BMP and the like become PNG (JPEG if that is
  * still too big), and very large pictures are made smaller. GIFs are kept as they are, so they still move.
  */
-export async function prepareForUpload(file: File): Promise<Prepared> {
+export async function prepareForUpload(file: File, opts: { trim?: boolean } = {}): Promise<Prepared> {
   let type = file.type || (/\.svg$/i.test(file.name) ? "image/svg+xml" : "");
   let blob: Blob = file;
   if (type === "image/svg+xml" && !file.type) blob = new Blob([await file.text()], { type });
@@ -154,6 +183,25 @@ export async function prepareForUpload(file: File): Promise<Prepared> {
   let w = im.naturalWidth || 512;
   let h = im.naturalHeight || 512;
   const svg = type === "image/svg+xml";
+  // See-through edges are cut off, so the layer's box hugs what shows. GIFs (they may move) and JPEGs (never see-through) are left.
+  if (opts.trim && type !== "image/gif" && type !== "image/jpeg") {
+    const t = trimmed(im, w, h, svg);
+    if (t) {
+      let out = await canvasBlob(t.canvas, "image/png");
+      if (out.size > HA_MAX) {
+        const k = Math.sqrt(HA_MAX / out.size) * 0.9;
+        const c2 = document.createElement("canvas");
+        c2.width = Math.max(1, Math.round(t.canvas.width * k));
+        c2.height = Math.max(1, Math.round(t.canvas.height * k));
+        c2.getContext("2d")!.drawImage(t.canvas, 0, 0, c2.width, c2.height);
+        out = await canvasBlob(c2, "image/png");
+      }
+      if (out.size <= HA_MAX) {
+        const base = file.name.replace(/\.[^.]+$/, "") || "picture";
+        return { file: new File([out], `${base}.png`, { type: "image/png" }), width: t.width, height: t.height, trimmed: true };
+      }
+    }
+  }
   if (HA_TYPES.has(type) && file.size <= HA_MAX && Math.max(w, h) <= MAX_SIDE) return { file, width: w, height: h };
   if (type === "image/gif" && file.size <= HA_MAX) return { file, width: w, height: h };
   // SVGs are drawn at twice their size so they stay sharp; everything is kept under MAX_SIDE.

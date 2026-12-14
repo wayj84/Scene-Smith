@@ -1768,7 +1768,7 @@ export class LayerCardEditor extends LitElement {
         return { url: d.url, size, name, linked: true };
       }
     }
-    const p = await prepareForUpload(f!);
+    const p = await prepareForUpload(f!, { trim: prefs().trim_import !== false });
     return { url: await this._keepPicture(p.file), size: { width: p.width, height: p.height }, name, linked: false };
   }
 
@@ -2328,6 +2328,8 @@ export class LayerCardEditor extends LitElement {
         <label class="check"><input type="checkbox" .checked=${b.rulers} @change=${(e: Event) => this._setView({ rulers: (e.target as HTMLInputElement).checked })} /> Rulers</label>
         <label>New positions and sizes in <select @change=${(e: Event) => savePrefs(this._hass, { units: (e.target as HTMLSelectElement).value === "px" ? "px" : undefined })}>
           <option value="%" ?selected=${pr.units !== "px"}>% (follow the card's size)</option><option value="px" ?selected=${pr.units === "px"}>px (fixed)</option></select></label>
+        <label class="check" title="Pictures you add lose their empty see-through edges, so the layer hugs what shows"><input type="checkbox" .checked=${pr.trim_import !== false}
+          @change=${(e: Event) => { savePrefs(this._hass, { trim_import: (e.target as HTMLInputElement).checked ? undefined : false }); this.requestUpdate(); }} /> Trim see-through edges on import</label>
       </div>
       <div class="muted">Layers snap to the grid while it shows; hold Ctrl to drag without snapping. These settings are saved in your Home Assistant account, so they follow you to every device.</div>`;
   }
@@ -3205,8 +3207,8 @@ export class LayerCardEditor extends LitElement {
       this._uploading = key;
       this._uploadError = undefined;
       this.requestUpdate();
-      this._upload(file)
-        .then((u) => set(u))
+      this._resolvePicture({ kind: "file", file })
+        .then((r) => set(r.url))
         .catch((err: Error) => (this._uploadError = { key, text: err.message }))
         .finally(() => {
           this._uploading = "";
@@ -5291,8 +5293,11 @@ export class LayerCardEditor extends LitElement {
       const base = (l.name ?? "picture").replace(/[^\w -]+/g, "").trim() || "picture";
       const url = await this._keepPicture(new File([png], `${base} cut out.png`, { type: "image/png" }));
       this._patchLayer(b.index, { picture: { ...l.picture, url } });
+      const idx = b.index;
       this._closeBgRemove();
       this._note = "Background removed. Undo (Ctrl+Z) brings it back.";
+      // The empty edges left by the cut-out are cropped off, so the box hugs what's left.
+      if (prefs().trim_import !== false) setTimeout(() => void this._cropToContent(idx), 300);
     } catch (e) {
       this._setBgr({ busy: undefined, error: (e as Error).message });
     }

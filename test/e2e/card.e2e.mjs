@@ -1270,3 +1270,37 @@ test("text Fit grows or shrinks the words to fill the box, with or without wrapp
   assert.deepEqual(await page.evaluate(() => window.errors), []);
   await page.close();
 });
+
+test("a picture with see-through edges is trimmed as it is added", async () => {
+  const page = await mount({ design: { width: 400, height: 400 }, layers: [{ name: "Blank", shape: { type: "rectangle" }, x: 0, y: 0, width: 5, height: 5 }] }, []);
+  const ws = await openWorkspace(page);
+  const view = await ws.locator(".view").boundingBox();
+  await page.evaluate(async ([x, y]) => {
+    // 100 × 80 picture, see-through except a 30 × 20 block.
+    const c = document.createElement("canvas");
+    c.width = 100;
+    c.height = 80;
+    c.getContext("2d").fillStyle = "red";
+    c.getContext("2d").fillRect(40, 30, 30, 20);
+    const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+    const dt = new DataTransfer();
+    dt.items.add(new File([blob], "padded.png", { type: "image/png" }));
+    let at = document.elementFromPoint(x, y);
+    while (at?.shadowRoot) {
+      const inner = at.shadowRoot.elementFromPoint(x, y);
+      if (!inner || inner === at) break;
+      at = inner;
+    }
+    for (const type of ["dragenter", "dragover", "drop"])
+      at.dispatchEvent(new DragEvent(type, { dataTransfer: dt, clientX: x, clientY: y, bubbles: true, composed: true, cancelable: true }));
+  }, [view.x + view.width - 30, view.y + view.height - 30]);
+  let l;
+  for (let k = 0; k < 30 && !l; k++) {
+    l = (await wsConfig(ws)).layers.find((x) => x.picture);
+    if (!l) await page.waitForTimeout(100);
+  }
+  const size = await page.evaluate((u) => new Promise((ok) => { const i = new Image(); i.onload = () => ok([i.naturalWidth, i.naturalHeight]); i.src = u; }), l.picture.url);
+  assert.deepEqual(size, [30, 20]);
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});
