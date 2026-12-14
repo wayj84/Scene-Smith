@@ -1615,7 +1615,7 @@ test("Sections and masonry sizes follow the design's shape", async () => {
   await page.close();
 });
 
-test("tap actions: quick choices for the entity, and an action without a target works on the layer's entity", async () => {
+test("tap actions: an action without a target works on the layer's entity", async () => {
   const page = await mount(
     { design: { width: 400, height: 200 }, layers: [{ name: "Deck", entity: "media_player.deck", shape: { type: "rectangle", fill: "red" }, x: 0, y: 0, width: 50, height: 50 }] },
     [["media_player.deck", "playing", { friendly_name: "Deck" }]],
@@ -1625,7 +1625,7 @@ test("tap actions: quick choices for the entity, and an action without a target 
   await ed.locator(".layer-row .name", { hasText: /^Deck$/ }).click();
   await ed.locator(".tabs button", { hasText: "Actions" }).first().click();
   const tapRow = ed.locator(".action-row").first();
-  await tapRow.locator(".chip-btn", { hasText: "Play/Pause" }).click();
+  await ed.evaluate((e) => e._patchLayer(e._selected, { tap_action: { action: "perform-action", perform_action: "media_player.media_play_pause" } }));
   const c = await waitConfig(page, ws, (c) => c.layers[0].tap_action);
   assert.deepEqual(c.layers[0].tap_action, { action: "perform-action", perform_action: "media_player.media_play_pause" });
   await tapRow.locator(".aim-note", { hasText: "Deck" }).waitFor();

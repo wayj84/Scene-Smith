@@ -4,7 +4,7 @@ All notable changes to Layer Card. Versions follow [semantic versioning](https:/
 
 ## 1.9.1
 
-- **Clearer tap actions**. The field at the top is now **Controls** (the entity the button works on). The two choices are **Control a device** and **Show or hide layers**, instead of "Home Assistant action / In this card". Under each of Tap, Hold and Double tap there are one-tap choices for the entity: Play/Pause, Next, Previous and Volume for media players; Open/Close and Stop for covers; Run for scenes and scripts; Press for buttons; Lock and Unlock; Toggle; More info.
+- **Clearer tap actions**. The field at the top is now **Controls** (the entity the button works on), and the two choices are **Control a device** and **Show or hide layers**, instead of "Home Assistant action / In this card".
 - **Actions work on the entity above without a target**. An action such as Play/Pause media with no target now controls the layer's entity, and the editor says so. You only need **Add target** to control something else.
 - Fixed: an action's own name (like `media_player.media_play_pause`) was listed as a missing entity in Swap entities and got a ⚠ on the layer. Swapping entities also no longer changes action names.
 
