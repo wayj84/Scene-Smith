@@ -1703,3 +1703,34 @@ test("clicking a layer inside a folder picks that layer, even while the folder i
   assert.deepEqual(await page.evaluate(() => window.errors), []);
   await page.close();
 });
+
+test("a picture layer whose entity or address doesn't resolve shows nothing: no placeholder, no broken icon", async () => {
+  const page = await mount(
+    {
+      design: { width: 400, height: 200 },
+      layers: [
+        { name: "Art", picture: { url: "{{ media_player.deck.entity_picture }}" }, x: 0, y: 0, width: 40, height: 40 },
+        { name: "Empty", picture: { url: "" }, x: 50, y: 0, width: 40, height: 40 },
+        { name: "Bad", picture: { url: "/nope/missing.png" }, x: 0, y: 50, width: 40, height: 40 },
+      ],
+    },
+    [["media_player.deck", "off", {}]],
+  );
+  await page.waitForTimeout(400);
+  const r = await page.evaluate(() => {
+    const root = window.card.shadowRoot;
+    const at = (i) => root.querySelector(`.layer[data-layer="${i}"]:not(.ghost)`);
+    const bad = at(2).querySelector("img");
+    return {
+      art: at(0).querySelector("img, .picture") === null,
+      empty: at(1).querySelector("img, .picture") === null,
+      placeholder: root.querySelectorAll(".picture.empty").length,
+      badHidden: !!bad && getComputedStyle(bad).visibility === "hidden",
+    };
+  });
+  assert.deepEqual(r, { art: true, empty: true, placeholder: 0, badHidden: true });
+  // The entity gets a picture: it shows.
+  await setState(page, "media_player.deck", "playing", { entity_picture: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'/%3E" });
+  await page.waitForFunction(() => window.card.shadowRoot.querySelector('.layer[data-layer="0"] img.picture'));
+  await page.close();
+});

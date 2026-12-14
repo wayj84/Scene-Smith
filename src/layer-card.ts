@@ -144,6 +144,27 @@ function folderTransformed(s: { rotation?: unknown; skew_x?: unknown; skew_y?: u
   return !!(Number(s.rotation) || Number(s.skew_x) || Number(s.skew_y) || (Array.isArray(s.warp) && s.warp.some((n) => Number(n))));
 }
 
+/** A picture address worth loading: not empty and not an entity's "unknown" / "unavailable" / "None". */
+function usablePicture(url: string | undefined): string | undefined {
+  const u = (url ?? "").trim();
+  if (!u || /^(unknown|unavailable|none|null|undefined)$/i.test(u)) return undefined;
+  // An address has a slash or a scheme; a bare word is a value that didn't resolve to one.
+  return /[/:]/.test(u) ? u : undefined;
+}
+/** A picture that fails to load hides itself (and its tint), and shows again once a new address loads. */
+function hideBroken(e: Event): void {
+  const img = e.target as HTMLElement;
+  img.classList.add("broken");
+  const t = img.nextElementSibling as HTMLElement | null;
+  if (t?.classList.contains("tint")) t.classList.add("broken");
+}
+function showLoaded(e: Event): void {
+  const img = e.target as HTMLElement;
+  img.classList.remove("broken");
+  const t = img.nextElementSibling as HTMLElement | null;
+  if (t?.classList.contains("tint")) t.classList.remove("broken");
+}
+
 /** A CSS mask that is the picture's own shape, placed like the picture. */
 function maskOf(url: string, position: string | undefined, size: string): string {
   return `url("${url.replace(/"/g, "%22")}") ${position ?? "center"} / ${size} no-repeat`;
@@ -2043,11 +2064,13 @@ export class LayerCard extends LitElement {
       const rc = recolorFilter(pc);
       const tint = pc.tint ? (pc.tint === "theme" ? "var(--primary-color, #03a9f4)" : pc.tint) : "";
       const mfit = fit === "fill" ? "100% 100%" : fit;
-      content = v.picture
-        ? html`<img class="picture" src=${v.picture} alt=${l.name ?? ""} draggable="false" style="object-fit:${fit};object-position:${pc.position ?? "center"}${rc ? `;filter:${rc}` : ""}" />${tint
-            ? html`<div class="picture tint" style=${`background:${tint};opacity:${Math.max(0, Math.min(1, pc.tint_amount ?? 1))};-webkit-mask:${maskOf(v.picture, pc.position, mfit)};mask:${maskOf(v.picture, pc.position, mfit)}`}></div>`
+      // Nothing at all until there is a real address that loads: no placeholder, no broken-picture icon.
+      const src = usablePicture(v.picture);
+      content = src
+        ? html`<img class="picture" src=${src} alt=${l.name ?? ""} draggable="false" @error=${hideBroken} @load=${showLoaded} style="object-fit:${fit};object-position:${pc.position ?? "center"}${rc ? `;filter:${rc}` : ""}" />${tint
+            ? html`<div class="picture tint" style=${`background:${tint};opacity:${Math.max(0, Math.min(1, pc.tint_amount ?? 1))};-webkit-mask:${maskOf(src, pc.position, mfit)};mask:${maskOf(src, pc.position, mfit)}`}></div>`
             : nothing}`
-        : html`<div class="picture empty">🖼</div>`;
+        : nothing;
     }
     else if (l.control) {
       content = html`<layer-card-control .config=${l.control} .hass=${this._hass} .editing=${this._editing}></layer-card-control>`;
@@ -2592,6 +2615,9 @@ export class LayerCard extends LitElement {
       height: 100%;
       mix-blend-mode: color;
       pointer-events: none;
+    }
+    .picture.broken {
+      visibility: hidden;
     }
     .picture.empty {
       display: flex;
