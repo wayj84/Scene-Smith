@@ -16,7 +16,7 @@ export interface PerfReport {
 }
 
 /** Bytes a picture took to load, when the browser has already fetched it (0 when unknown). */
-function pictureBytes(url: string | undefined): number {
+export function pictureBytes(url: string | undefined): number {
   if (!url || typeof performance === "undefined" || !performance.getEntriesByName) return 0;
   try {
     const abs = new URL(url, location.href).href;
@@ -29,7 +29,7 @@ function pictureBytes(url: string | undefined): number {
 
 const mb = (n: number) => `${(n / 1048576).toFixed(1)} MB`;
 
-function layerCost(l: LayerConfig): { cost: number; why: string[]; tip?: string } {
+function layerCost(l: LayerConfig, rests = false): { cost: number; why: string[]; tip?: string } {
   let cost = 1;
   const why: string[] = [];
   let tip: string | undefined;
@@ -47,8 +47,14 @@ function layerCost(l: LayerConfig): { cost: number; why: string[]; tip?: string 
   }
   if (l.video) {
     const live = /camera|webrtc|go2rtc|youtube/.test(String(l.video.source ?? ""));
-    cost += live ? 10 : 8;
-    why.push(live ? "live stream" : "video");
+    if (live && l.video.still_until_tap) {
+      cost += 1.5;
+      why.push("stream (starts on tap)");
+    } else {
+      // Low-power mode pauses it while nobody is looking.
+      cost += (live ? 10 : 8) * (rests ? 0.6 : 1) + (l.video.keep_streaming ? 4 : 0);
+      why.push(live ? (l.video.keep_streaming ? "live stream, kept running while hidden" : "live stream") : "video");
+    }
     tip ??= "Videos and streams keep the tablet busy all the time. Hide them with a condition when nobody's looking.";
   }
   if (l.background_video) {
@@ -66,7 +72,7 @@ function layerCost(l: LayerConfig): { cost: number; why: string[]; tip?: string 
   }
   if (l.animation && (l.animation as { type?: string }).type && (l.animation as { type?: string }).type !== "none") {
     const loop = (l.animation as { repeat?: unknown }).repeat === "infinite" || /pulse|spin|float|glow|breathe|shimmer/.test(String((l.animation as { type?: string }).type));
-    cost += loop ? 3 : 1;
+    cost += loop ? (rests ? 2 : 3) : 1;
     why.push(loop ? "looping animation" : "animation");
   }
   if (l.blend_mode && l.blend_mode !== "normal") {
@@ -81,7 +87,7 @@ function layerCost(l: LayerConfig): { cost: number; why: string[]; tip?: string 
 export function analysePerformance(config: LayerCardConfig): PerfReport {
   const layers = config.layers ?? [];
   const items: PerfItem[] = layers.map((l, index) => {
-    const c = layerCost(l);
+    const c = layerCost(l, Number(config.low_power?.idle) > 0);
     return { index, name: l.name ?? `Layer ${index + 1}`, ...c };
   });
   let score = items.reduce((n, x) => n + x.cost, 0);

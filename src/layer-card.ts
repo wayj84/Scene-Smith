@@ -68,7 +68,7 @@ export function paraStyle(t: NonNullable<LayerConfig["text"]>, columns = true): 
   ].filter(Boolean).join(";");
 }
 
-export const CARD_VERSION = "1.9.4";
+export const CARD_VERSION = "1.10.0";
 
 interface CardHelpers {
   createCardElement(config: unknown): LovelaceCard;
