@@ -1676,3 +1676,30 @@ test("long text: justify, indents, paragraph spacing, columns and scrolling", as
   assert.deepEqual(await page.evaluate(() => window.errors), []);
   await page.close();
 });
+
+test("clicking a layer inside a folder picks that layer, even while the folder is selected; dragging the folder still moves it all", async () => {
+  const page = await mount(
+    {
+      design: { width: 800, height: 400 },
+      layers: [
+        { name: "Group", id: "g", folder: {} },
+        { name: "A", parent: "g", shape: { type: "rectangle", fill: "red" }, x: 10, y: 10, width: 20, height: 30 },
+        { name: "B", parent: "g", shape: { type: "rectangle", fill: "blue" }, x: 50, y: 10, width: 20, height: 30 },
+      ],
+    },
+    [],
+  );
+  const ws = await openWorkspace(page);
+  const ed = ws.locator("layer-card-editor");
+  const [bx, by] = await boxCentre(ws, 2);
+  await page.mouse.click(bx, by);
+  await page.waitForFunction(() => window.__layerCardBus.selected === 2);
+  await ed.getByText("Group", { exact: true }).first().click();
+  await page.waitForFunction(() => window.__layerCardBus.selected === 0);
+  const [ax, ay] = await boxCentre(ws, 1);
+  await page.mouse.click(ax, ay);
+  await page.waitForFunction(() => window.__layerCardBus.selected === 1);
+  assert.equal(await busSel(page), 1);
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});

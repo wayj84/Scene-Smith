@@ -514,6 +514,16 @@ export class LayerCardOverlay extends LitElement {
       }
       return;
     }
+    if (d.layer.folder && !d.moved && d.mode === "move") {
+      // A click (no drag) on a selected folder's box picks the layer under the pointer; a drag still moves the folder.
+      const inside = new Set(descendants(this.layers as LayerConfig[], d.index));
+      const hit = this._under(e.clientX, e.clientY).find((j) => j !== d.index && inside.has(j) && !this.layers[j]?.folder && !this._locked(j));
+      if (hit !== undefined) {
+        this._setMulti([]);
+        this._select(hit);
+        return;
+      }
+    }
     // Alt+drag leaves the originals where they were and drops a copy here.
     const dup = d.alt && d.moved && d.mode === "move"
       ? {

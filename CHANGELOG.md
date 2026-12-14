@@ -2,6 +2,10 @@
 
 All notable changes to Layer Card. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.9.3
+
+- Fixed: once a folder was selected, its box covered everything in it, so clicking a layer on the canvas picked the whole folder again. A click now picks the layer under the pointer; dragging the folder's box still moves and scales everything in it.
+
 ## 1.9.2
 
 - **Tools for long text** (Text tab › Paragraphs, columns and scrolling), like Photoshop's Paragraph panel:
