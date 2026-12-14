@@ -25,7 +25,7 @@ import { templateEntities, templateTimed } from "./template";
 import { cameraOf } from "./camera";
 import { luminance, parseColor, pictureLuminance } from "./color";
 import type { Rect } from "./geometry";
-import { computeLayer, localKey, originOf } from "./style";
+import { computeLayer, localKey, originOf, recolorFilter } from "./style";
 import type { ActionConfig, Hass, LayerCardConfig, LayerConfig, LovelaceCard } from "./types";
 import { toAspectRatio, toCssLength } from "./units";
 
@@ -46,7 +46,7 @@ function textStyle(t: NonNullable<LayerConfig["text"]>): string {
   ].filter(Boolean).join(";");
 }
 
-export const CARD_VERSION = "1.7.0";
+export const CARD_VERSION = "1.8.0";
 
 interface CardHelpers {
   createCardElement(config: unknown): LovelaceCard;
@@ -121,6 +121,11 @@ function biggestPicture(root: Element): string | undefined {
 /** Whether a folder has its own rotation, slant or perspective. */
 function folderTransformed(s: { rotation?: unknown; skew_x?: unknown; skew_y?: unknown; warp?: unknown[] }): boolean {
   return !!(Number(s.rotation) || Number(s.skew_x) || Number(s.skew_y) || (Array.isArray(s.warp) && s.warp.some((n) => Number(n))));
+}
+
+/** A CSS mask that is the picture's own shape, placed like the picture. */
+function maskOf(url: string, position: string | undefined, size: string): string {
+  return `url("${url.replace(/"/g, "%22")}") ${position ?? "center"} / ${size} no-repeat`;
 }
 
 export class LayerCard extends LitElement {
@@ -1073,20 +1078,62 @@ export class LayerCard extends LitElement {
     });
   }
 
-  /** Text set to shrink to fit: steps the font size down until the words fit their box. */
+  private _fitRo = new ResizeObserver((entries) => {
+    for (const e of entries) this._fitOne(e.target as HTMLElement);
+  });
+
+  /** Text set to fit: scales each one to fill its box (see _fitOne). */
   private _shrinkText(): void {
-    const els = this.renderRoot?.querySelectorAll(".text.shrink") as NodeListOf<HTMLElement> | undefined;
-    if (!els?.length) return;
+    const els = this.renderRoot?.querySelectorAll<HTMLElement>(".text.fit") ?? [];
     for (const el of els) {
-      const base = Number(el.dataset.size) || 24;
-      el.style.fontSize = `${base}px`;
-      for (let k = 0; k < 4; k++) {
-        const over = Math.max(el.scrollHeight / Math.max(1, el.clientHeight), el.scrollWidth / Math.max(1, el.clientWidth));
-        if (over <= 1.01) break;
-        const now = parseFloat(el.style.fontSize) || base;
-        el.style.fontSize = `${Math.max(6, Math.floor((now / over) * 0.98))}px`;
-      }
+      this._fitRo.observe(el);
+      this._fitOne(el);
     }
+  }
+
+  /**
+   * Fits one text box: finds the largest scale at which the words fit (re-flowing the lines when wrap is on),
+   * then draws them at that scale, placed by the text's alignment. Everything scales together: font size,
+   * line spacing, letter spacing and any sizes set on single words.
+   */
+  private _fitOne(el: HTMLElement): void {
+    const box = el.querySelector<HTMLElement>(":scope > .fitbox");
+    if (!box) return;
+    const cs = getComputedStyle(el);
+    const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    const W = el.clientWidth - padX;
+    const H = el.clientHeight - padY;
+    const key = `${W}x${H}|${box.innerHTML.length}|${box.textContent}|${el.dataset.fit}`;
+    if (!(W > 0 && H > 0) || box.dataset.key === key) return;
+    const wrap = el.dataset.wrap !== "0";
+    const base = Number(el.dataset.size) || 24;
+    const lo0 = Math.max(0.02, (Number(el.dataset.min) || 1) / base);
+    const hi0 = el.dataset.fit === "shrink" ? 1 : Math.max(lo0, (Number(el.dataset.max) || base * 40) / base);
+    box.style.transform = "none";
+    const fits = (s: number) => {
+      box.style.width = wrap ? `${W / s}px` : "max-content";
+      return box.scrollHeight * s <= H + 0.5 && box.scrollWidth * s <= W + 0.5;
+    };
+    let lo = lo0;
+    let hi = hi0;
+    if (fits(hi)) lo = hi;
+    else
+      for (let k = 0; k < 18 && hi - lo > 0.002; k++) {
+        const mid = (lo + hi) / 2;
+        if (fits(mid)) lo = mid;
+        else hi = mid;
+      }
+    const s = lo;
+    fits(s);
+    const w = (wrap ? W / s : box.scrollWidth) * s;
+    const h = box.scrollHeight * s;
+    const al = el.dataset.align ?? "left";
+    const va = el.dataset.valign ?? "top";
+    const x = parseFloat(cs.paddingLeft) + (al === "center" ? (W - w) / 2 : al === "right" ? W - w : 0);
+    const y = parseFloat(cs.paddingTop) + (va === "middle" ? (H - h) / 2 : va === "bottom" ? H - h : 0);
+    box.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
+    box.dataset.key = key;
   }
 
   /** A picture's dominant colour arrived: redraw the layers that use it. */
@@ -1136,7 +1183,7 @@ export class LayerCard extends LitElement {
       const fading = this._morph && now < this._morph.until ? this._morph.shown : undefined;
       const re = this._ruleEdit();
       const one = (l: LayerConfig, i: number, color?: string) =>
-        computeLayer(l, i, hass, this._matcher, this._fxPrefix, { layout, scene, rule: re && re.layer === i ? re.rule : undefined, fadeHidden: fading?.has(i), now, color, showAll, onPicture, shownPicture: pics.get(i), local: this._local });
+        computeLayer(l, i, hass, this._matcher, this._fxPrefix, { layout, scene, rule: re && re.layer === i ? re.rule : undefined, fadeHidden: fading?.has(i), now, color, showAll, onPicture, shownPicture: pics.get(i), local: this._local, light: this._config?.light });
       views = this._config.layers.map((l, i) => one(l, i));
       this._config.layers.forEach((l, i) => {
         if (l.auto_color !== true) return;
@@ -1289,7 +1336,7 @@ export class LayerCard extends LitElement {
       svg`${this._views.map((v, i) =>
         [
           v.effects.map((e, j) => (e.enabled !== false ? effectSvg(e, `${this._fxPrefix}-${i}-${j}`, this._fxSize(i)) ?? nothing : nothing)),
-          v.ghosts.map(({ e, j }) => ghostSvg(e, `${this._fxPrefix}-${i}-g${j}`) ?? nothing),
+          v.ghosts.map(({ e, j }) => ghostSvg(e, `${this._fxPrefix}-${i}-g${j}`, this._fxSize(i)) ?? nothing),
         ],
       )}`,
       this._pageDefs,
@@ -1889,8 +1936,13 @@ export class LayerCard extends LitElement {
     else if (l.picture) {
       const pc = l.picture;
       const fit = pc.fit === "cover" ? "cover" : pc.fit === "stretch" ? "fill" : "contain";
+      const rc = recolorFilter(pc);
+      const tint = pc.tint ? (pc.tint === "theme" ? "var(--primary-color, #03a9f4)" : pc.tint) : "";
+      const mfit = fit === "fill" ? "100% 100%" : fit;
       content = v.picture
-        ? html`<img class="picture" src=${v.picture} alt=${l.name ?? ""} draggable="false" style="object-fit:${fit};object-position:${pc.position ?? "center"}" />`
+        ? html`<img class="picture" src=${v.picture} alt=${l.name ?? ""} draggable="false" style="object-fit:${fit};object-position:${pc.position ?? "center"}${rc ? `;filter:${rc}` : ""}" />${tint
+            ? html`<div class="picture tint" style=${`background:${tint};opacity:${Math.max(0, Math.min(1, pc.tint_amount ?? 1))};-webkit-mask:${maskOf(v.picture, pc.position, mfit)};mask:${maskOf(v.picture, pc.position, mfit)}`}></div>`
+            : nothing}`
         : html`<div class="picture empty">🖼</div>`;
     }
     else if (l.control) {
@@ -1902,7 +1954,12 @@ export class LayerCard extends LitElement {
       const t = l.text;
       const ts = textStyle(t);
       ensureFonts(fontsIn(t.content, t.font));
-      content = html`<div class="text ${t.fit === "shrink" ? "shrink" : ""} ${this._typing === i ? "typing" : ""}" data-size=${Number(t.size ?? 24)} style=${ts}>${v.rich ? html`<div class="rt-body">${unsafeHTML(v.text ?? "")}</div>` : v.text}</div>`;
+      const body = v.rich ? html`<div class="rt-body">${unsafeHTML(v.text ?? "")}</div>` : v.text;
+      content = t.fit
+        ? html`<div class="text fit ${this._typing === i ? "typing" : ""}" data-fit=${t.fit} data-wrap=${t.fit_wrap === false ? "0" : "1"}
+            data-size=${Number(t.size ?? 24)} data-min=${t.fit_min ?? ""} data-max=${t.fit_max ?? ""} data-align=${t.align ?? "left"} data-valign=${t.valign ?? "top"}
+            style=${ts}><div class="fitbox" style="white-space:${t.fit_wrap === false ? "pre" : "pre-wrap"}">${body}</div></div>`
+        : html`<div class="text ${this._typing === i ? "typing" : ""}" data-size=${Number(t.size ?? 24)} style=${ts}>${body}</div>`;
     } else if (l.card) {
       const cam = cameraOf(l);
       if (cam && this._camerasPaused()) {
@@ -2020,7 +2077,7 @@ export class LayerCard extends LitElement {
             ? html`<svg class="defs" width="0" height="0" aria-hidden="true">
                 ${this._views.map((v, i) => [
                   v.effects.map((e, j) => (e.enabled !== false ? effectSvg(e, `${this._fxPrefix}-${i}-${j}`, this._fxSize(i)) ?? nothing : nothing)),
-                  v.ghosts.map(({ e, j }) => ghostSvg(e, `${this._fxPrefix}-${i}-g${j}`) ?? nothing),
+                  v.ghosts.map(({ e, j }) => ghostSvg(e, `${this._fxPrefix}-${i}-g${j}`, this._fxSize(i)) ?? nothing),
                 ])}
               </svg>`
             : nothing}
@@ -2393,6 +2450,14 @@ export class LayerCard extends LitElement {
       position: relative;
       height: auto;
     }
+    .layer > .picture.tint,
+    .layer > .clip > .picture.tint {
+      position: absolute;
+      inset: 0;
+      height: 100%;
+      mix-blend-mode: color;
+      pointer-events: none;
+    }
     .picture.empty {
       display: flex;
       align-items: center;
@@ -2531,6 +2596,18 @@ export class LayerCard extends LitElement {
     }
     .cm-in > * {
       pointer-events: auto;
+    }
+    .text.fit {
+      overflow: hidden;
+    }
+    .text.fit > .fitbox {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform-origin: 0 0;
+      /* Words stay whole: a word too long for the line makes the text smaller instead of breaking. */
+      overflow-wrap: normal;
+      word-break: normal;
     }
     .text.typing {
       visibility: hidden;

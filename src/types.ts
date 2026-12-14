@@ -244,8 +244,16 @@ export interface TextConfig {
   transform?: "uppercase" | "lowercase" | "capitalize";
   /** px of space inside the box. */
   padding?: number;
-  /** shrink: the text gets smaller when it doesn't fit its box (never bigger than `size`). */
-  fit?: "shrink";
+  /**
+   * fit: the text grows or shrinks (size, line spacing and letter spacing together) to fill its box.
+   * shrink (older cards): the same, but never bigger than `size`.
+   */
+  fit?: "fit" | "shrink";
+  /** With fit: lines may re-flow to fill the box (default). false keeps the lines as typed and only scales. */
+  fit_wrap?: boolean;
+  /** With fit: the smallest and largest font size it may use, px. */
+  fit_min?: number;
+  fit_max?: number;
 }
 
 export interface AdjustConfig {
@@ -301,6 +309,14 @@ export interface PictureConfig {
   position?: string;
   /** Fades the picture in with an entity: a light's brightness, or fully on when the entity is on. */
   fade_with?: string;
+  /** Recolour: hue turn in degrees, saturation and lightness in % (-100 to 100). */
+  hue?: number;
+  saturation?: number;
+  lightness?: number;
+  /** Paints the picture in one colour, keeping its light and dark ("theme" = the dashboard's main colour). */
+  tint?: string;
+  /** How strongly the tint shows, 0 to 1 (default 1). */
+  tint_amount?: number;
 }
 
 /** A video: file, link, Home Assistant media, YouTube, a camera, or a WebRTC / go2rtc page. */
@@ -436,6 +452,8 @@ export interface MapConfig {
 }
 
 export interface LayerCardConfig {
+  /** The global light: angle (0 = from the right, 90 = from above) and altitude, for effects that use it. */
+  light?: { angle: number; altitude: number };
   type: string;
   /** Let layers show past the canvas edge on the dashboard (by default anything outside the frame is cut off). */
   show_outside?: boolean;

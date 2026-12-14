@@ -1,7 +1,7 @@
 import { checkConditions, type MediaMatcher } from "./conditions";
 import type { Hass, LayerConfig, LayerSettings, MaskConfig, ResolvedSettings, ShadowConfig } from "./types";
 import { toCssLength } from "./units";
-import { effectFilter, isGhostFx, layerEffects, param } from "./effects";
+import { effectFilter, isGhostFx, layerEffects, param, withLight, DEFAULT_LIGHT, type GlobalLight } from "./effects";
 import { resolveBindings } from "./bind";
 import { fade, gradientCss } from "./shape";
 import { renderTemplate } from "./template";
@@ -310,6 +310,18 @@ export function backgroundOf(s: { background?: unknown; background_gradient?: La
   return { url, fit: `${size} ${img.fit === "tile" ? "repeat" : "no-repeat"}`, position: img.position || "center", under, opacity: op };
 }
 
+/** CSS filter for a picture's recolour settings (hue, saturation, lightness), or "" when there are none. */
+export function recolorFilter(p: { hue?: number; saturation?: number; lightness?: number }): string {
+  const out: string[] = [];
+  const h = Number(p.hue) || 0;
+  const s = Number(p.saturation) || 0;
+  const l = Number(p.lightness) || 0;
+  if (h) out.push(`hue-rotate(${h}deg)`);
+  if (s) out.push(`saturate(${Math.max(0, 100 + s)}%)`);
+  if (l) out.push(`brightness(${Math.max(0, 100 + l)}%)`);
+  return out.join(" ");
+}
+
 const ADJUST: Record<string, (n: number) => string> = {
   hue: (n) => `hue-rotate(${n}deg)`,
   saturation: (n) => `saturate(${n}%)`,
@@ -342,7 +354,7 @@ export function computeLayer(
   hass: Hass,
   matchMedia?: MediaMatcher,
   fxPrefix = "lc-fx",
-  opts: { layout?: string; scene?: string; rule?: number; fadeHidden?: boolean; color?: string; now?: number; showAll?: boolean; onPicture?: () => void; shownPicture?: string; local?: Map<string, boolean> } = {},
+  opts: { layout?: string; scene?: string; rule?: number; fadeHidden?: boolean; color?: string; now?: number; showAll?: boolean; onPicture?: () => void; shownPicture?: string; local?: Map<string, boolean>; light?: GlobalLight } = {},
 ) {
   const visible = opts.showAll || checkConditions(layer.visibility, hass, matchMedia);
   const settings = resolveBindings(resolveSettings(layer, hass, matchMedia, opts.layout, opts.scene, opts.rule), hass) as ResolvedSettings;
@@ -364,6 +376,9 @@ export function computeLayer(
       return { ...e, type: "color_overlay", color: c || String(param(e, "fallback")), opacity: param(e, "opacity") };
     });
   }
+  // Effects set to use the global light take the card's angle and altitude.
+  const lit = layerEffects(settings);
+  if (lit.some((e) => e.global_light)) settings.effects = lit.map((e) => withLight(e, { ...DEFAULT_LIGHT, ...(opts.light ?? {}) }));
   if (opts.color) settings.color = opts.color;
   // A state animation plays only while its conditions pass.
   const an = settings.animation as { when?: unknown[] } | undefined;

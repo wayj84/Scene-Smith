@@ -36,6 +36,10 @@ export interface Prefs {
   styles?: Record<string, Partial<LayerConfig>>;
   /** Favourite fonts, shown first. */
   fonts?: string[];
+  /** Cut see-through edges off pictures as they are added (default on). */
+  trim_import?: boolean;
+  /** "Make default" settings per effect type: new effects of that type start with them. */
+  fx_defaults?: Record<string, Record<string, unknown>>;
 }
 
 export const DEFAULT_TEXT_STYLES: Record<string, TextStyle> = {

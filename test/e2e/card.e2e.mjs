@@ -1241,3 +1241,279 @@ test("on an iPad the workspace has finger-sized targets, double-tap types, holdi
   assert.deepEqual(await page.evaluate(() => window.errors), []);
   await page.close();
 });
+
+test("text Fit grows or shrinks the words to fill the box, with or without wrapping", async () => {
+  const page = await mount({ design: { width: 400, height: 400 }, layers: [
+    { name: "Big", text: { content: "Hi", size: 10, fit: "fit", align: "center", valign: "middle" }, x: 0, y: 0, width: 50, height: 25 },
+    { name: "Long", text: { content: "one two three four five six seven eight nine ten", size: 40, fit: "fit" }, x: 0, y: 50, width: 50, height: 25 },
+    { name: "Lines", text: { content: "first line\nsecond", size: 12, fit: "fit", fit_wrap: false }, x: 50, y: 50, width: 50, height: 25 },
+    { name: "Cap", text: { content: "Hi", size: 10, fit: "fit", fit_max: 20 }, x: 50, y: 0, width: 50, height: 25 },
+  ] }, []);
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => [...window.card.shadowRoot.querySelectorAll(".text.fit")].map((t) => {
+    const L = t.getBoundingClientRect();
+    const b = t.querySelector(".fitbox").getBoundingClientRect();
+    return { L: [L.left, L.top, L.width, L.height], b: [b.left, b.top, b.width, b.height], lines: Math.round(t.querySelector(".fitbox").scrollHeight) };
+  }));
+  const [big, long, lines, cap] = r;
+  // "Hi" grows until it fills the height (it's wider than tall), centred.
+  assert.ok(big.b[3] > big.L[3] * 0.9 || big.b[2] > big.L[2] * 0.9, `big fills: ${JSON.stringify(big)}`);
+  assert.ok(Math.abs(big.b[0] + big.b[2] / 2 - (big.L[0] + big.L[2] / 2)) < 2);
+  // Long text shrinks and stays inside.
+  for (const x of [long, lines, cap]) assert.ok(x.b[2] <= x.L[2] + 1 && x.b[3] <= x.L[3] + 1, JSON.stringify(x));
+  // Without wrapping the two lines stay two lines.
+  const fs = await page.evaluate(() => getComputedStyle(window.card.shadowRoot.querySelectorAll(".text.fit .fitbox")[2]).whiteSpace);
+  assert.equal(fs, "pre");
+  // Largest 20 px: the scale stops at 2× the 10 px size.
+  const capScale = await page.evaluate(() => /scale\(([\d.]+)\)/.exec(window.card.shadowRoot.querySelectorAll(".text.fit .fitbox")[3].style.transform)[1]);
+  assert.ok(Number(capScale) <= 2.001, capScale);
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});
+
+test("a picture with see-through edges is trimmed as it is added", async () => {
+  const page = await mount({ design: { width: 400, height: 400 }, layers: [{ name: "Blank", shape: { type: "rectangle" }, x: 0, y: 0, width: 5, height: 5 }] }, []);
+  const ws = await openWorkspace(page);
+  const view = await ws.locator(".view").boundingBox();
+  await page.evaluate(async ([x, y]) => {
+    // 100 × 80 picture, see-through except a 30 × 20 block.
+    const c = document.createElement("canvas");
+    c.width = 100;
+    c.height = 80;
+    c.getContext("2d").fillStyle = "red";
+    c.getContext("2d").fillRect(40, 30, 30, 20);
+    const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+    const dt = new DataTransfer();
+    dt.items.add(new File([blob], "padded.png", { type: "image/png" }));
+    let at = document.elementFromPoint(x, y);
+    while (at?.shadowRoot) {
+      const inner = at.shadowRoot.elementFromPoint(x, y);
+      if (!inner || inner === at) break;
+      at = inner;
+    }
+    for (const type of ["dragenter", "dragover", "drop"])
+      at.dispatchEvent(new DragEvent(type, { dataTransfer: dt, clientX: x, clientY: y, bubbles: true, composed: true, cancelable: true }));
+  }, [view.x + view.width - 30, view.y + view.height - 30]);
+  let l;
+  for (let k = 0; k < 30 && !l; k++) {
+    l = (await wsConfig(ws)).layers.find((x) => x.picture);
+    if (!l) await page.waitForTimeout(100);
+  }
+  const size = await page.evaluate((u) => new Promise((ok) => { const i = new Image(); i.onload = () => ok([i.naturalWidth, i.naturalHeight]); i.src = u; }), l.picture.url);
+  assert.deepEqual(size, [30, 20]);
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});
+
+/** Reads the workspace config until `ok` says it is ready (changes reach the editor a frame later). */
+async function waitConfig(page, ws, ok, tries = 30) {
+  let c;
+  for (let k = 0; k < tries; k++) {
+    c = await wsConfig(ws);
+    if (ok(c)) return c;
+    await page.waitForTimeout(100);
+  }
+  return c;
+}
+
+test("Alt+drag drops a copy and leaves the original; Alt+click picks the layer underneath", async () => {
+  const page = await mount(
+    {
+      design: { width: 400, height: 400 },
+      layers: [
+        { name: "Low", shape: { type: "rectangle", fill: "blue" }, x: 10, y: 10, width: 40, height: 40 },
+        { name: "High", shape: { type: "rectangle", fill: "red" }, x: 20, y: 20, width: 40, height: 40 },
+      ],
+    },
+    [],
+  );
+  const ws = await openWorkspace(page);
+  const canvas = await ws.locator("layer-card-overlay .overlay").boundingBox();
+  // Alt+click where both overlap: the top one first, then the one under it.
+  const px = canvas.x + canvas.width * 0.35;
+  const py = canvas.y + canvas.height * 0.35;
+  await page.mouse.click(px, py);
+  await page.waitForFunction(() => window.__layerCardBus.selected === 1);
+  await page.keyboard.down("Alt");
+  await page.mouse.click(px, py);
+  await page.keyboard.up("Alt");
+  await page.waitForFunction(() => window.__layerCardBus.selected === 0);
+  // Alt+drag the selected (lower) layer: a copy lands where it was dropped.
+  await page.keyboard.down("Alt");
+  await page.mouse.move(px, py);
+  await page.mouse.down();
+  await page.mouse.move(px + canvas.width * 0.2, py, { steps: 4 });
+  await page.mouse.move(px + canvas.width * 0.4, py + canvas.height * 0.2, { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.up("Alt");
+  const c = await waitConfig(page, ws, (c) => c.layers.length === 3);
+  assert.equal(c.layers.length, 3);
+  assert.deepEqual([c.layers[0].name, c.layers[0].x, c.layers[0].y], ["Low", 10, 10], "the original stays");
+  assert.equal(c.layers[1].name, "Low copy");
+  assert.ok(Math.abs(c.layers[1].x - 50) < 3 && Math.abs(c.layers[1].y - 30) < 3, `the copy moved: ${c.layers[1].x}, ${c.layers[1].y}`);
+  assert.equal(await busSel(page), 1, "the copy is selected");
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});
+
+test("dragging between two layers snaps to an even gap and shows the distances", async () => {
+  const page = await mount(
+    {
+      design: { width: 1000, height: 400 },
+      layers: [
+        { name: "L", shape: { type: "rectangle" }, x: "0px", y: "100px", width: "100px", height: "100px" },
+        { name: "R", shape: { type: "rectangle" }, x: "500px", y: "100px", width: "100px", height: "100px" },
+        { name: "M", shape: { type: "rectangle" }, x: "180px", y: "130px", width: "100px", height: "40px" },
+      ],
+    },
+    [],
+  );
+  const ws = await openWorkspace(page);
+  const ov = ws.locator("layer-card-overlay");
+  const [x, y] = await boxCentre(ws, 2);
+  const s = await ov.evaluate((o) => o.scale);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  // Even spacing is at left 250px (gaps of 150): drag 68px, close enough to snap.
+  await page.mouse.move(x + 30 * s, y, { steps: 3 });
+  await page.mouse.move(x + 68 * s, y, { steps: 3 });
+  const marks = await ov.evaluate((o) => [...o.shadowRoot.querySelectorAll(".gap")].map((g) => [g.textContent.trim(), g.classList.contains("eq")]));
+  await page.mouse.up();
+  assert.deepEqual(marks, [["150", true], ["150", true]]);
+  const c = await waitConfig(page, ws, (c) => c.layers[2].x === "250px");
+  assert.equal(c.layers[2].x, "250px");
+  assert.equal(await ov.evaluate((o) => o.shadowRoot.querySelectorAll(".gap").length), 0, "marks go when the drag ends");
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});
+
+test("Ctrl+G folders, Ctrl+Shift+G unfolders, Ctrl+] and Ctrl+[ restack; history lists the steps and jumps back", async () => {
+  const page = await mount(
+    {
+      design: { width: 400, height: 400 },
+      layers: ["A", "B", "C"].map((n, k) => ({ name: n, shape: { type: "rectangle" }, x: k * 20, y: 0, width: 10, height: 10 })),
+    },
+    [],
+  );
+  const ws = await openWorkspace(page);
+  const ed = ws.locator("layer-card-editor");
+  await ed.locator(".layer-row .name", { hasText: /^A$/ }).click();
+  await page.keyboard.press("Control+BracketRight");
+  let c = await waitConfig(page, ws, (c) => c.layers[1].name === "A");
+  assert.deepEqual(c.layers.map((l) => l.name), ["B", "A", "C"]);
+  await page.keyboard.press("Control+Shift+BracketRight");
+  c = await waitConfig(page, ws, (c) => c.layers[2].name === "A");
+  assert.deepEqual(c.layers.map((l) => l.name), ["B", "C", "A"]);
+  await page.keyboard.press("Control+BracketLeft");
+  c = await waitConfig(page, ws, (c) => c.layers[1].name === "A");
+  assert.deepEqual(c.layers.map((l) => l.name), ["B", "A", "C"]);
+  await page.keyboard.press("Control+g");
+  c = await waitConfig(page, ws, (c) => c.layers.some((l) => l.folder));
+  const f = c.layers.find((l) => l.folder);
+  assert.ok(f, "a folder was made");
+  assert.equal(c.layers.find((l) => l.name === "A").parent, f.id);
+  await page.keyboard.press("Control+Shift+g");
+  c = await waitConfig(page, ws, (c) => !c.layers.some((l) => l.folder));
+  assert.equal(c.layers.find((l) => l.name === "A").parent, undefined);
+  // History: every step by name; clicking the first goes back to the start.
+  await ed.evaluate((e) => e._onMenu(new CustomEvent("menu", { detail: "history" })));
+  const rows = ed.locator(".hist-row");
+  await rows.first().waitFor();
+  const names = await rows.allTextContents();
+  assert.equal(names[0].trim(), "Opened");
+  assert.equal(names.length, 6, names.join(" | "));
+  assert.match(names[1], /order/i);
+  assert.match(names[4], /Add Folder/);
+  await rows.first().click();
+  c = await waitConfig(page, ws, (c) => c.layers[0].name === "A");
+  assert.deepEqual(c.layers.map((l) => l.name), ["A", "B", "C"]);
+  assert.equal(await ed.locator(".hist-row.ahead").count(), 5);
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});
+
+test("layer search, missing-entity warnings, picture recolour and pasting a layer style", async () => {
+  const pic = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="red"/></svg>');
+  const page = await mount(
+    {
+      design: { width: 400, height: 400 },
+      layers: [
+        { name: "Lamp", entity: "light.gone", shape: { type: "rectangle" }, x: 0, y: 0, width: 10, height: 10, opacity: 0.5, effects: [{ type: "drop_shadow" }] },
+        { name: "Photo", picture: { url: pic }, x: 20, y: 0, width: 20, height: 20 },
+        { name: "Fan", entity: "fan.ceiling", shape: { type: "ellipse" }, x: 50, y: 0, width: 10, height: 10 },
+        { name: "Note", text: { content: "Hello" }, x: 70, y: 0, width: 20, height: 10 },
+      ],
+    },
+    [["fan.ceiling", "on", { friendly_name: "Ceiling fan" }]],
+  );
+  const ws = await openWorkspace(page);
+  const ed = ws.locator("layer-card-editor");
+  // Search finds by entity name and by kind.
+  const find = ed.locator(".layer-find input");
+  await find.fill("ceiling");
+  await page.waitForTimeout(100);
+  assert.deepEqual((await ed.locator(".layer-row .name").allTextContents()).map((t) => t.trim()), ["Fan"]);
+  await find.fill("picture");
+  await page.waitForTimeout(100);
+  assert.deepEqual((await ed.locator(".layer-row .name").allTextContents()).map((t) => t.trim()), ["Photo"]);
+  await find.fill("");
+  await page.waitForTimeout(100);
+  // Only the layer whose entity is gone gets a warning, and it opens the swap window.
+  assert.equal(await ed.locator(".layer-row .icon.warn").count(), 1);
+  await ed.locator(".layer-row .icon.warn").click();
+  await ed.locator(".ent-id.missing", { hasText: "light.gone" }).waitFor();
+  await page.keyboard.press("Escape");
+  // Copy Lamp's style, paste it on Fan.
+  await ed.locator(".layer-row .name", { hasText: /^Lamp$/ }).click();
+  await ed.evaluate((e) => e._onMenu(new CustomEvent("menu", { detail: "copy-style" })));
+  await ed.locator(".layer-row .name", { hasText: /^Fan$/ }).click();
+  await ed.evaluate((e) => e._onMenu(new CustomEvent("menu", { detail: "paste-style" })));
+  let c = await waitConfig(page, ws, (c) => c.layers[2].opacity === 0.5);
+  assert.equal(c.layers[2].opacity, 0.5);
+  assert.equal(c.layers[2].effects?.[0]?.type, "drop_shadow");
+  assert.equal(c.layers[2].entity, "fan.ceiling", "the entity stays");
+  // Recolour the picture: hue filter plus a theme-colour tint.
+  await ed.locator(".layer-row .name", { hasText: /^Photo$/ }).click();
+  await ed.evaluate((e) => {
+    const i = e._selected;
+    e._patchLayer(i, { picture: { ...e._config.layers[i].picture, hue: 90, tint: "theme" } });
+  });
+  const tint = ws.locator("layer-card .picture.tint").first();
+  await tint.waitFor({ state: "attached" });
+  const filt = await ws.locator("layer-card img.picture").first().evaluate((el) => getComputedStyle(el).filter);
+  assert.match(filt, /hue-rotate\(90deg\)/);
+  assert.equal(await tint.evaluate((el) => getComputedStyle(el).mixBlendMode), "color");
+  await ed.locator(".tabs button", { hasText: "Picture" }).first().click();
+  await ed.locator("details.recolor[open] summary").waitFor();
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});
+
+test("unsaved changes are kept as a draft and offered next time the card is edited", async () => {
+  const config = { design: { width: 400, height: 400 }, layers: [{ name: "One", shape: { type: "rectangle" }, x: 0, y: 0, width: 10, height: 10 }] };
+  const page = await mount(config, []);
+  await page.evaluate(() => localStorage.removeItem("layer-card-drafts"));
+  let ws = await openWorkspace(page);
+  let ed = ws.locator("layer-card-editor");
+  await ed.evaluate((e) => e._patchLayer(0, { name: "Renamed" }));
+  await waitConfig(page, ws, (c) => c.layers[0].name === "Renamed");
+  // The page closes without saving: a fresh load of the same saved card.
+  await page.reload();
+  await page.waitForFunction(() => customElements.get("layer-card"));
+  await page.evaluate((config) => {
+    const el = document.createElement("layer-card");
+    el.setConfig({ type: "custom:layer-card", ...config });
+    el.hass = window.makeHass({});
+    document.getElementById("host").appendChild(el);
+    window.card = el;
+  }, config);
+  ws = await openWorkspace(page);
+  ed = ws.locator("layer-card-editor");
+  await ed.locator(".draft-offer").waitFor();
+  await ed.locator(".draft-offer button", { hasText: "Restore" }).click();
+  const c = await waitConfig(page, ws, (c) => c.layers[0].name === "Renamed");
+  assert.equal(c.layers[0].name, "Renamed");
+  assert.equal(await ed.locator(".draft-offer").count(), 0);
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});

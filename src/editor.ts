@@ -27,9 +27,10 @@ import { readPsdFile, readSvgFile, type ImportResult } from "./importfile";
 import { BG_MODELS, cutAuto, cutColour, fitPng, type BgMethod } from "./bgremove";
 import { fetchPicture, isLocal, localPath, mayHoldPicture, nameFrom, pictureSize, placePicture, prepareForUpload, readTransfer, type Dropped } from "./dropimport";
 import { aiEntities, aiPrompt, aiTaskEntities, cleanAiDesign, runAiTask } from "./ai";
+import { describeChange } from "./history";
 import { areaOf, assetFile, fetchLocal, designConfig, designFileName, entitiesIn, exportDesign, parseDesign, renameIds, replaceEntities, slotsFor, suggestEntities, type DesignFile } from "./design";
 import { BUILTIN_TEMPLATES, mergeTemplates, remoteTemplates, templatePacks } from "./templates";
-import { BLENDABLE, BLEND_MODES, OUTER_FX, EFFECTS, layerEffects, newEffect, overlayGradient, param, type Effect, type EffectType, type ParamDef } from "./effects";
+import { BLENDABLE, BLEND_MODES, CONTOURS, DEFAULT_LIGHT, OUTER_FX, EFFECTS, LIT, flag, layerEffects, newEffect, overlayGradient, param, upgradeEffect, type Effect, type EffectType, type ParamDef } from "./effects";
 
 const fire = (el: HTMLElement, type: string, detail: unknown) =>
   el.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
@@ -218,7 +219,7 @@ export class LayerCardEditor extends LitElement {
   };
   /** Photoshop / Figma import. */
   private _imp?: { file: File; result?: ImportResult; busy?: string; error?: string; canvas: boolean; folder: boolean; text: boolean };
-  private _modal?: { kind: "new" | "ai" | "import-layers" | "card" | "add" | "change" | "share" | "designs" | "design" | "export" | "view" | "perf" | "tips" | "yaml" | "save-design" | "swap" | "repeat" | "bg-remove"; index: number };
+  private _modal?: { kind: "new" | "ai" | "import-layers" | "card" | "add" | "change" | "share" | "designs" | "design" | "export" | "view" | "perf" | "tips" | "yaml" | "save-design" | "swap" | "repeat" | "bg-remove" | "history"; index: number };
   /** The design being opened (starter design or file), with the entities and pictures picked for it. */
   private _design?: { file: DesignFile; map: Record<string, string>; pics: Record<string, File>; busy?: string; error?: string };
   private _templates: DesignFile[] = BUILTIN_TEMPLATES;
@@ -307,20 +308,123 @@ export class LayerCardEditor extends LitElement {
 
   private _undo: string[] = [];
   private _redo: string[] = [];
+  /** What each undo and redo step did, for the History list (same order as _undo / _redo). */
+  private _undoLabels: string[] = [];
+  private _redoLabels: string[] = [];
   /** The config as Home Assistant last received it; an undo step is recorded against it. */
   private _savedJson?: string;
 
-  private _pushUndo(json: string): void {
+  // ---------- draft recovery ----------
+
+  /** Which saved card the drafts belong to: the config as the card editor opened (before any change). */
+  private _draftKey(): string {
+    const src = bus().origJson ?? this._origJson ?? "";
+    let h = 5381;
+    for (let k = 0; k < src.length; k++) h = ((h * 33) ^ src.charCodeAt(k)) >>> 0;
+    return `${h.toString(36)}-${src.length}`;
+  }
+
+  private static DRAFTS = "layer-card-drafts";
+
+  private _drafts(): Record<string, { json: string; t: number }> {
+    try {
+      return JSON.parse(localStorage.getItem(LayerCardEditor.DRAFTS) ?? "{}") ?? {};
+    } catch {
+      return {};
+    }
+  }
+
+  /** Keeps every change in this browser until it is saved, so a closed tab or a crash doesn't lose work. */
+  private _saveDraft(json: string): void {
+    if (!this.workspace) return;
+    const all = this._drafts();
+    all[this._draftKey()] = { json, t: Date.now() };
+    // Only the newest few, and nothing older than a week.
+    const keep = Object.entries(all)
+      .filter(([, d]) => Date.now() - d.t < 7 * 864e5)
+      .sort((a, b) => b[1].t - a[1].t)
+      .slice(0, 5);
+    try {
+      localStorage.setItem(LayerCardEditor.DRAFTS, JSON.stringify(Object.fromEntries(keep)));
+    } catch {
+      /* full or private mode: no drafts */
+    }
+  }
+
+  private _forgetDraft(): void {
+    const all = this._drafts();
+    delete all[this._draftKey()];
+    try {
+      localStorage.setItem(LayerCardEditor.DRAFTS, JSON.stringify(all));
+    } catch {
+      /* ignore */
+    }
+  }
+
+  /** A draft of unsaved changes for this card, from an earlier visit that never got saved. */
+  private _draftOffer?: { json: string; t: number } | null;
+
+  private _checkDraft(): void {
+    if (this._draftOffer !== undefined || !this.workspace || !this._config) return;
+    const d = this._drafts()[this._draftKey()];
+    const now = JSON.stringify(this._config);
+    this._draftOffer = d && d.json !== now && d.json !== (bus().origJson ?? "") && Date.now() - d.t < 7 * 864e5 ? d : null;
+  }
+
+  private _renderDraftOffer(): TemplateResult | typeof nothing {
+    const d = this._draftOffer;
+    if (!d) return nothing;
+    let n = 0;
+    try {
+      n = (JSON.parse(d.json) as LayerCardConfig).layers?.length ?? 0;
+    } catch {
+      return nothing;
+    }
+    const when = new Date(d.t);
+    const today = when.toDateString() === new Date().toDateString();
+    const at = today ? when.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : when.toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
+    return html`<div class="draft-offer">
+      <div><b>Unsaved changes found</b> from ${at} (${n} layer${n === 1 ? "" : "s"}). The editor closed before they were saved.</div>
+      <div class="row">
+        <button class="primary-btn" @click=${() => {
+          this._draftOffer = null;
+          this._commit(JSON.parse(d.json) as LayerCardConfig);
+          this._note = "Restored your unsaved changes. Undo puts it back";
+        }}>Restore</button>
+        <button @click=${() => {
+          this._draftOffer = null;
+          this._forgetDraft();
+          this.requestUpdate();
+        }}>Discard</button>
+      </div>
+    </div>`;
+  }
+
+  private _pushUndo(json: string, label = "Change"): void {
     this._undo.push(json);
-    if (this._undo.length > 100) this._undo.shift();
+    this._undoLabels.push(label);
+    if (this._undo.length > 100) {
+      this._undo.shift();
+      this._undoLabels.shift();
+    }
     this._redo = [];
+    this._redoLabels = [];
   }
 
   /** Sends a finished change to Home Assistant and records the state before it as one undo step. */
   private _fireChanged(config: LayerCardConfig): void {
     const json = JSON.stringify(config);
-    if (this._savedJson !== undefined && json !== this._savedJson) this._pushUndo(this._savedJson);
+    if (this._savedJson !== undefined && json !== this._savedJson) {
+      let label = "Change";
+      try {
+        label = describeChange(JSON.parse(this._savedJson), config);
+      } catch {
+        /* keep the plain name */
+      }
+      this._pushUndo(this._savedJson, label);
+    }
     this._savedJson = json;
+    this._saveDraft(json);
     this._send(config);
     this.requestUpdate();
   }
@@ -438,6 +542,7 @@ export class LayerCardEditor extends LitElement {
     const config = JSON.parse(json) as LayerCardConfig;
     this._config = config;
     this._savedJson = json;
+    this._saveDraft(json);
     if (this._selected >= config.layers.length) this._selected = config.layers.length - 1;
     this._publish();
     this._send(config);
@@ -445,17 +550,40 @@ export class LayerCardEditor extends LitElement {
   }
 
   undo(): void {
-    const prev = this._undo.pop();
-    if (prev === undefined || !this._config) return;
+    if (!this._config || !this._undo.length) return;
+    const prev = this._undo.pop()!;
     this._redo.push(JSON.stringify(this._config));
+    this._redoLabels.push(this._undoLabels.pop() ?? "Change");
     this._restore(prev);
   }
 
   redo(): void {
-    const next = this._redo.pop();
-    if (next === undefined || !this._config) return;
+    if (!this._config || !this._redo.length) return;
+    const next = this._redo.pop()!;
     this._undo.push(JSON.stringify(this._config));
+    this._undoLabels.push(this._redoLabels.pop() ?? "Change");
     this._restore(next);
+  }
+
+  /** History: goes back or forward to just after step n (0 = as the editor opened, or as far back as it remembers). */
+  private _jumpTo(n: number): void {
+    while (this._undo.length > n && this._undo.length) this.undo();
+    while (this._undo.length < n && this._redo.length) this.redo();
+  }
+
+  private _renderHistory(): TemplateResult {
+    const done = this._undoLabels;
+    const ahead = [...this._redoLabels].reverse();
+    const row = (label: string, n: number, cls: string) =>
+      html`<button class="hist-row ${cls}" @click=${() => this._jumpTo(n)}>${label}</button>`;
+    return html`<div class="history">
+      <div class="muted">Click a step to go back to it. Steps after it stay listed (greyed) until you change something.</div>
+      <div class="hist-list">
+        ${row(this._undo.length >= 100 ? "Oldest remembered" : "Opened", 0, done.length === 0 ? "now" : "")}
+        ${done.map((l, k) => row(l, k + 1, k === done.length - 1 ? "now" : ""))}
+        ${ahead.map((l, k) => row(l, done.length + k + 1, "ahead"))}
+      </div>
+    </div>`;
   }
 
   private _onKey = (e: KeyboardEvent): void => {
@@ -478,6 +606,17 @@ export class LayerCardEditor extends LitElement {
     }
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     const k = e.key.toLowerCase();
+    if (["g", "[", "]", "{", "}"].includes(k) || e.code === "BracketLeft" || e.code === "BracketRight") {
+      const t = e.composedPath()[0] as HTMLElement | undefined;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.closest?.(".cm-editor"))) return;
+      if (this._selected < 0 && !this._multi.length) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (k === "g") return e.shiftKey ? this._unwrap() : this._folderSelection();
+      // Ctrl+] up one, Ctrl+[ down one; with Shift, to the top or bottom.
+      const up = e.code === "BracketRight" || k === "]" || k === "}";
+      return this._restack(up, e.shiftKey);
+    }
     if (!["z", "y", "c", "v", "d", "a"].includes(k)) return;
     const t = e.composedPath()[0] as HTMLElement | undefined;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.closest?.(".cm-editor"))) return;
@@ -673,6 +812,18 @@ export class LayerCardEditor extends LitElement {
     // While a drag is running the form only needs to catch up a few times a second.
     this._live = !d.commit;
     const changes = [{ index: d.index, patch: d.patch }, ...(d.more ?? [])].filter((c) => Object.keys(c.patch).length && this._layers[c.index]);
+    if (d.commit && d.dup && !bus().layout && !bus().scene && !bus().ruleEdit) {
+      // Alt+drag: what was dragged becomes a copy, and the originals go back where they were.
+      const layers = [...this._layers];
+      for (const c of changes) layers[c.index] = clean({ ...layers[c.index], ...c.patch });
+      const { layers: out, picked } = this._copiesOf(layers, d.dup.select);
+      for (const b of d.dup.back) if (out[b.index]) out[b.index] = clean({ ...out[b.index], ...b.patch });
+      this._setLayers(out);
+      this._setMulti(picked.length > 1 ? picked : []);
+      this._select(picked[picked.length - 1]);
+      this._note = `Copied ${d.dup.select.length} layer${d.dup.select.length > 1 ? "s" : ""}`;
+      return;
+    }
     if (changes.length) {
       const layers = [...this._layers];
       for (const c of changes) layers[c.index] = clean({ ...layers[c.index], ...c.patch });
@@ -791,6 +942,35 @@ export class LayerCardEditor extends LitElement {
     this._setLayers(layers);
   }
 
+  /** Copies the selected layer's look; it can be pasted in any Layer Card in this browser. */
+  private _copyStyle(): void {
+    const l = this._layers[this._selected];
+    if (!l) return;
+    this._styleClip = this._styleOf(l);
+    try {
+      localStorage.setItem("layer-card-style-clip", JSON.stringify(this._styleClip));
+    } catch {
+      /* private mode */
+    }
+    this._note = "Style copied";
+  }
+
+  private _pasteStyle(): void {
+    if (!this._styleClip) {
+      try {
+        this._styleClip = JSON.parse(localStorage.getItem("layer-card-style-clip") ?? "null") ?? undefined;
+      } catch {
+        /* nothing */
+      }
+    }
+    if (!this._styleClip) {
+      this._note = "Copy a layer's style first";
+      return;
+    }
+    this._applyStyle(this._styleClip);
+    this._note = "Style pasted";
+  }
+
   private _savedStyles(): Record<string, Partial<LayerConfig>> {
     return prefs().styles ?? {};
   }
@@ -806,11 +986,8 @@ export class LayerCardEditor extends LitElement {
     return html`<details class="section styles">
       <summary>Styles <span class="muted">copy the look between layers</span></summary>
       <div class="arrange-row">
-        <button title="Copy this layer's look" @click=${() => {
-          this._styleClip = this._styleOf(l);
-          this._note = "Style copied";
-        }}>Copy style</button>
-        <button ?disabled=${!this._styleClip} title="Give the selected layers the copied look" @click=${() => this._styleClip && this._applyStyle(this._styleClip)}>Paste style</button>
+        <button title="Copy this layer's look" @click=${() => this._copyStyle()}>Copy style</button>
+        <button title="Give the selected layers the copied look" @click=${() => this._pasteStyle()}>Paste style</button>
       </div>
       <div class="arrange-row">
         <input type="text" class="style-name" placeholder="Name, e.g. Glass panel" />
@@ -1459,9 +1636,11 @@ export class LayerCardEditor extends LitElement {
       this._galleryOffered = true;
       queueMicrotask(() => this._openGallery());
     } else this._galleryOffered = true;
+    this._checkDraft();
     return html`
       <div class="editor">
         <div class="panels">
+          ${this._renderDraftOffer()}
           ${this._popped("layers") ? nothing : this._renderLayersPanel()}
           ${this._renderLayerPanel()}
         </div>
@@ -1661,6 +1840,15 @@ export class LayerCardEditor extends LitElement {
       case "select-all": return this._selectAll();
       case "repeat": return this._openRepeat();
       case "swap": return this._openSwap();
+      case "missing":
+        this._setMulti([]);
+        this._select(-1);
+        return this._openSwap();
+      case "group": return this._folderSelection();
+      case "ungroup": return this._unwrap();
+      case "copy-style": return this._copyStyle();
+      case "paste-style": return this._pasteStyle();
+      case "history": return this._openModal({ kind: "history", index: -1 });
       case "deselect":
         this._setMulti([]);
         return this._select(-1);
@@ -1768,7 +1956,7 @@ export class LayerCardEditor extends LitElement {
         return { url: d.url, size, name, linked: true };
       }
     }
-    const p = await prepareForUpload(f!);
+    const p = await prepareForUpload(f!, { trim: prefs().trim_import !== false });
     return { url: await this._keepPicture(p.file), size: { width: p.width, height: p.height }, name, linked: false };
   }
 
@@ -1954,7 +2142,10 @@ export class LayerCardEditor extends LitElement {
     const sel = this._selection();
     const whole = !sel.length;
     const picked = whole ? this._layers.map((_, i) => i) : [...new Set(sel.flatMap((i) => [i, ...descendants(this._layers, i)]))].sort((a, b) => a - b);
-    const ents = entitiesIn(picked.map((i) => this._layers[i]));
+    const st = this._hass?.states ?? {};
+    const known = Object.keys(st).length > 0;
+    // Entities Home Assistant no longer has come first, marked.
+    const ents = entitiesIn(sel.length ? picked.map((i) => this._layers[i]) : this._config).sort((a, b) => Number(known && !!st[a]) - Number(known && !!st[b]));
     return html`<div class="save-design">
       <div class="muted">${whole ? "The whole card" : `${picked.length} selected layer${picked.length === 1 ? "" : "s"}`} will be saved to your designs, in your Home Assistant account.
         When you use it again you pick the entities for it${ents.length ? html` (it uses ${ents.length}: ${ents.slice(0, 4).join(", ")}${ents.length > 4 ? "…" : ""})` : ""}.</div>
@@ -2074,7 +2265,10 @@ export class LayerCardEditor extends LitElement {
   private _renderSwap(): TemplateResult {
     const sel = this._selection();
     const picked = sel.length ? [...new Set(sel.flatMap((i) => [i, ...descendants(this._layers, i)]))] : this._layers.map((_, i) => i);
-    const ents = entitiesIn(picked.map((i) => this._layers[i]));
+    const st = this._hass?.states ?? {};
+    const known = Object.keys(st).length > 0;
+    // Entities Home Assistant no longer has come first, marked.
+    const ents = entitiesIn(sel.length ? picked.map((i) => this._layers[i]) : this._config).sort((a, b) => Number(known && !!st[a]) - Number(known && !!st[b]));
     const areas = Object.values((this._hass as unknown as { areas?: Record<string, { area_id: string; name: string }> } | undefined)?.areas ?? {});
     const map = this._swapEnts.map;
     const matchRoom = (area: string) => {
@@ -2088,13 +2282,16 @@ export class LayerCardEditor extends LitElement {
         ? html`<label>Match in room <select @change=${(e: Event) => matchRoom((e.target as HTMLSelectElement).value)}>
             <option value="">Choose a room…</option>${areas.map((a) => html`<option value=${a.area_id} ?selected=${this._swapEnts.area === a.area_id}>${a.name}</option>`)}</select></label>`
         : nothing}
-      <div class="swap-list">${ents.map((e) => html`<div class="swap-row"><span class="ent-id" title=${e}>${String(this._hass?.states?.[e]?.attributes?.friendly_name ?? e)}</span><span>→</span>
+      ${known && ents.some((e) => !st[e]) ? html`<div class="muted warn-text">⚠ marks entities Home Assistant doesn't have any more (renamed or removed). Pick what replaces them.</div>` : nothing}
+      <div class="swap-list">${ents.map((e) => html`<div class="swap-row"><span class="ent-id ${known && !st[e] ? "missing" : ""}" title=${e}>${known && !st[e] ? "⚠ " : ""}${String(st[e]?.attributes?.friendly_name ?? e)}</span><span>→</span>
         ${this._entityField("", map[e] || undefined, (id) => (this._swapEnts = { ...this._swapEnts, map: { ...map, [e]: id } }), [e.split(".")[0]], e)}</div>`)}</div>
       <div class="actions">
         <button class="primary-btn" ?disabled=${!Object.values(map).some(Boolean)} @click=${() => {
           const m = Object.fromEntries(Object.entries(map).filter(([, v]) => v));
           const set = new Set(picked);
-          this._setLayers(this._layers.map((l, i) => (set.has(i) ? replaceEntities(l, m) : l)));
+          // The whole card: states, scenes, links and card settings too; selected layers: just those.
+          if (!sel.length && this._config) this._commit(replaceEntities(this._config, m));
+          else this._setLayers(this._layers.map((l, i) => (set.has(i) ? replaceEntities(l, m) : l)));
           this._note = `Swapped ${Object.keys(m).length} entit${Object.keys(m).length === 1 ? "y" : "ies"}`;
           this._openModal(undefined);
         }}>Swap</button>
@@ -2328,6 +2525,8 @@ export class LayerCardEditor extends LitElement {
         <label class="check"><input type="checkbox" .checked=${b.rulers} @change=${(e: Event) => this._setView({ rulers: (e.target as HTMLInputElement).checked })} /> Rulers</label>
         <label>New positions and sizes in <select @change=${(e: Event) => savePrefs(this._hass, { units: (e.target as HTMLSelectElement).value === "px" ? "px" : undefined })}>
           <option value="%" ?selected=${pr.units !== "px"}>% (follow the card's size)</option><option value="px" ?selected=${pr.units === "px"}>px (fixed)</option></select></label>
+        <label class="check" title="Pictures you add lose their empty see-through edges, so the layer hugs what shows"><input type="checkbox" .checked=${pr.trim_import !== false}
+          @change=${(e: Event) => { savePrefs(this._hass, { trim_import: (e.target as HTMLInputElement).checked ? undefined : false }); this.requestUpdate(); }} /> Trim see-through edges on import</label>
       </div>
       <div class="muted">Layers snap to the grid while it shows; hold Ctrl to drag without snapping. These settings are saved in your Home Assistant account, so they follow you to every device.</div>`;
   }
@@ -2604,6 +2803,16 @@ export class LayerCardEditor extends LitElement {
           title=${this._layers[i + 1]?.clip_to_below && this._layers[i + 1]?.parent === l.parent ? "Clipping mask: the layers above with ↳ show only inside this one" : ""}>${l.name ?? l.card?.type ?? l.shape?.type ?? (l.picture ? "Picture" : l.text ? l.text.content.slice(0, 24) : l.adjust ? ADJUST_DEFAULTS[l.adjust.type]?.label : "Layer")}</span>
         ${l.share ? html`<button class="icon" title="Shared space options" @click=${(e: Event) => { e.stopPropagation(); this._select(i); this._openModal({ kind: "share", index: i }); }}>⚙</button>` : nothing}
         ${l.group ? html`<span class="group-tag" title="Group">${l.group}</span>` : nothing}
+        ${(() => {
+          const miss = box ? [] : this._missing(l);
+          return miss.length
+            ? html`<button class="icon warn" title=${`Home Assistant has no ${miss.join(", ")}. Click to pick a replacement`} @click=${(e: Event) => {
+                e.stopPropagation();
+                this._rowClick(new MouseEvent("click"), i);
+                this._openSwap();
+              }}>⚠</button>`
+            : nothing;
+        })()}
         ${box || l.adjust
           ? html`<span class="icon"></span>`
           : html`<button class="icon clip-btn ${l.clip_to_below ? "on" : ""}" ?disabled=${!l.clip_to_below && this._clipBase(i) < 0}
@@ -2818,8 +3027,30 @@ export class LayerCardEditor extends LitElement {
           </span>
         </div>
         ${this._addMenu ? this._addMenuItems() : nothing}
+        ${n > 3 || this._layerFind
+          ? html`<div class="layer-find"><input type="search" placeholder="Find layers: name, type or entity" .value=${this._layerFind}
+              @input=${(e: Event) => {
+                this._layerFind = (e.target as HTMLInputElement).value;
+                this.requestUpdate();
+              }}
+              @keydown=${(e: KeyboardEvent) => {
+                e.stopPropagation();
+                if (e.key === "Escape") {
+                  this._layerFind = "";
+                  this.requestUpdate();
+                } else if (e.key === "Enter") {
+                  const hits = this._findLayers();
+                  if (hits.length) {
+                    this._setMulti(hits.length > 1 ? hits : []);
+                    this._select(hits[hits.length - 1]);
+                  }
+                }
+              }} />${this._layerFind ? html`<span class="muted">${this._findLayers().length} found · Enter selects them</span>` : nothing}</div>`
+          : nothing}
         <div class="list">
-          ${[...tree.top].reverse().map((i) => this._renderRow(i, 0, tree))}
+          ${this._layerFind
+            ? this._findLayers().reverse().map((i) => this._renderRow(i, 0, { ...tree, kids: new Map() }))
+            : [...tree.top].reverse().map((i) => this._renderRow(i, 0, tree))}
           ${n === 0 ? html`<div class="muted empty">No layers yet. <button class="link" @click=${() => this._openGallery()}>✨ Start from a design</button></div>` : nothing}
         </div>
         ${this._note ? html`<div class="muted note">${this._note}</div>` : nothing}
@@ -2827,6 +3058,27 @@ export class LayerCardEditor extends LitElement {
       </div>
       ${this.workspace && !this._popped("layers") ? html`<div class="split" title="Drag to give the layers more or less room" @pointerdown=${this._dragSplit}></div>` : nothing}
     `;
+  }
+
+  private _layerFind = "";
+
+  /** Layers matching the search box: by name, kind, card type, entity or any setting's text. */
+  private _findLayers(): number[] {
+    const q = this._layerFind.trim().toLowerCase();
+    if (!q) return [];
+    return this._layers.flatMap((l, i) => {
+      const kind = l.folder ? "folder" : l.share ? "shared space" : l.text ? "text" : l.picture ? "picture" : l.shape ? `shape ${l.shape.type}` : l.control ? `control ${l.control.type}` : l.video ? "video" : l.adjust ? "adjustment" : l.card ? `card ${l.card.type}` : "";
+      const names = entitiesIn(l).map((e) => `${e} ${String(this._hass?.states?.[e]?.attributes?.friendly_name ?? "")}`).join(" ");
+      const text = `${l.name ?? ""} ${kind} ${names} ${JSON.stringify(l).replace(/data:[^"]+/g, "")}`.toLowerCase();
+      return q.split(/\s+/).every((w) => text.includes(w)) ? [i] : [];
+    });
+  }
+
+  /** Entities a layer uses that Home Assistant doesn't have (renamed or removed). */
+  private _missing(l: LayerConfig): string[] {
+    const st = this._hass?.states;
+    if (!st || !Object.keys(st).length) return [];
+    return entitiesIn(l).filter((e) => !st[e]);
   }
 
   /** Height of the layers list in the workspace; drag the bar under it. */
@@ -2859,22 +3111,45 @@ export class LayerCardEditor extends LitElement {
   private _duplicateSelection(): void {
     const sel = this._selection();
     if (!sel.length) return;
-    const all = [...new Set(sel.flatMap((i) => [i, ...descendants(this._layers, i)]))].sort((x, y) => x - y);
-    const ids = new Set(all.map((i) => this._layers[i].id).filter(Boolean));
-    const taken = new Set(this._layers.map((l) => l.id).filter((x): x is string => !!x));
-    const copies = renameIds(all.map((i) => JSON.parse(JSON.stringify(this._layers[i])) as LayerConfig), taken).map((c, k) => {
-      const src = this._layers[all[k]];
-      const top = !src.parent || !ids.has(src.parent);
+    const { layers, picked } = this._copiesOf(this._layers, sel);
+    this._setLayers(layers);
+    this._setMulti(picked.length > 1 ? picked : []);
+    this._select(picked[picked.length - 1]);
+  }
+
+  /** Copies of the given layers (and what is inside folders among them), placed just above the last one. */
+  private _copiesOf(src: LayerConfig[], sel: number[]): { layers: LayerConfig[]; picked: number[] } {
+    const all = [...new Set(sel.flatMap((i) => [i, ...descendants(src, i)]))].sort((x, y) => x - y);
+    const ids = new Set(all.map((i) => src[i].id).filter(Boolean));
+    const taken = new Set(src.map((l) => l.id).filter((x): x is string => !!x));
+    const copies = renameIds(all.map((i) => JSON.parse(JSON.stringify(src[i])) as LayerConfig), taken).map((c, k) => {
+      const from = src[all[k]];
+      const top = !from.parent || !ids.has(from.parent);
       if (top) c.name = `${c.name ?? "Layer"} copy`;
       // Copies go exactly where the originals are.
       return c;
     });
     const at = all[all.length - 1] + 1;
-    const layers = [...this._layers.slice(0, at), ...copies, ...this._layers.slice(at)];
-    this._setLayers(layers);
-    const picked = copies.map((_, k) => at + k);
-    this._setMulti(picked.length > 1 ? picked : []);
-    this._select(picked[picked.length - 1]);
+    const layers = [...src.slice(0, at), ...copies, ...src.slice(at)];
+    // The top-level copies are what gets selected; things inside copied folders come along.
+    const picked = copies.flatMap((c, k) => (sel.includes(all[k]) ? [at + k] : []));
+    return { layers, picked };
+  }
+
+  /** Moves the selected layer up or down the stack (by one, or all the way), staying in its folder. */
+  private _restack(up: boolean, all: boolean): void {
+    const i = this._selected;
+    if (i < 0) return;
+    const ls = this._layers;
+    const sib = ls.flatMap((l, j) => (l.parent === ls[i].parent ? [j] : []));
+    const k = sib.indexOf(i);
+    const to = all ? (up ? sib[sib.length - 1] : sib[0]) : sib[k + (up ? 1 : -1)];
+    if (to === undefined || to === i) return;
+    if (ls[i].folder || ls[to].folder) {
+      // Folders move with what is in them: step one place at a time with the normal move.
+      return this._move(i, up ? Math.min(ls.length - 1, i + 1) : Math.max(0, i - 1));
+    }
+    this._move(i, to);
   }
 
   private _folderSelection(): void {
@@ -3205,8 +3480,8 @@ export class LayerCardEditor extends LitElement {
       this._uploading = key;
       this._uploadError = undefined;
       this.requestUpdate();
-      this._upload(file)
-        .then((u) => set(u))
+      this._resolvePicture({ kind: "file", file })
+        .then((r) => set(r.url))
         .catch((err: Error) => (this._uploadError = { key, text: err.message }))
         .finally(() => {
           this._uploading = "";
@@ -3573,7 +3848,22 @@ export class LayerCardEditor extends LitElement {
           ${["center", "top", "bottom", "left", "right", "top left", "top right", "bottom left", "bottom right"].map((v) => html`<option value=${v} ?selected=${(pc.position ?? "center") === v}>${v}</option>`)}
         </select></label>
       </div>
-    </div>`;
+    </div>
+    <details class="section recolor" ?open=${!!(pc.hue || pc.saturation || pc.lightness || pc.tint)}>
+      <summary>Recolour</summary>
+      ${this._range("Hue", Number(pc.hue ?? 0), -180, 180, 1, "°", (n) => set({ hue: n || undefined }))}
+      ${this._range("Saturation", Number(pc.saturation ?? 0), -100, 100, 1, "%", (n) => set({ saturation: n || undefined }))}
+      ${this._range("Lightness", Number(pc.lightness ?? 0), -100, 100, 1, "%", (n) => set({ lightness: n || undefined }))}
+      <div class="row">
+        <label class="check"><input type="checkbox" .checked=${pc.tint === "theme"}
+          @change=${(e: Event) => set({ tint: (e.target as HTMLInputElement).checked ? "theme" : undefined })} /> Match theme colour</label>
+      </div>
+      ${pc.tint !== "theme" ? this._colorField("Tint", pc.tint, (v) => set({ tint: v || undefined })) : nothing}
+      ${pc.tint ? this._range("Tint strength", Number(pc.tint_amount ?? 1), 0, 1, 0.01, "", (n) => set({ tint_amount: n === 1 ? undefined : n })) : nothing}
+      ${pc.hue || pc.saturation || pc.lightness || pc.tint
+        ? html`<button class="link" @click=${() => set({ hue: undefined, saturation: undefined, lightness: undefined, tint: undefined, tint_amount: undefined })}>Reset colours</button>`
+        : nothing}
+    </details>`;
   }
 
   private _renderCardTab(i: number, l: LayerConfig): TemplateResult {
@@ -3697,10 +3987,20 @@ export class LayerCardEditor extends LitElement {
         })}
       </div>
       <div class="grid2">
-        <label class="check"><input type="checkbox" .checked=${t.fit === "shrink"} @change=${(e: Event) => set({ fit: (e.target as HTMLInputElement).checked ? "shrink" : undefined })} />
-          Shrink to fit the box</label>
+        <label class="check" title="The text grows or shrinks (size, line and letter spacing together) to fill the box"><input type="checkbox" .checked=${!!t.fit}
+          @change=${(e: Event) => set({ fit: (e.target as HTMLInputElement).checked ? "fit" : undefined })} /> Fit</label>
         <label>Padding (px) <input type="number" min="0" max="200" .value=${String(t.padding ?? 0)} @change=${(e: Event) => set({ padding: Number((e.target as HTMLInputElement).value) || undefined })} /></label>
       </div>
+      ${t.fit
+        ? html`<div class="grid3">
+            <label class="check" title="On: lines re-flow to fill the box. Off: your lines stay as typed and only scale."><input type="checkbox" .checked=${t.fit_wrap !== false}
+              @change=${(e: Event) => set({ fit_wrap: (e.target as HTMLInputElement).checked ? undefined : false })} /> Wrap</label>
+            <label>Smallest (px) <input type="number" min="1" max="600" .value=${t.fit_min === undefined ? "" : String(t.fit_min)} placeholder="any"
+              @change=${(e: Event) => set({ fit_min: Number((e.target as HTMLInputElement).value) || undefined })} /></label>
+            <label>Largest (px) <input type="number" min="1" max="2000" .value=${t.fit_max === undefined && t.fit !== "shrink" ? "" : String(t.fit_max ?? t.size ?? 24)} placeholder="any"
+              @change=${(e: Event) => set({ fit: "fit", fit_max: Number((e.target as HTMLInputElement).value) || undefined })} /></label>
+          </div>`
+        : nothing}
     </div>`;
   }
 
@@ -4024,7 +4324,21 @@ export class LayerCardEditor extends LitElement {
   private _renderEffects(i: number, l: LayerConfig): TemplateResult {
     const fx = layerEffects(l);
     const set = (list: Effect[]) => this._setEffects(i, list);
-    const update = (j: number, patch: Partial<Effect>) => set(fx.map((e, k) => (k === j ? ({ ...e, ...patch } as Effect) : e)));
+    // Older shadows (x / y) and bevels become today's kind when they are changed; they look the same.
+    const update = (j: number, patch: Partial<Effect>) =>
+      set(fx.map((e, k) => {
+        if (k !== j) return e;
+        let base = upgradeEffect(e);
+        if (base.type === "bevel_emboss" && !base.style && patch.style) {
+          const fresh = newEffect("bevel_emboss");
+          base = { ...fresh, size: base.size ?? fresh.size, highlight: base.highlight ?? fresh.highlight, highlight_opacity: base.opacity ?? fresh.highlight_opacity, global_light: false,
+            angle: (360 - Number(base.angle ?? 225)) % 360, altitude: base.altitude ?? fresh.altitude, enabled: base.enabled };
+        }
+        const out = { ...base, ...patch } as Effect;
+        for (const key of Object.keys(out)) if (out[key] === undefined) delete out[key];
+        return out;
+      }));
+    const light = { ...DEFAULT_LIGHT, ...(this._config?.light ?? {}) };
     const types = Object.keys(EFFECTS) as EffectType[];
     return html`<div class="section">
       <div class="fx-head">
@@ -4038,7 +4352,7 @@ export class LayerCardEditor extends LitElement {
               (t) => html`<button @click=${() => {
                 this._fxMenu = false;
                 this._fxOpen = `${i}:${fx.length}`;
-                set([...fx, newEffect(t)]);
+                set([...fx, { ...newEffect(t), ...((prefs().fx_defaults?.[t] as Partial<Effect> | undefined) ?? {}), type: t }]);
               }}>${EFFECTS[t].label}</button>`,
             )}
           </div>`
@@ -4076,13 +4390,41 @@ export class LayerCardEditor extends LitElement {
                 ${e.type === "dominant_color"
                   ? html`<div class="muted">Fills the layer with the strongest colour of the picture it shows (album art, a picture, a camera still), like a music player tinted by the album cover. It follows the picture as it changes.</div>`
                   : nothing}
-                ${def.params.map((p) => this._fxParam(e, p, (v) => update(j, { [p.key]: v })))}
+                ${(() => {
+                  const shown = upgradeEffect(e);
+                  const glob = !!e.global_light && LIT.has(e.type);
+                  return def.params
+                    .filter((p) => !p.show || p.show(shown))
+                    .map((p) => {
+                      if (p.light && glob) {
+                        // Follows the card's global light: changing it here changes it for every effect that uses it.
+                        const v = p.key === "altitude" ? light.altitude : light.angle;
+                        return this._range(`${p.label} (global)`, v, p.min ?? 0, p.max ?? 360, 1, "°", (n) => this._patchCard({ light: { ...light, [p.key === "altitude" ? "altitude" : "angle"]: n } }));
+                      }
+                      return this._fxParam(shown, p, (v) => update(j, { [p.key]: v }));
+                    });
+                })()}
+                ${LIT.has(e.type)
+                  ? html`<label class="check" title="One light for the whole card: every effect with this ticked turns together"><input type="checkbox" .checked=${!!e.global_light}
+                      @change=${(ev: Event) => {
+                        const on = (ev.target as HTMLInputElement).checked;
+                        update(j, on ? { global_light: true } : { global_light: undefined, angle: light.angle, ...(e.type === "bevel_emboss" ? { altitude: light.altitude } : {}) });
+                      }} /> Use global light</label>`
+                  : nothing}
                 ${BLENDABLE.has(e.type) || (OUTER_FX.has(e.type) && !!(l.shape || l.text || l.picture || l.control))
                   ? html`<label>Blend mode <select @change=${(ev: Event) => {
                       const v = (ev.target as HTMLSelectElement).value;
                       update(j, { blend: v === "normal" ? undefined : v });
-                    }}>${BLEND_MODES.map((b) => html`<option value=${b} ?selected=${(e.blend ?? "normal") === b}>${b.replace("-", " ")}</option>`)}</select></label>`
-                  : nothing}</div>`
+                    }}>${BLEND_MODES.map((b) => html`<option value=${b} ?selected=${(e.blend ?? (e.type === "satin" ? "multiply" : "normal")) === b}>${b.replace("-", " ")}</option>`)}</select></label>`
+                  : nothing}
+                <div class="fx-defaults">
+                  <button title="New ${def.label.toLowerCase()} effects start like this one" @click=${() => {
+                    const { type: _t, enabled: _e, ...rest } = upgradeEffect(e);
+                    savePrefs(this._hass, { fx_defaults: { ...(prefs().fx_defaults ?? {}), [e.type]: rest } });
+                    this._note = `New ${def.label.toLowerCase()} effects will start like this one`;
+                  }}>Make default</button>
+                  <button title="Back to your default (or the built-in one)" @click=${() => set(fx.map((x, k) => (k === j ? ({ ...newEffect(e.type), ...((prefs().fx_defaults?.[e.type] as Partial<Effect> | undefined) ?? {}), type: e.type, enabled: e.enabled } as Effect) : x)))}>Reset to default</button>
+                </div></div>`
             : nothing}
         </div>`;
       })}
@@ -4092,6 +4434,28 @@ export class LayerCardEditor extends LitElement {
   private _fxParam(e: Effect, p: ParamDef, set: (v: unknown) => void): TemplateResult {
     const v = param(e, p.key);
     if (p.kind === "color") return this._colorField(p.label, String(v), (c) => set(c ?? p.default));
+    if (p.kind === "select" || p.kind === "blend") {
+      const opts = p.kind === "blend" ? BLEND_MODES.map((b) => [b, b.replace("-", " ")] as [string, string]) : p.options ?? [];
+      // An older bevel has no style yet: it shows as Inner bevel (its look) until one is picked.
+      return html`<label>${p.label} <select @change=${(ev: Event) => set((ev.target as HTMLSelectElement).value)}>
+        ${opts.map(([k, n]) => html`<option value=${k} ?selected=${String(v) === k}>${n}</option>`)}</select></label>`;
+    }
+    if (p.kind === "bool")
+      return html`<label class="check"><input type="checkbox" .checked=${flag(e, p.key)} @change=${(ev: Event) => set((ev.target as HTMLInputElement).checked)} /> ${p.label}</label>`;
+    if (p.kind === "contour") {
+      const cur = String(v);
+      const pts = (CONTOURS[cur] ?? CONTOURS.linear)[1];
+      const path = pts.map((y, k) => `${k ? "L" : "M"}${(k / (pts.length - 1)) * 28 + 1},${29 - y * 28}`).join("");
+      return html`<label>${p.label} <span class="pair contour-pick">
+        <svg viewBox="0 0 30 30" class="contour-ic"><rect x="0.5" y="0.5" width="29" height="29" fill="none" stroke="currentColor" stroke-opacity="0.3" /><path d=${path} fill="none" stroke="currentColor" stroke-width="1.6" /></svg>
+        <select @change=${(ev: Event) => set((ev.target as HTMLSelectElement).value)}>
+          ${Object.entries(CONTOURS).map(([k, [n]]) => html`<option value=${k} ?selected=${cur === k}>${n}</option>`)}</select></span></label>`;
+    }
+    if (p.kind === "url") return this._pictureField(p.label, String(e[p.key] ?? ""), "Drop or upload a picture", (u) => set(u || undefined));
+    if (p.kind === "gradient") {
+      const g = (e.gradient as GradientConfig | undefined) ?? { type: "linear", angle: 90, colors: ["#fffbbe", "#ffb000"] };
+      return this._gradientEditor(g, (ng) => set(ng), false);
+    }
     const unit = p.kind === "px" ? "px" : p.kind === "percent" ? "%" : p.kind === "angle" ? "°" : "";
     return this._range(p.label, Number(v), p.min ?? 0, p.max ?? 100, p.step ?? 1, unit, (n) => set(n));
   }
@@ -4824,11 +5188,8 @@ export class LayerCardEditor extends LitElement {
               <hr />
               ${item("Copy layers", () => this._copyLayers())}
               ${item("Paste layers", () => this._pasteLayers())}
-              ${item("Copy style", () => {
-                this._styleClip = this._styleOf(l);
-                this._note = "Style copied";
-              })}
-              ${item("Paste style", () => this._styleClip && this._applyStyle(this._styleClip), !this._styleClip)}`}
+              ${item("Copy layer style", () => this._copyStyle())}
+              ${item("Paste layer style", () => this._pasteStyle())}`}
       </div>`;
   }
 
@@ -4891,6 +5252,9 @@ export class LayerCardEditor extends LitElement {
     } else if (m.kind === "repeat") {
       title = "Repeat for each entity";
       body = this._renderRepeat();
+    } else if (m.kind === "history") {
+      title = "History";
+      body = this._renderHistory();
     } else if (m.kind === "swap") {
       title = "Swap entities";
       body = this._renderSwap();
@@ -5281,8 +5645,11 @@ export class LayerCardEditor extends LitElement {
       const base = (l.name ?? "picture").replace(/[^\w -]+/g, "").trim() || "picture";
       const url = await this._keepPicture(new File([png], `${base} cut out.png`, { type: "image/png" }));
       this._patchLayer(b.index, { picture: { ...l.picture, url } });
+      const idx = b.index;
       this._closeBgRemove();
       this._note = "Background removed. Undo (Ctrl+Z) brings it back.";
+      // The empty edges left by the cut-out are cropped off, so the box hugs what's left.
+      if (prefs().trim_import !== false) setTimeout(() => void this._cropToContent(idx), 300);
     } catch (e) {
       this._setBgr({ busy: undefined, error: (e as Error).message });
     }
@@ -6765,6 +7132,60 @@ export class LayerCardEditor extends LitElement {
     .layer-row.multi {
       background: rgba(3, 169, 244, 0.12);
     }
+    .draft-offer {
+      margin: 6px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: color-mix(in srgb, var(--warning-color, #ffa600) 18%, transparent);
+      border: 1px solid var(--warning-color, #ffa600);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .hist-list {
+      display: flex;
+      flex-direction: column;
+      max-height: 60vh;
+      overflow: auto;
+      margin-top: 8px;
+    }
+    .hist-row {
+      text-align: left;
+      background: none;
+      border: 0;
+      border-left: 3px solid transparent;
+      padding: 5px 8px;
+      cursor: pointer;
+      color: inherit;
+      font: inherit;
+    }
+    .hist-row:hover {
+      background: rgba(127, 127, 127, 0.15);
+    }
+    .hist-row.now {
+      border-left-color: var(--primary-color, #03a9f4);
+      font-weight: 600;
+    }
+    .hist-row.ahead {
+      opacity: 0.45;
+    }
+    .icon.warn {
+      color: var(--warning-color, #ffa600);
+    }
+    .ent-id.missing,
+    .warn-text {
+      color: var(--warning-color, #ffa600);
+    }
+    .layer-find {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 4px 6px;
+    }
+    .layer-find input {
+      width: 100%;
+      box-sizing: border-box;
+    }
     .group-tag {
       font-size: 10px;
       padding: 1px 6px;
@@ -7571,6 +7992,22 @@ export class LayerCardEditor extends LitElement {
     .fx-name {
       cursor: pointer;
       font-size: 13px;
+    }
+    .fx-defaults {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .fx-defaults button {
+      font-size: 12px;
+    }
+    .contour-pick {
+      align-items: center;
+    }
+    .contour-ic {
+      width: 26px;
+      height: 26px;
+      flex: none;
     }
     .fx-params {
       display: flex;

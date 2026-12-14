@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EFFECTS, effectFilter, effectSvg, layerEffects, newEffect, type EffectType } from "../src/effects";
+import { EFFECTS, contourTable, effectFilter, effectSvg, layerEffects, newEffect, shadowOffset, upgradeEffect, withLight, type EffectType } from "../src/effects";
 import { layerStyle } from "../src/style";
 
 describe("effects stack", () => {
@@ -43,5 +43,35 @@ describe("effects stack", () => {
       else expect(f || sv).toBeTruthy();
       if (f?.startsWith("url(")) expect(sv).toBeTruthy();
     }
+  });
+});
+
+describe("Photoshop-style effects", () => {
+  it("draws simple shadows and glows with CSS, the rest with SVG filters", () => {
+    const plain = newEffect("drop_shadow");
+    expect(effectFilter(plain, "x")).toMatch(/^drop-shadow\(/);
+    expect(effectFilter({ ...plain, spread: 20 }, "x")).toBe("url(#x)");
+    expect(effectFilter({ ...plain, noise: 10 }, "x")).toBe("url(#x)");
+    expect(effectFilter({ ...newEffect("outer_glow"), technique: "precise" }, "x")).toBe("url(#x)");
+  });
+  it("turns an angle and distance into an offset away from the light", () => {
+    // Light from above (90°): the shadow falls straight down.
+    expect(shadowOffset({ type: "drop_shadow", angle: 90, distance: 5 })).toEqual([-0, 5]);
+    // Older x / y shadows keep their offset.
+    expect(shadowOffset({ type: "drop_shadow", x: 3, y: 4 })).toEqual([3, 4]);
+    const up = upgradeEffect({ type: "drop_shadow", x: 0, y: 4, blur: 8 });
+    expect([up.angle, up.distance, up.size, up.x, up.opacity]).toEqual([90, 4, 8, undefined, 1]);
+  });
+  it("follows the global light when asked", () => {
+    const e = { ...newEffect("bevel_emboss"), angle: 10 };
+    expect(withLight(e, { angle: 200, altitude: 45 })).toMatchObject({ angle: 200, altitude: 45 });
+    expect(withLight({ ...e, global_light: false }, { angle: 200, altitude: 45 }).angle).toBe(10);
+  });
+  it("has contour tables and every bevel style", () => {
+    expect(contourTable("linear").split(" ")[0]).toBe("0.000");
+    expect(contourTable("cone").split(" ")[16]).toBe("1.000");
+    for (const style of ["inner", "outer", "emboss", "pillow", "stroke"])
+      for (const technique of ["smooth", "chisel_hard", "chisel_soft"])
+        expect(effectSvg({ ...newEffect("bevel_emboss"), style, technique }, "b")).toBeTruthy();
   });
 });
