@@ -3697,10 +3697,20 @@ export class LayerCardEditor extends LitElement {
         })}
       </div>
       <div class="grid2">
-        <label class="check"><input type="checkbox" .checked=${t.fit === "shrink"} @change=${(e: Event) => set({ fit: (e.target as HTMLInputElement).checked ? "shrink" : undefined })} />
-          Shrink to fit the box</label>
+        <label class="check" title="The text grows or shrinks (size, line and letter spacing together) to fill the box"><input type="checkbox" .checked=${!!t.fit}
+          @change=${(e: Event) => set({ fit: (e.target as HTMLInputElement).checked ? "fit" : undefined })} /> Fit</label>
         <label>Padding (px) <input type="number" min="0" max="200" .value=${String(t.padding ?? 0)} @change=${(e: Event) => set({ padding: Number((e.target as HTMLInputElement).value) || undefined })} /></label>
       </div>
+      ${t.fit
+        ? html`<div class="grid3">
+            <label class="check" title="On: lines re-flow to fill the box. Off: your lines stay as typed and only scale."><input type="checkbox" .checked=${t.fit_wrap !== false}
+              @change=${(e: Event) => set({ fit_wrap: (e.target as HTMLInputElement).checked ? undefined : false })} /> Wrap</label>
+            <label>Smallest (px) <input type="number" min="1" max="600" .value=${t.fit_min === undefined ? "" : String(t.fit_min)} placeholder="any"
+              @change=${(e: Event) => set({ fit_min: Number((e.target as HTMLInputElement).value) || undefined })} /></label>
+            <label>Largest (px) <input type="number" min="1" max="2000" .value=${t.fit_max === undefined && t.fit !== "shrink" ? "" : String(t.fit_max ?? t.size ?? 24)} placeholder="any"
+              @change=${(e: Event) => set({ fit: "fit", fit_max: Number((e.target as HTMLInputElement).value) || undefined })} /></label>
+          </div>`
+        : nothing}
     </div>`;
   }
 

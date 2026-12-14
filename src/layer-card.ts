@@ -1073,20 +1073,62 @@ export class LayerCard extends LitElement {
     });
   }
 
-  /** Text set to shrink to fit: steps the font size down until the words fit their box. */
+  private _fitRo = new ResizeObserver((entries) => {
+    for (const e of entries) this._fitOne(e.target as HTMLElement);
+  });
+
+  /** Text set to fit: scales each one to fill its box (see _fitOne). */
   private _shrinkText(): void {
-    const els = this.renderRoot?.querySelectorAll(".text.shrink") as NodeListOf<HTMLElement> | undefined;
-    if (!els?.length) return;
+    const els = this.renderRoot?.querySelectorAll<HTMLElement>(".text.fit") ?? [];
     for (const el of els) {
-      const base = Number(el.dataset.size) || 24;
-      el.style.fontSize = `${base}px`;
-      for (let k = 0; k < 4; k++) {
-        const over = Math.max(el.scrollHeight / Math.max(1, el.clientHeight), el.scrollWidth / Math.max(1, el.clientWidth));
-        if (over <= 1.01) break;
-        const now = parseFloat(el.style.fontSize) || base;
-        el.style.fontSize = `${Math.max(6, Math.floor((now / over) * 0.98))}px`;
-      }
+      this._fitRo.observe(el);
+      this._fitOne(el);
     }
+  }
+
+  /**
+   * Fits one text box: finds the largest scale at which the words fit (re-flowing the lines when wrap is on),
+   * then draws them at that scale, placed by the text's alignment. Everything scales together: font size,
+   * line spacing, letter spacing and any sizes set on single words.
+   */
+  private _fitOne(el: HTMLElement): void {
+    const box = el.querySelector<HTMLElement>(":scope > .fitbox");
+    if (!box) return;
+    const cs = getComputedStyle(el);
+    const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    const W = el.clientWidth - padX;
+    const H = el.clientHeight - padY;
+    const key = `${W}x${H}|${box.innerHTML.length}|${box.textContent}|${el.dataset.fit}`;
+    if (!(W > 0 && H > 0) || box.dataset.key === key) return;
+    const wrap = el.dataset.wrap !== "0";
+    const base = Number(el.dataset.size) || 24;
+    const lo0 = Math.max(0.02, (Number(el.dataset.min) || 1) / base);
+    const hi0 = el.dataset.fit === "shrink" ? 1 : Math.max(lo0, (Number(el.dataset.max) || base * 40) / base);
+    box.style.transform = "none";
+    const fits = (s: number) => {
+      box.style.width = wrap ? `${W / s}px` : "max-content";
+      return box.scrollHeight * s <= H + 0.5 && box.scrollWidth * s <= W + 0.5;
+    };
+    let lo = lo0;
+    let hi = hi0;
+    if (fits(hi)) lo = hi;
+    else
+      for (let k = 0; k < 18 && hi - lo > 0.002; k++) {
+        const mid = (lo + hi) / 2;
+        if (fits(mid)) lo = mid;
+        else hi = mid;
+      }
+    const s = lo;
+    fits(s);
+    const w = (wrap ? W / s : box.scrollWidth) * s;
+    const h = box.scrollHeight * s;
+    const al = el.dataset.align ?? "left";
+    const va = el.dataset.valign ?? "top";
+    const x = parseFloat(cs.paddingLeft) + (al === "center" ? (W - w) / 2 : al === "right" ? W - w : 0);
+    const y = parseFloat(cs.paddingTop) + (va === "middle" ? (H - h) / 2 : va === "bottom" ? H - h : 0);
+    box.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
+    box.dataset.key = key;
   }
 
   /** A picture's dominant colour arrived: redraw the layers that use it. */
@@ -1902,7 +1944,12 @@ export class LayerCard extends LitElement {
       const t = l.text;
       const ts = textStyle(t);
       ensureFonts(fontsIn(t.content, t.font));
-      content = html`<div class="text ${t.fit === "shrink" ? "shrink" : ""} ${this._typing === i ? "typing" : ""}" data-size=${Number(t.size ?? 24)} style=${ts}>${v.rich ? html`<div class="rt-body">${unsafeHTML(v.text ?? "")}</div>` : v.text}</div>`;
+      const body = v.rich ? html`<div class="rt-body">${unsafeHTML(v.text ?? "")}</div>` : v.text;
+      content = t.fit
+        ? html`<div class="text fit ${this._typing === i ? "typing" : ""}" data-fit=${t.fit} data-wrap=${t.fit_wrap === false ? "0" : "1"}
+            data-size=${Number(t.size ?? 24)} data-min=${t.fit_min ?? ""} data-max=${t.fit_max ?? ""} data-align=${t.align ?? "left"} data-valign=${t.valign ?? "top"}
+            style=${ts}><div class="fitbox" style="white-space:${t.fit_wrap === false ? "pre" : "pre-wrap"}">${body}</div></div>`
+        : html`<div class="text ${this._typing === i ? "typing" : ""}" data-size=${Number(t.size ?? 24)} style=${ts}>${body}</div>`;
     } else if (l.card) {
       const cam = cameraOf(l);
       if (cam && this._camerasPaused()) {
@@ -2531,6 +2578,18 @@ export class LayerCard extends LitElement {
     }
     .cm-in > * {
       pointer-events: auto;
+    }
+    .text.fit {
+      overflow: hidden;
+    }
+    .text.fit > .fitbox {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform-origin: 0 0;
+      /* Words stay whole: a word too long for the line makes the text smaller instead of breaking. */
+      overflow-wrap: normal;
+      word-break: normal;
     }
     .text.typing {
       visibility: hidden;

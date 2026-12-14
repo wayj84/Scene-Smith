@@ -244,8 +244,16 @@ export interface TextConfig {
   transform?: "uppercase" | "lowercase" | "capitalize";
   /** px of space inside the box. */
   padding?: number;
-  /** shrink: the text gets smaller when it doesn't fit its box (never bigger than `size`). */
-  fit?: "shrink";
+  /**
+   * fit: the text grows or shrinks (size, line spacing and letter spacing together) to fill its box.
+   * shrink (older cards): the same, but never bigger than `size`.
+   */
+  fit?: "fit" | "shrink";
+  /** With fit: lines may re-flow to fill the box (default). false keeps the lines as typed and only scales. */
+  fit_wrap?: boolean;
+  /** With fit: the smallest and largest font size it may use, px. */
+  fit_min?: number;
+  fit_max?: number;
 }
 
 export interface AdjustConfig {

@@ -1241,3 +1241,32 @@ test("on an iPad the workspace has finger-sized targets, double-tap types, holdi
   assert.deepEqual(await page.evaluate(() => window.errors), []);
   await page.close();
 });
+
+test("text Fit grows or shrinks the words to fill the box, with or without wrapping", async () => {
+  const page = await mount({ design: { width: 400, height: 400 }, layers: [
+    { name: "Big", text: { content: "Hi", size: 10, fit: "fit", align: "center", valign: "middle" }, x: 0, y: 0, width: 50, height: 25 },
+    { name: "Long", text: { content: "one two three four five six seven eight nine ten", size: 40, fit: "fit" }, x: 0, y: 50, width: 50, height: 25 },
+    { name: "Lines", text: { content: "first line\nsecond", size: 12, fit: "fit", fit_wrap: false }, x: 50, y: 50, width: 50, height: 25 },
+    { name: "Cap", text: { content: "Hi", size: 10, fit: "fit", fit_max: 20 }, x: 50, y: 0, width: 50, height: 25 },
+  ] }, []);
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => [...window.card.shadowRoot.querySelectorAll(".text.fit")].map((t) => {
+    const L = t.getBoundingClientRect();
+    const b = t.querySelector(".fitbox").getBoundingClientRect();
+    return { L: [L.left, L.top, L.width, L.height], b: [b.left, b.top, b.width, b.height], lines: Math.round(t.querySelector(".fitbox").scrollHeight) };
+  }));
+  const [big, long, lines, cap] = r;
+  // "Hi" grows until it fills the height (it's wider than tall), centred.
+  assert.ok(big.b[3] > big.L[3] * 0.9 || big.b[2] > big.L[2] * 0.9, `big fills: ${JSON.stringify(big)}`);
+  assert.ok(Math.abs(big.b[0] + big.b[2] / 2 - (big.L[0] + big.L[2] / 2)) < 2);
+  // Long text shrinks and stays inside.
+  for (const x of [long, lines, cap]) assert.ok(x.b[2] <= x.L[2] + 1 && x.b[3] <= x.L[3] + 1, JSON.stringify(x));
+  // Without wrapping the two lines stay two lines.
+  const fs = await page.evaluate(() => getComputedStyle(window.card.shadowRoot.querySelectorAll(".text.fit .fitbox")[2]).whiteSpace);
+  assert.equal(fs, "pre");
+  // Largest 20 px: the scale stops at 2× the 10 px size.
+  const capScale = await page.evaluate(() => /scale\(([\d.]+)\)/.exec(window.card.shadowRoot.querySelectorAll(".text.fit .fitbox")[3].style.transform)[1]);
+  assert.ok(Number(capScale) <= 2.001, capScale);
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});
