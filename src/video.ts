@@ -95,6 +95,8 @@ export class LayerCardVideo extends LitElement {
    * off screen or the browser tab in the background) and start again when it shows, unless keep_streaming is set.
    */
   private _live = false;
+  /** Tapped awake (still_until_tap): the stream runs until the layer is hidden again. */
+  private _woken = false;
   private _liveTimer?: number;
   private _startTimer?: number;
 
@@ -117,6 +119,7 @@ export class LayerCardVideo extends LitElement {
       this._liveTimer = window.setTimeout(() => {
         this._liveTimer = undefined;
         this._live = false;
+        this._woken = false;
         this.requestUpdate();
       }, 5000);
     }
@@ -471,12 +474,31 @@ export class LayerCardVideo extends LitElement {
     </filter></svg>`;
   }
 
+  /** A still picture with a play mark; a tap connects the stream. */
+  private _sleeping(pic: string | undefined, fit: string) {
+    const wake = (e: Event) => {
+      e.stopPropagation();
+      this._woken = true;
+      this.requestUpdate();
+    };
+    return html`<div class="still-tap" @click=${wake}>
+      ${pic ? html`<img class="media" src=${pic} alt="" style="object-fit:${fit}" />` : nothing}
+      <span class="still-play" aria-label="Play">▶</span>
+    </div>`;
+  }
+
   protected render() {
     const c = this.config;
     const fit = c.fit === "contain" ? "contain" : c.fit === "stretch" ? "fill" : "cover";
     const kind = videoKind(c);
     const filter = c.chroma?.color && c.chroma.color !== "none" ? `filter:url(#${this._chroma});` : "";
     if (this._error) return html`<div class="msg">${this._error}</div>`;
+    if (c.still_until_tap && !this._woken && !this.still && (kind === "camera" || kind === "webrtc" || kind === "youtube")) {
+      const cam = kind === "camera" && c.entity ? this.hass?.states?.[c.entity] : undefined;
+      const yt = kind === "youtube" ? youtubeId(this.url || c.url || "") : undefined;
+      const pic = (cam?.attributes?.entity_picture as string | undefined) || c.poster || (yt ? `https://i.ytimg.com/vi/${yt}/hqdefault.jpg` : undefined);
+      return this._sleeping(pic, fit);
+    }
     if (kind === "youtube") {
       const id = youtubeId(this.url || c.url || "");
       if (!id) return html`<div class="msg">Paste a YouTube link</div>`;
@@ -579,6 +601,28 @@ export class LayerCardVideo extends LitElement {
     }
     .cam {
       --video-max-height: 100%;
+    }
+    .still-tap {
+      position: absolute;
+      inset: 0;
+      cursor: pointer;
+      background: #000;
+    }
+    .still-play {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.55);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      padding-left: 3px;
+      box-sizing: border-box;
     }
     .yt-tap {
       position: absolute;

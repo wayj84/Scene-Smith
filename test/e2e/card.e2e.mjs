@@ -1808,3 +1808,86 @@ test("crop to content trims each new picture's see-through edges; refresh reload
   assert.match(cam, /^\/local\/cam\.png\?_lc=\d+$/);
   await page.close();
 });
+
+test("Optimise on the Performance page shrinks big pictures, turns on low power and swaps blur, as one undo step", async () => {
+  const page = await mount({ design: { width: 400, height: 200 }, layers: [{ name: "Base", shape: { type: "rectangle", fill: "red" } }] }, []);
+  // A 2000 × 2000 solid picture served by "Home Assistant".
+  const png = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 2000;
+    c.height = 2000;
+    const g = c.getContext("2d");
+    g.fillStyle = "#3a6";
+    g.fillRect(0, 0, 2000, 2000);
+    return c.toDataURL("image/png").split(",")[1];
+  });
+  await page.route("**/local/big.png", (r) => r.fulfill({ status: 200, contentType: "image/png", body: Buffer.from(png, "base64") }));
+  await page.evaluate(() => {
+    const h = window.card._hass ?? window.card.hass;
+    window.uploads = [];
+    h.fetchWithAuth = async (path, init) => {
+      const f = init.body.get("file");
+      window.uploads.push({ path, type: f.type, size: f.size });
+      return new Response(JSON.stringify({ id: `img${window.uploads.length}` }), { status: 200 });
+    };
+    window.card.setConfig({
+      type: "custom:layer-card",
+      design: { width: 400, height: 200 },
+      layers: [
+        { name: "Photo", picture: { url: "/local/big.png" }, x: 0, y: 0, width: 10, height: 10 },
+        { name: "Glass", shape: { type: "rectangle" }, effects: [{ type: "backdrop_blur", amount: 10 }], x: 20, y: 0, width: 30, height: 30 },
+        { name: "Spin", shape: { type: "rectangle" }, animation: { type: "spin", duration: 2 }, x: 60, y: 0, width: 10, height: 10 },
+      ],
+    });
+  });
+  const ws = await openWorkspace(page);
+  const ed = ws.locator("layer-card-editor");
+  await ed.evaluate((e) => e._openView("weight"));
+  await ed.locator("button.opt-open").click();
+  const fixes = ed.locator(".opt-fix");
+  await fixes.first().waitFor();
+  const ids = await fixes.evaluateAll((els) => els.map((e) => [e.dataset.fix, e.querySelector("input").checked]));
+  assert.deepEqual(Object.fromEntries(ids), { "shrink-picture-0": true, "blur-1": false, low_power: true });
+  // Tick the blur swap too; the score falls.
+  await ed.locator('.opt-fix[data-fix="blur-1"] input').check();
+  const score = await ed.locator(".opt-score").textContent();
+  const [b, a] = score.match(/\d+/g).map(Number);
+  assert.ok(a < b, score);
+  await ed.locator("button.opt-apply").click();
+  await page.waitForFunction(() => window.uploads.length === 1);
+  await ed.locator("button.opt-open, .opt-panel").first().waitFor({ state: "detached" }).catch(() => {});
+  await page.waitForFunction(() => {
+    const c = document.querySelector("layer-card-editor").shadowRoot.querySelector("dialog.lc-ws layer-card-editor")._config;
+    return c.low_power?.idle === 5;
+  });
+  const cfg = await wsConfig(ws);
+  assert.equal(cfg.layers[0].picture.url, "/api/image/serve/img1/original");
+  assert.equal(cfg.layers[1].effects, undefined);
+  assert.match(cfg.layers[1].background, /color-mix/);
+  assert.equal(cfg.low_power.idle, 5);
+  const up = await page.evaluate(() => window.uploads[0]);
+  assert.equal(up.type, "image/jpeg");
+  // One undo puts it all back.
+  await ed.evaluate((e) => e.undo());
+  const back = await wsConfig(ws);
+  assert.equal(back.layers[0].picture.url, "/local/big.png");
+  assert.equal(back.layers[1].effects.length, 1);
+  assert.equal(back.low_power, undefined);
+  await page.close();
+});
+
+test("a camera set to 'still picture until tapped' shows its snapshot and connects on a tap", async () => {
+  const page = await mount(
+    { design: { width: 400, height: 200 }, layers: [{ name: "Cam", video: { source: "camera", entity: "camera.door", still_until_tap: true }, x: 0, y: 0, width: 50, height: 50 }] },
+    [["camera.door", "streaming", { entity_picture: "/api/camera_proxy/camera.door?token=1" }]],
+  );
+  const v = () => page.evaluate(() => {
+    const el = window.card.shadowRoot.querySelector("layer-card-video");
+    return { still: !!el.shadowRoot.querySelector(".still-tap"), img: el.shadowRoot.querySelector(".still-tap img")?.getAttribute("src") };
+  });
+  await page.waitForFunction(() => window.card.shadowRoot.querySelector("layer-card-video")?.shadowRoot?.querySelector(".still-tap"));
+  assert.deepEqual(await v(), { still: true, img: "/api/camera_proxy/camera.door?token=1" });
+  await page.evaluate(() => window.card.shadowRoot.querySelector("layer-card-video").shadowRoot.querySelector(".still-tap").click());
+  await page.waitForFunction(() => !window.card.shadowRoot.querySelector("layer-card-video").shadowRoot.querySelector(".still-tap"));
+  await page.close();
+});

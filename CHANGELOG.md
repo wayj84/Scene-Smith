@@ -2,6 +2,19 @@
 
 All notable changes to Layer Card. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.10.0
+
+- Performance page: **⚡ Optimise**. Lists the fixes it can make, with ticks, and shows the score before and after.
+  All ticked fixes are made as one step, so one Undo puts everything back. Each heavy layer in the list also gets a
+  **Fix** button.
+  - Big pictures are made smaller (to about twice the size the card shows them) and uploaded again. Looks the same.
+  - Low-power mode is turned on (rest after 5 minutes without a touch) when the card has animations or videos.
+  - Streams kept running while hidden are set to stop while hidden.
+  - Not ticked at first, because they change the look: background blur swapped for a see-through colour, and
+    cameras and streams shown as a still picture until tapped.
+- Video layers (camera, stream, YouTube): new **Still picture until tapped** option. Shows the camera's snapshot
+  (or the poster or YouTube thumbnail) with a play mark; a tap connects the stream.
+
 ## 1.9.4
 
 - Picture layers: new **Crop to content on every change** switch. Each time the picture changes (for example a band

@@ -369,6 +369,8 @@ export interface VideoConfig {
   mode?: string;
   /** Keep cameras and streams running while the layer is hidden or off screen (instant switching, more load). */
   keep_streaming?: boolean;
+  /** Shows a still picture (a camera's snapshot, or the poster) until tapped; then the stream connects. */
+  still_until_tap?: boolean;
   /** Green screen: makes one colour see-through. */
   chroma?: { color?: "green" | "blue" | "red" | "none"; strength?: number };
 }

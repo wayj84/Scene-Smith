@@ -18,7 +18,8 @@ import { CONTROL_PARTS, CONTROL_STYLES, controlChoices, controlTarget } from "./
 import "./iconpicker";
 import { entitySelector, haSelector, haSelectorReady, loadHaSelector } from "./haselect";
 import { activeState, applyChange, nudge, r2, stripAlign } from "./edithelp";
-import { analysePerformance } from "./perf";
+import { analysePerformance, pictureBytes } from "./perf";
+import { applyFixes, planOptimise, shrinkPicture, type Fix, type PicInfo } from "./optimise";
 import { prefs, savePrefs, loadPrefs, onPrefs, textStyles, type NewLayerLook, type TextStyle } from "./prefs";
 import { toYaml } from "./yamlish";
 import { deconstruct } from "./deconstruct";
@@ -413,15 +414,20 @@ export class LayerCardEditor extends LitElement {
   }
 
   /** Sends a finished change to Home Assistant and records the state before it as one undo step. */
+  /** Names the next undo step (instead of working it out from the change). */
+  private _nextLabel?: string;
+
   private _fireChanged(config: LayerCardConfig): void {
     const json = JSON.stringify(config);
     if (this._savedJson !== undefined && json !== this._savedJson) {
-      let label = "Change";
-      try {
-        label = describeChange(JSON.parse(this._savedJson), config);
-      } catch {
-        /* keep the plain name */
-      }
+      let label = this._nextLabel ?? "Change";
+      if (!this._nextLabel)
+        try {
+          label = describeChange(JSON.parse(this._savedJson), config);
+        } catch {
+          /* keep the plain name */
+        }
+      this._nextLabel = undefined;
       this._pushUndo(this._savedJson, label);
     }
     this._savedJson = json;
@@ -2511,8 +2517,121 @@ export class LayerCardEditor extends LitElement {
     this._commit(clean({ ...c, design: next as unknown as LayerCardConfig["design"], layers }));
   }
 
+  // ---------- Optimise ----------
+
+  /** The fixes for the card as it is now (worked out in the background: picture sizes need loading). */
+  private _opt?: { key: string; fixes: Fix[] };
+  private _optPics = new Map<string, PicInfo | null>();
+  private _optOpen = false;
+  /** Ticks changed by hand, by fix id (others use the fix's default). */
+  private _optTicks = new Map<string, boolean>();
+  private _optBusy = "";
+
+  private _optPlan(): Fix[] | undefined {
+    const cfg = this._config!;
+    const key = JSON.stringify([cfg.layers, cfg.background_image, cfg.background_video, cfg.low_power, cfg.design]);
+    if (this._opt?.key === key) return this._opt.fixes;
+    const urls = new Set<string>();
+    const add = (u?: string) => u && !u.includes("{{") && !u.startsWith("data:") && urls.add(u);
+    for (const l of cfg.layers ?? []) {
+      add(l.picture?.url);
+      add(l.background_image?.url);
+    }
+    add(cfg.background_image?.url);
+    const todo = [...urls].filter((u) => !this._optPics.has(u));
+    const make = () => {
+      this._opt = { key, fixes: planOptimise(cfg, (u) => this._optPics.get(u) ?? undefined) };
+      this.requestUpdate();
+    };
+    if (!todo.length) {
+      make();
+      return this._opt!.fixes;
+    }
+    for (const u of todo) this._optPics.set(u, null);
+    void Promise.all(
+      todo.map(async (u) => {
+        const size = await pictureSize(u);
+        this._optPics.set(u, size ? { ...size, bytes: pictureBytes(u) } : null);
+      }),
+    ).then(make);
+    return this._opt?.fixes;
+  }
+
+  private _ticked(f: Fix): boolean {
+    return this._optTicks.get(f.id) ?? f.on;
+  }
+
+  /** Makes the fixes, uploading smaller copies of big pictures first, as one undo step. */
+  private async _applyFixes(fixes: Fix[]): Promise<void> {
+    if (!fixes.length || this._optBusy) return;
+    const urls: Record<string, string> = {};
+    const shrink = fixes.filter((f) => f.kind === "shrink" && f.picture);
+    let failed = 0;
+    for (const [n, f] of shrink.entries()) {
+      this._optBusy = `Making pictures smaller (${n + 1} of ${shrink.length})…`;
+      this.requestUpdate();
+      try {
+        const h = this._hass as unknown as { fetchWithAuth?: (path: string, init?: RequestInit) => Promise<Response> } | undefined;
+        let r = await fetch(f.picture!.url);
+        if (!r.ok && h?.fetchWithAuth && f.picture!.url.startsWith("/")) r = await h.fetchWithAuth(f.picture!.url);
+        if (!r.ok) throw new Error(String(r.status));
+        const name = (this._config!.layers?.[f.index]?.name ?? "picture").toLowerCase();
+        const file = await shrinkPicture(await r.blob(), f.picture!.side, name);
+        if (file) urls[f.id] = await this._upload(file);
+        else failed++;
+      } catch {
+        failed++;
+      }
+    }
+    this._optBusy = "";
+    const next = applyFixes(this._config!, fixes, urls);
+    const made = fixes.length - failed;
+    if (made > 0) {
+      this._nextLabel = made === 1 ? "Optimise: 1 fix" : `Optimise: ${made} fixes`;
+      this._commit(next);
+    }
+    this._note = failed
+      ? `${made} fix${made === 1 ? "" : "es"} made; ${failed} picture${failed === 1 ? "" : "s"} couldn't be made smaller`
+      : `${made} fix${made === 1 ? "" : "es"} made. Undo puts it all back.`;
+    this._optOpen = false;
+    this._optTicks.clear();
+    this.requestUpdate();
+  }
+
+  private _renderOptimise(fixes: Fix[]): TemplateResult {
+    const cfg = this._config!;
+    const chosen = fixes.filter((f) => this._ticked(f));
+    const fake = Object.fromEntries(chosen.filter((f) => f.kind === "shrink").map((f) => [f.id, `/__lc_smaller/${f.id}`]));
+    const before = analysePerformance(cfg).score;
+    const after = analysePerformance(applyFixes(cfg, chosen, fake)).score;
+    const word = (n: number) => (n < 45 ? "Light" : n < 90 ? "Medium" : "Heavy");
+    return html`<div class="opt-panel">
+      <div class="opt-head"><b>Optimise</b>
+        <span class="opt-score">${word(before)} ${Math.round(before)} → <b>${word(after)} ${Math.round(after)}</b></span></div>
+      ${fixes.map((f) => html`<label class="check opt-fix" data-fix=${f.id}>
+        <input type="checkbox" .checked=${this._ticked(f)} @change=${(e: Event) => {
+          this._optTicks.set(f.id, (e.target as HTMLInputElement).checked);
+          this.requestUpdate();
+        }} />
+        <span><span>${f.label}</span><span class="muted opt-detail">${f.detail}</span></span>
+      </label>`)}
+      <div class="row">
+        <button class="primary opt-apply" ?disabled=${!chosen.length || !!this._optBusy} @click=${() => void this._applyFixes(chosen)}>
+          ${chosen.length === 1 ? "Make 1 fix" : `Make ${chosen.length} fixes`}</button>
+        <button class="link" @click=${() => {
+          this._optOpen = false;
+          this._optTicks.clear();
+          this.requestUpdate();
+        }}>Cancel</button>
+      </div>
+      <div class="muted">All of it is one step: Undo puts everything back.</div>
+    </div>`;
+  }
+
   private _renderPerf(): TemplateResult {
     const p = analysePerformance(this._config!);
+    const fixes = this._optPlan();
+    const rowFixes = (i: number) => (fixes ?? []).filter((f) => f.index === i);
     const pct = Math.min(100, (p.score / 120) * 100);
     const word = p.level === "light" ? "Light" : p.level === "medium" ? "Medium" : "Heavy";
     return html`<div class="vsec">
@@ -2522,6 +2641,18 @@ export class LayerCardEditor extends LitElement {
         : p.level === "medium"
           ? "Fine on most tablets. Older ones may stutter while it changes."
           : "Older or cheaper tablets will struggle. Start with the layers at the top of the list."}</p>
+      ${this._optBusy
+        ? html`<div class="muted opt-busy">${this._optBusy}</div>`
+        : this._optOpen && fixes?.length
+          ? this._renderOptimise(fixes)
+          : fixes === undefined
+            ? html`<div class="muted">Looking for fixes…</div>`
+            : fixes.length
+              ? html`<button class="primary opt-open" @click=${() => {
+                  this._optOpen = true;
+                  this.requestUpdate();
+                }}>⚡ Optimise (${fixes.length} fix${fixes.length === 1 ? "" : "es"})</button>`
+              : html`<div class="muted">Nothing left to optimise automatically.</div>`}
       ${p.items.length
         ? html`<div class="perf-list">${p.items.slice(0, 8).map((x) => html`<div class="perf-item">
             <button class="link" @click=${() => {
@@ -2530,6 +2661,10 @@ export class LayerCardEditor extends LitElement {
               this._openModal(undefined);
             }}>${x.name}</button>
             <span class="muted">${x.why.join(" · ")}</span>
+            ${rowFixes(x.index).length && !this._optBusy
+              ? html`<button class="chip perf-fix" title=${rowFixes(x.index).map((f) => f.label).join("\n")}
+                  @click=${() => void this._applyFixes(rowFixes(x.index))}>Fix</button>`
+              : nothing}
             ${x.tip ? html`<div class="perf-tip">${x.tip}</div>` : nothing}
           </div>`)}</div>`
         : html`<div class="muted">Nothing heavy in this card.</div>`}
@@ -3808,6 +3943,10 @@ export class LayerCardEditor extends LitElement {
         ${kind === "camera" || kind === "webrtc"
           ? html`<label class="check" title="Off: the stream stops 5 seconds after the layer hides and starts again when it shows"><input type="checkbox" .checked=${!!v.keep_streaming}
               @change=${(e: Event) => put({ keep_streaming: (e.target as HTMLInputElement).checked || undefined })} /> Keep streaming while hidden</label>`
+          : nothing}
+        ${kind === "camera" || kind === "webrtc" || kind === "youtube"
+          ? html`<label class="check" title="Lighter for wall tablets: the stream connects only when someone taps it"><input type="checkbox" class="still-tap-opt" .checked=${!!v.still_until_tap}
+              @change=${(e: Event) => put({ still_until_tap: (e.target as HTMLInputElement).checked || undefined })} /> Still picture until tapped</label>`
           : nothing}
         ${kind === "url"
           ? html`<label class="check"><input type="checkbox" .checked=${v.tap === "toggle"} @change=${(e: Event) => put({ tap: (e.target as HTMLInputElement).checked ? "toggle" : undefined })} /> Tap to play or pause</label>`
@@ -9182,6 +9321,30 @@ export class LayerCardEditor extends LitElement {
       flex-wrap: wrap;
       gap: 4px 10px;
       align-items: baseline;
+    }
+    .opt-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px;
+      margin: 8px 0;
+      border: 1px solid var(--divider-color, #ddd);
+      border-radius: 8px;
+    }
+    .opt-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .opt-fix {
+      align-items: flex-start;
+    }
+    .opt-fix > span {
+      display: flex;
+      flex-direction: column;
+    }
+    .opt-detail {
+      font-size: 12px;
     }
     .perf-tip {
       flex-basis: 100%;
