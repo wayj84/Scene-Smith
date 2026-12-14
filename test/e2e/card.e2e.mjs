@@ -1642,3 +1642,37 @@ test("tap actions: an action without a target works on the layer's entity", asyn
   assert.deepEqual(await page.evaluate(() => window.errors), []);
   await page.close();
 });
+
+test("long text: justify, indents, paragraph spacing, columns and scrolling", async () => {
+  const words = "The quick brown fox jumps over the lazy dog and keeps on running through the field. ";
+  const content = `${words.repeat(4)}\n${words.repeat(4)}\n${words.repeat(4)}`;
+  const page = await mount(
+    {
+      design: { width: 600, height: 400 },
+      layers: [
+        { name: "Cols", text: { content, size: 14, align: "justify", indent_first: 20, space_after: 10, indent_left: 8, columns: 2, column_gap: 30, column_rule: true, hyphenate: true }, x: 0, y: 0, width: 100, height: 50 },
+        { name: "Vert", text: { content, size: 14, scroll: "vertical" }, x: 0, y: 55, width: 30, height: 40 },
+        { name: "Tick", text: { content: "Breaking news: the kettle is on", size: 14, scroll: "horizontal", scroll_auto: 10 }, x: 35, y: 55, width: 30, height: 10 },
+      ],
+    },
+    [],
+  );
+  const info = await page.evaluate(() => {
+    const r = window.card.shadowRoot;
+    const tb = r.querySelector('.layer[data-layer="0"] .tbody');
+    const cs = getComputedStyle(tb);
+    const p = getComputedStyle(tb.querySelector(".tp"));
+    const v = r.querySelector('.layer[data-layer="1"] .text');
+    const marq = r.querySelector('.layer[data-layer="2"] .marq');
+    return {
+      cols: cs.columnCount, gap: cs.columnGap, hy: cs.hyphens, pl: cs.paddingLeft, paras: tb.querySelectorAll(".tp").length,
+      indent: p.textIndent, after: p.paddingBottom, align: getComputedStyle(tb).textAlign,
+      vScroll: v.scrollHeight > v.clientHeight + 10, vOverflow: getComputedStyle(v).overflowY,
+      anim: getComputedStyle(marq).animationName, copies: marq.querySelectorAll(".mq").length,
+    };
+  });
+  assert.deepEqual(info, { cols: "2", gap: "30px", hy: "auto", pl: "8px", paras: 3, indent: "20px", after: "10px", align: "justify", vScroll: true, vOverflow: "auto", anim: "lc-marq", copies: 2 });
+  await page.locator("#host layer-card").screenshot({ path: "/tmp/longtext.png" });
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});

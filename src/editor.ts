@@ -4224,9 +4224,13 @@ export class LayerCardEditor extends LitElement {
       ${this._colorField("Colour", t.color, (v) => set({ color: v }))}
       <div class="align-row">
         <span class="muted">Align</span>
-        ${seg(t.align ?? "left", [["left", "⯇", "Left"], ["center", "≡", "Centre"], ["right", "⯈", "Right"]],
+        ${seg(t.align === "justify" ? `j-${t.align_last ?? "left"}` : t.align ?? "left",
+          [["left", "⯇", "Left"], ["center", "≡", "Centre"], ["right", "⯈", "Right"],
+            ["j-left", "⇤▤", "Justify, last line left"], ["j-center", "▤", "Justify, last line centred"], ["j-right", "▤⇥", "Justify, last line right"], ["j-justify", "▦", "Justify all lines"]],
           // Every line follows: a paragraph's own alignment (from the formatting bar) is cleared.
-          (v) => set({ align: v === "left" ? undefined : v, content: stripAlign(t.content) }))}
+          (v) => v.startsWith("j-")
+            ? set({ align: "justify", align_last: v === "j-left" ? undefined : (v.slice(2) as "center"), content: stripAlign(t.content) })
+            : set({ align: v === "left" ? undefined : (v as "center"), align_last: undefined, content: stripAlign(t.content) }))}
         <span class="muted">In the box</span>
         ${seg(t.valign ?? "top", [["top", "⤒", "Top"], ["middle", "↕", "Middle"], ["bottom", "⤓", "Bottom"]], (v) => {
           // An auto-height box hugs the text, so there is no room to move it in: give the box a height first.
@@ -4241,9 +4245,52 @@ export class LayerCardEditor extends LitElement {
           set({ valign: v === "top" ? undefined : v });
         })}
       </div>
+      <details class="para" ?open=${!!(t.indent_left || t.indent_right || t.indent_first || t.space_before || t.space_after || t.hyphenate || (t.columns ?? 1) > 1 || t.scroll)}>
+        <summary>Paragraphs, columns and scrolling</summary>
+        <div class="grid3">
+          <label title="Space on the left of every line, px">Indent left <input type="number" min="0" max="500" .value=${t.indent_left ? String(t.indent_left) : ""} placeholder="0"
+            @change=${(e: Event) => set({ indent_left: Number((e.target as HTMLInputElement).value) || undefined })} /></label>
+          <label title="Space on the right of every line, px">Indent right <input type="number" min="0" max="500" .value=${t.indent_right ? String(t.indent_right) : ""} placeholder="0"
+            @change=${(e: Event) => set({ indent_right: Number((e.target as HTMLInputElement).value) || undefined })} /></label>
+          <label title="Extra indent for the first line of each paragraph, px (negative hangs it out)">First line <input type="number" min="-200" max="500" .value=${t.indent_first ? String(t.indent_first) : ""} placeholder="0"
+            @change=${(e: Event) => set({ indent_first: Number((e.target as HTMLInputElement).value) || undefined })} /></label>
+          <label title="Space above each paragraph, px">Space before <input type="number" min="0" max="300" .value=${t.space_before ? String(t.space_before) : ""} placeholder="0"
+            @change=${(e: Event) => set({ space_before: Number((e.target as HTMLInputElement).value) || undefined })} /></label>
+          <label title="Space below each paragraph, px">Space after <input type="number" min="0" max="300" .value=${t.space_after ? String(t.space_after) : ""} placeholder="0"
+            @change=${(e: Event) => set({ space_after: Number((e.target as HTMLInputElement).value) || undefined })} /></label>
+          <label class="check" title="Break long words at the end of a line with a hyphen"><input type="checkbox" .checked=${!!t.hyphenate}
+            @change=${(e: Event) => set({ hyphenate: (e.target as HTMLInputElement).checked || undefined })} /> Hyphenate</label>
+          <label title="Flow the text in columns">Columns <input type="number" min="1" max="8" .value=${String(t.columns ?? 1)}
+            @change=${(e: Event) => { const v = Math.round(Number((e.target as HTMLInputElement).value) || 1); set({ columns: v > 1 ? Math.min(8, v) : undefined }); }} /></label>
+          ${(t.columns ?? 1) > 1
+            ? html`<label title="Space between columns, px">Gap <input type="number" min="0" max="200" .value=${String(t.column_gap ?? 24)}
+                  @change=${(e: Event) => { const v = Number((e.target as HTMLInputElement).value); set({ column_gap: Number.isFinite(v) && v !== 24 ? v : undefined }); }} /></label>
+                <label class="check" title="A thin line between columns"><input type="checkbox" .checked=${!!t.column_rule}
+                  @change=${(e: Event) => set({ column_rule: (e.target as HTMLInputElement).checked || undefined })} /> Divider</label>`
+            : nothing}
+        </div>
+        ${t.fit && (t.columns ?? 1) > 1 ? html`<div class="muted">Columns are off while Fit is on.</div>` : nothing}
+        <div class="grid3">
+          <label title="Text longer than its box scrolls">Scrolling <select @change=${(e: Event) => {
+            const v = (e.target as HTMLSelectElement).value;
+            set({ scroll: (v || undefined) as "vertical", scroll_auto: v ? t.scroll_auto : undefined, ...(v ? { fit: undefined } : {}) });
+          }}>
+            ${[["", "Off"], ["vertical", "Up and down"], ["horizontal", "Sideways"]].map(([v, n]) => html`<option value=${v} ?selected=${(t.scroll ?? "") === v}>${n}</option>`)}
+          </select></label>
+          ${t.scroll
+            ? html`<label class="check" title="Scrolls by itself, round and round like a news ticker"><input type="checkbox" .checked=${!!t.scroll_auto}
+                  @change=${(e: Event) => set({ scroll_auto: (e.target as HTMLInputElement).checked ? 20 : undefined })} /> Auto-scroll</label>
+                ${t.scroll_auto
+                  ? html`<label title="Seconds for one pass: lower is faster">Seconds <input type="number" min="2" max="600" .value=${String(t.scroll_auto)}
+                      @change=${(e: Event) => set({ scroll_auto: Math.max(2, Number((e.target as HTMLInputElement).value) || 20) })} /></label>`
+                  : nothing}`
+            : nothing}
+        </div>
+        ${t.scroll && !t.scroll_auto ? html`<div class="muted">On the dashboard it scrolls with a finger, the mouse wheel or the scroll bar.${t.scroll === "horizontal" && (t.columns ?? 1) > 1 ? " Columns run side by side past the edge of the box." : ""}</div>` : nothing}
+      </details>
       <div class="grid2">
         <label class="check" title="The text grows or shrinks (size, line and letter spacing together) to fill the box"><input type="checkbox" .checked=${!!t.fit}
-          @change=${(e: Event) => set({ fit: (e.target as HTMLInputElement).checked ? "fit" : undefined })} /> Fit</label>
+          @change=${(e: Event) => set({ fit: (e.target as HTMLInputElement).checked ? "fit" : undefined, ...((e.target as HTMLInputElement).checked ? { scroll: undefined, scroll_auto: undefined } : {}) })} /> Fit</label>
         <label>Padding (px) <input type="number" min="0" max="200" .value=${String(t.padding ?? 0)} @change=${(e: Event) => set({ padding: Number((e.target as HTMLInputElement).value) || undefined })} /></label>
       </div>
       ${t.fit

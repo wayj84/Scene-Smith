@@ -2,6 +2,14 @@
 
 All notable changes to Layer Card. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.9.2
+
+- **Tools for long text** (Text tab › Paragraphs, columns and scrolling), like Photoshop's Paragraph panel:
+  - Align now has **Justify** with the last line left, centred or right, and **Justify all**.
+  - **Indent left**, **Indent right** and **First line** indent (negative hangs the first line out), **Space before** and **Space after** each paragraph, and **Hyphenate**.
+  - **Columns** with a gap and an optional divider line.
+  - **Scrolling**: text longer than its box scrolls **up and down** or **sideways** with a finger, the mouse wheel or the scroll bar. Sideways with columns lays the columns out past the box's edge. **Auto-scroll** runs it round by itself like a news ticker, at a set number of seconds per pass. It stops for people who ask for less motion.
+
 ## 1.9.1
 
 - **Clearer tap actions**. The field at the top is now **Controls** (the entity the button works on), and the two choices are **Control a device** and **Show or hide layers**, instead of "Home Assistant action / In this card".
