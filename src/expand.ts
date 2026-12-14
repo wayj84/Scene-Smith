@@ -169,6 +169,11 @@ const STYLE = `
 ${PHONE_CSS}
 `;
 
+/** The card on the workspace canvas, while the workspace is open. */
+export function workspaceCard(): (HTMLElement & { childCard?: (i: number) => HTMLElement | undefined; tweaksMissing?: (i: number) => number[] }) | undefined {
+  return dialog?.open ? (card as unknown as HTMLElement) : undefined;
+}
+
 export function isExpandedOpen(): boolean {
   return !!dialog?.open;
 }

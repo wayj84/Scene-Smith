@@ -400,6 +400,8 @@ export interface LayerConfig extends LayerSettings {
   control?: ControlConfig;
   /** The card shown in this layer. A layer has a card or a shape. */
   card?: Record<string, unknown> & { type: string };
+  /** Analyze card: tweaks to parts inside the card (hide, colour, size, font, nudge). */
+  analyze?: import("./analyze").AnalyzeConfig;
   /** A drawn shape instead of a card. */
   shape?: ShapeConfig;
   locked?: boolean;
@@ -479,6 +481,8 @@ export interface LayerCardConfig {
    * there is more than one page, otherwise static.
    */
   movement?: "static" | "vertical" | "horizontal" | "map";
+  /** Wall tablets: pause animations, videos and blurs when nobody has touched the screen for a while or the battery is low. */
+  low_power?: { idle?: number; battery?: number };
   /** Scrolling: settle on whole pages like phone home screens, and where the page dots go. */
   pages_snap?: boolean;
   page_dots?: "none" | "bottom" | "top" | "right";

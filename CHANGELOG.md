@@ -2,6 +2,14 @@
 
 All notable changes to Layer Card. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.9.0
+
+- **Analyze card**: on a card layer's Card tab, 🔍 Analyze looks inside the Home Assistant card and lists its parts (background, icon, name, state, toggle, slider, buttons, pictures). Hover a part to outline it on the canvas. For each part: Hide, Colour, Size, Opacity, Font and font size, Nudge x/y. **Pull out** makes a part a layer of its own on the same entity (icon → button, toggle → toggle, slider → slider, name/state → live text, picture → picture) in the same place, and hides it in the card. **Split whole card** pulls out every part, leaving the card behind as the background.
+- **Analyze fails safe**: if a Home Assistant update changes a card so a tweak no longer finds its part, the dashboard simply shows the card without that tweak (never an error). The editor says so and offers **Show as normal**, **Try again**, **Keep matching tweaks** or **Pull out as layers**.
+- **Low-power mode** for wall tablets (View › Performance): after a set number of minutes without a touch, or when the battery is low and not charging, the card pauses its animations, videos and background blurs. A touch, click or key wakes it at once. The battery is only reported by Chromium browsers (Chrome, Edge, the Android app).
+- **Offline fonts**: Google Fonts used by a card are kept in the browser (Latin letters, refreshed monthly), so text keeps its font on a tablet without internet. Works on plain http too.
+- **Sections and masonry sizing**: on a Sections dashboard a tall (phone-shaped) design starts half a section wide and a wide one the full width, with rows following its shape; a fixed height asks for that many rows. Masonry dashboards get a size from the design's shape, so columns balance better.
+
 ## 1.8.0
 
 - **Photoshop-style layer effects**, in the same effects panel as before:

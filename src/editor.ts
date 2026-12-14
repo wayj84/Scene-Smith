@@ -2,7 +2,8 @@ import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { bus, emit, type PatchDetail } from "./bus";
 import { alignRects, convertUnit, distributeRects, fromPx, moveItem, originShift, unitOf, type AlignMode, type Unit } from "./geometry";
 import { PRESETS, presetSize } from "./presets";
-import { openExpanded } from "./expand";
+import { openExpanded, workspaceCard } from "./expand";
+import { findParts, locate, type FoundPart, type PartKind, type PartTweak } from "./analyze";
 import { SHAPES, type GradientConfig, type ShapeConfig } from "./shape";
 import { ADJUST_DEFAULTS, ANIMATIONS, ANIM_EASINGS, TRANSITION_EASINGS, originOf, originValue } from "./style";
 import { containers, descendants, designFor, inLayout, inRule, inScene, layerTree, newId, rescaleY, routeLayout, routeRule, routeScene } from "./layout";
@@ -2308,6 +2309,29 @@ export class LayerCardEditor extends LitElement {
   }
 
   /** The View and Config window: this card's settings and the person's own preferences, picked on the left. */
+  /** Low-power mode for wall tablets. */
+  private _renderLowPower(): TemplateResult {
+    const lp = this._config?.low_power ?? {};
+    const set = (patch: Partial<NonNullable<LayerCardConfig["low_power"]>>) => {
+      const next = { ...lp, ...patch };
+      for (const k of Object.keys(next) as (keyof typeof next)[]) if (!next[k]) delete next[k];
+      this._patchCard({ low_power: Object.keys(next).length ? next : undefined });
+    };
+    return html`<div class="vsub">Low-power mode</div>
+      <div class="muted">For wall tablets. The card rests by pausing its animations, videos and background blurs; a touch wakes it at once. The editor never rests.</div>
+      <label class="check"><input type="checkbox" class="lp-idle" .checked=${Number(lp.idle) > 0} @change=${(e: Event) => set({ idle: (e.target as HTMLInputElement).checked ? 5 : undefined })} />
+        Rest when nobody has touched the screen for</label>
+      ${Number(lp.idle) > 0
+        ? html`<label>Minutes <input type="number" min="1" max="240" .value=${String(lp.idle)} @change=${(e: Event) => set({ idle: Math.max(1, Number((e.target as HTMLInputElement).value) || 5) })} /></label>`
+        : nothing}
+      <label class="check"><input type="checkbox" .checked=${Number(lp.battery) > 0} @change=${(e: Event) => set({ battery: (e.target as HTMLInputElement).checked ? 20 : undefined })} />
+        Rest when the battery is low and not charging</label>
+      ${Number(lp.battery) > 0
+        ? html`<label>At or below (%) <input type="number" min="5" max="100" .value=${String(lp.battery)} @change=${(e: Event) => set({ battery: Math.max(5, Math.min(100, Number((e.target as HTMLInputElement).value) || 20)) })} /></label>
+            <div class="muted">Only Chrome, Edge and other Chromium browsers (including the Home Assistant app on Android) tell web pages the battery level; elsewhere this does nothing.</div>`
+        : nothing}`;
+  }
+
   private _renderViewWindow(): TemplateResult {
     const sec = this._viewSec;
     const item = (id: string, label: string) =>
@@ -2335,7 +2359,7 @@ export class LayerCardEditor extends LitElement {
         break;
       case "weight":
         head = "Performance";
-        body = this._renderPerf();
+        body = html`${this._renderPerf()}<div class="vsec">${this._renderLowPower()}</div>`;
         break;
       case "editing":
         head = "Editing";
@@ -3866,8 +3890,239 @@ export class LayerCardEditor extends LitElement {
     </details>`;
   }
 
+  // ---------- Analyze card ----------
+
+  /** Parts found in a card layer by Analyze, for layer `index`. */
+  private _analysis?: { index: number; parts: FoundPart[]; missing: number[] };
+  private _missChecked = -1;
+  private _hl?: { left: number; top: number; width: number; height: number };
+
+  private _childOf(i: number): HTMLElement | undefined {
+    return workspaceCard()?.childCard?.(i);
+  }
+
+  private _analyze(i: number): void {
+    const el = this._childOf(i);
+    if (!el) {
+      this._note = "Open the workspace canvas to analyze a card";
+      return;
+    }
+    let parts: FoundPart[] = [];
+    try {
+      parts = findParts(el);
+    } catch {
+      parts = [];
+    }
+    const missing = workspaceCard()?.tweaksMissing?.(i) ?? [];
+    this._analysis = { index: i, parts, missing };
+    this.requestUpdate();
+  }
+
+  private _setTweaks(i: number, parts: PartTweak[], off?: boolean): void {
+    const l = this._layers[i];
+    const keep = parts.filter((t) => t.hide || t.color || t.scale || t.size || t.font || t.dx || t.dy || (typeof t.opacity === "number" && t.opacity !== 1));
+    this._patchLayer(i, { analyze: keep.length || off ? { ...(keep.length ? { parts: keep } : {}), ...(off ? { off: true } : {}) } : undefined } as Partial<LayerConfig>);
+    if (l) this.updateComplete.then(() => setTimeout(() => this._refreshMissing(i), 400));
+  }
+
+  private _refreshMissing(i: number): void {
+    if (this._analysis?.index === i) this._analysis = { ...this._analysis, missing: workspaceCard()?.tweaksMissing?.(i) ?? [] };
+    this.requestUpdate();
+  }
+
+  private _tweak(i: number, p: { path: string[]; kind: PartKind; label: string }, patch: Partial<PartTweak>): void {
+    const list = [...(this._layers[i]?.analyze?.parts ?? [])];
+    const key = JSON.stringify(p.path);
+    const k = list.findIndex((t) => JSON.stringify(t.path) === key);
+    const next: PartTweak = { ...(k >= 0 ? list[k] : { path: p.path, kind: p.kind, label: p.label }), ...patch };
+    for (const f of Object.keys(next) as (keyof PartTweak)[]) if (next[f] === undefined || next[f] === "") delete next[f];
+    if (k >= 0) list[k] = next;
+    else list.push(next);
+    this._setTweaks(i, list, this._layers[i]?.analyze?.off);
+  }
+
+  private _highlight(el: HTMLElement | undefined): void {
+    const r = el?.getBoundingClientRect();
+    this._hl = r && r.width ? { left: r.left, top: r.top, width: r.width, height: r.height } : undefined;
+    this.requestUpdate();
+  }
+
+  /** The entity a card layer is about. */
+  private _cardEntity(l: LayerConfig): string | undefined {
+    const c = l.card as { entity?: string } | undefined;
+    return (typeof c?.entity === "string" && c.entity) || (typeof l.entity === "string" ? l.entity : undefined) || entitiesIn(l.card ?? {})[0];
+  }
+
+  /** Native layers made from parts of a card, placed where they show, and hidden in the card. */
+  private _pullOut(i: number, parts: FoundPart[]): void {
+    const l = this._layers[i];
+    const wc = workspaceCard();
+    const layerEl = wc?.shadowRoot?.querySelector(`.layer[data-layer="${i}"]:not(.ghost)`) as HTMLElement | null;
+    const r = bus().rects[i];
+    const { width: W, height: H } = bus().canvas;
+    if (!l || !layerEl || !r?.width || !W || !H) {
+      this._note = "Can't measure the card right now";
+      return;
+    }
+    const L = layerEl.getBoundingClientRect();
+    const k = r.width / (L.width || 1);
+    const ent = this._cardEntity(l);
+    const pc = (v: number, of: number) => Math.round((v / of) * 1000) / 10;
+    const made: LayerConfig[] = [];
+    const pulled: FoundPart[] = [];
+    const base = l.name ?? "Card";
+    for (const p of parts) {
+      const P = p.el.getBoundingClientRect();
+      if (!P.width || !P.height) continue;
+      const box = {
+        x: pc(r.left + (P.left - L.left) * k, W),
+        y: pc(r.top + (P.top - L.top) * k, H),
+        width: pc(P.width * k, W),
+        height: pc(P.height * k, H),
+        ...(l.parent ? { parent: l.parent } : {}),
+      };
+      const cs = getComputedStyle(p.el);
+      let made1: LayerConfig | undefined;
+      if (p.kind === "icon") {
+        const icon = p.el.getAttribute("icon") ?? (p.el as unknown as { icon?: string }).icon ?? (ent ? String(this._hass?.states?.[ent]?.attributes?.icon ?? "") : "");
+        made1 = { name: `${base} icon`, control: { type: "button", ...(ent ? { entity: ent } : {}), ...(icon ? { icon } : {}), icon_only: true }, ...box } as LayerConfig;
+      } else if (p.kind === "toggle" && ent) made1 = { name: `${base} toggle`, control: { type: "toggle", entity: ent }, ...box } as LayerConfig;
+      else if (p.kind === "slider" && ent) made1 = { name: `${base} slider`, control: { type: "slider", entity: ent }, ...box } as LayerConfig;
+      else if (p.kind === "button") made1 = { name: `${base} button`, control: { type: "button", ...(ent ? { entity: ent } : {}), text: p.label }, ...box } as LayerConfig;
+      else if (p.kind === "picture") {
+        const src = (p.el as HTMLImageElement).currentSrc || (p.el as HTMLImageElement).src;
+        if (src) made1 = { name: `${base} picture`, picture: { url: src, fit: "contain" }, ...box } as LayerConfig;
+      } else if (p.kind === "background") {
+        const fill = cs.backgroundColor && cs.backgroundColor !== "rgba(0, 0, 0, 0)" ? cs.backgroundColor : "var(--ha-card-background, var(--card-background-color))";
+        made1 = { name: `${base} background`, shape: { type: "rectangle", fill, radius: parseFloat(cs.borderTopLeftRadius) || 12 }, ...box } as LayerConfig;
+      } else if (p.kind === "text") {
+        const text = (p.el.textContent ?? "").replace(/\s+/g, " ").trim();
+        const st = ent ? this._hass?.states?.[ent] : undefined;
+        const friendly = String(st?.attributes?.friendly_name ?? "");
+        const hint = `${p.el.tagName} ${p.el.className}`.toLowerCase();
+        const content = ent && friendly && text === friendly
+          ? `{{ ${ent}.friendly_name }}`
+          : ent && st && (text.includes(String(st.state)) || /state|secondary|value/.test(hint))
+            ? `{{ ${ent} | unit }}`
+            : text;
+        made1 = {
+          name: `${base} ${text.slice(0, 16) || "text"}`,
+          text: { content, size: Math.round(parseFloat(cs.fontSize) || 14), weight: Number(cs.fontWeight) || undefined, color: cs.color, font: cs.fontFamily.split(",")[0].replace(/["']/g, "") || undefined },
+          ...box,
+          width: pc(Math.max(P.width * k * 1.15, P.width * k + 8), W),
+        } as LayerConfig;
+      }
+      if (made1) {
+        made.push(clean(made1));
+        pulled.push(p);
+      }
+    }
+    if (!made.length) {
+      this._note = "Nothing here can become a layer of its own";
+      return;
+    }
+    // The pulled-out parts are hidden in the card, so they don't show twice.
+    const tweaks = [...(l.analyze?.parts ?? [])];
+    for (const p of pulled.filter((x) => x.kind !== "background")) {
+      const key = JSON.stringify(p.path);
+      const k2 = tweaks.findIndex((t) => JSON.stringify(t.path) === key);
+      if (k2 >= 0) tweaks[k2] = { ...tweaks[k2], hide: true };
+      else tweaks.push({ path: p.path, kind: p.kind, label: p.label, hide: true });
+    }
+    const layers = [...this._layers];
+    layers[i] = clean({ ...l, analyze: { parts: tweaks } } as LayerConfig);
+    layers.splice(i + 1, 0, ...made);
+    this._setLayers(layers);
+    const picked = made.map((_, n) => i + 1 + n);
+    this._setMulti(picked.length > 1 ? picked : []);
+    this._select(picked[picked.length - 1]);
+    this._note = `Pulled out ${made.length} part${made.length > 1 ? "s" : ""} as layers`;
+    this._analysis = undefined;
+  }
+
+  private _renderAnalyze(i: number, l: LayerConfig): TemplateResult {
+    const a = this._analysis?.index === i ? this._analysis : undefined;
+    const cfg = l.analyze;
+    const tweaks = cfg?.parts ?? [];
+    const missing = a?.missing ?? [];
+    const tweakOf = (path: string[]) => tweaks.find((t) => JSON.stringify(t.path) === JSON.stringify(path));
+    const icons: Record<PartKind, string> = { background: "▭", icon: "◉", text: "T", toggle: "⏻", slider: "━", button: "▢", picture: "🖼" };
+    const failed = !cfg?.off && missing.length > 0;
+    return html`<details class="section analyze" ?open=${!!a || !!tweaks.length}>
+      <summary>🔍 Analyze card <span class="muted">tweak or split its parts</span></summary>
+      ${cfg?.off
+        ? html`<div class="an-note">Tweaks are off: the card shows as normal.
+            <button @click=${() => this._setTweaks(i, tweaks, false)}>Turn tweaks back on</button></div>`
+        : nothing}
+      ${failed
+        ? html`<div class="an-note warn">
+            <div>⚠ ${missing.length} tweak${missing.length > 1 ? "s" : ""} no longer match${missing.length > 1 ? "" : "es"} this card (Home Assistant may have changed it). The dashboard shows the card normally with the rest.</div>
+            <div class="row wrap">
+              <button title="Turn all tweaks off" @click=${() => this._setTweaks(i, tweaks, true)}>Show as normal</button>
+              <button title="Look for the parts again" @click=${() => this._analyze(i)}>Try again</button>
+              <button title="Forget the tweaks that no longer match" @click=${() => this._setTweaks(i, tweaks.filter((_, k) => !missing.includes(k)))}>Keep matching tweaks</button>
+              <button title="Make native layers from what the card shows now" @click=${() => {
+                this._analyze(i);
+                const parts = this._analysis?.parts ?? [];
+                if (parts.length) this._pullOut(i, parts.filter((p) => p.kind !== "background"));
+              }}>Pull out as layers</button>
+            </div>
+          </div>`
+        : nothing}
+      <div class="row wrap">
+        <button @click=${() => this._analyze(i)}>${a ? "↻ Analyze again" : "🔍 Analyze"}</button>
+        ${a?.parts.length
+          ? html`<button title="Turn every part into a layer of its own, in the same place; the card stays behind as the background" @click=${() => this._pullOut(i, a.parts.filter((p) => p.kind !== "background"))}>✂ Split whole card</button>`
+          : nothing}
+      </div>
+      ${a && !a.parts.length ? html`<div class="muted">No parts found. Some cards draw on a canvas or load slowly: try again in a moment.</div>` : nothing}
+      ${a?.parts.length
+        ? html`<div class="an-list" @pointerleave=${() => this._highlight(undefined)}>
+            ${a.parts.map((p) => {
+              const t = tweakOf(p.path) ?? ({} as Partial<PartTweak>);
+              const set = (patch: Partial<PartTweak>) => this._tweak(i, p, patch);
+              return html`<div class="an-part ${t.hide ? "hidden" : ""}" @pointerenter=${() => this._highlight(locate(this._childOf(i)!, p.path) ?? p.el)}>
+                <div class="an-head">
+                  <span class="an-kind" title=${p.kind}>${icons[p.kind]}</span>
+                  <span class="an-label" title=${p.path.join(" ⟩ ")}>${p.label}</span>
+                  <label class="check" title="Hide this part"><input type="checkbox" .checked=${!!t.hide} @change=${(e: Event) => set({ hide: (e.target as HTMLInputElement).checked || undefined })} /> Hide</label>
+                  ${p.kind !== "background" ? html`<button class="link" title="Make this a layer of its own, on the same entity" @click=${() => this._pullOut(i, [p])}>Pull out</button>` : nothing}
+                </div>
+                ${t.hide
+                  ? nothing
+                  : html`<div class="an-grid">
+                      ${this._colorField(p.kind === "background" ? "Fill" : "Colour", t.color, (v) => set({ color: v || undefined }))}
+                      <label>Size % <input type="number" min="10" max="500" .value=${String(t.scale ?? 100)} @change=${(e: Event) => set({ scale: Number((e.target as HTMLInputElement).value) === 100 ? undefined : Number((e.target as HTMLInputElement).value) || undefined })} /></label>
+                      <label>Opacity <input type="number" min="0" max="1" step="0.05" .value=${String(t.opacity ?? 1)} @change=${(e: Event) => set({ opacity: Number((e.target as HTMLInputElement).value) === 1 ? undefined : Number((e.target as HTMLInputElement).value) })} /></label>
+                      ${p.kind === "text" || p.kind === "icon"
+                        ? html`<label>${p.kind === "icon" ? "Icon size" : "Font size"} px <input type="number" min="4" max="300" .value=${t.size ? String(t.size) : ""} placeholder="as is" @change=${(e: Event) => set({ size: Number((e.target as HTMLInputElement).value) || undefined })} /></label>`
+                        : nothing}
+                      ${p.kind === "text"
+                        ? html`<label>Font <input type="text" .value=${t.font ?? ""} placeholder="as is" @change=${(e: Event) => set({ font: (e.target as HTMLInputElement).value.trim() || undefined })} /></label>`
+                        : nothing}
+                      <label>Nudge x <input type="number" .value=${String(t.dx ?? 0)} @change=${(e: Event) => set({ dx: Number((e.target as HTMLInputElement).value) || undefined })} /></label>
+                      <label>Nudge y <input type="number" .value=${String(t.dy ?? 0)} @change=${(e: Event) => set({ dy: Number((e.target as HTMLInputElement).value) || undefined })} /></label>
+                    </div>`}
+              </div>`;
+            })}
+          </div>`
+        : nothing}
+      ${tweaks.length && !a ? html`<div class="muted">${tweaks.length} part${tweaks.length > 1 ? "s" : ""} tweaked. Analyze to change them.</div>` : nothing}
+    </details>
+    ${this._hl ? html`<div class="an-hl" style="left:${this._hl.left}px;top:${this._hl.top}px;width:${this._hl.width}px;height:${this._hl.height}px"></div>` : nothing}`;
+  }
+
   private _renderCardTab(i: number, l: LayerConfig): TemplateResult {
-    return html`<div class="section">
+    if (this._analysis && this._analysis.index !== i) this._analysis = undefined;
+    if (this._analysis === undefined && l.analyze?.parts?.length && !l.analyze.off && this._missChecked !== i) {
+      // Check once whether saved tweaks still match, so a failure shows without pressing Analyze.
+      this._missChecked = i;
+      setTimeout(() => {
+        const miss = workspaceCard()?.tweaksMissing?.(i) ?? [];
+        if (miss.length && !this._analysis) this._analyze(i);
+      }, 800);
+    }
+    return html`${this._renderAnalyze(i, l)}<div class="section">
         <div class="card-type"><b>${l.card?.type}</b></div>
         ${cameraOf(l)
           ? html`<label class="check"><input type="checkbox" .checked=${!!l.live_in_editor}
@@ -7131,6 +7386,70 @@ export class LayerCardEditor extends LitElement {
     }
     .layer-row.multi {
       background: rgba(3, 169, 244, 0.12);
+    }
+    .an-note {
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: rgba(127, 127, 127, 0.12);
+      margin: 4px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .an-note.warn {
+      background: color-mix(in srgb, var(--warning-color, #ffa600) 18%, transparent);
+    }
+    .row.wrap {
+      flex-wrap: wrap;
+    }
+    .an-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 6px;
+    }
+    .an-part {
+      border: 1px solid rgba(127, 127, 127, 0.25);
+      border-radius: 6px;
+      padding: 4px 6px;
+    }
+    .an-part:hover {
+      border-color: #ff4081;
+    }
+    .an-part.hidden .an-label {
+      opacity: 0.5;
+      text-decoration: line-through;
+    }
+    .an-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .an-label {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .an-kind {
+      width: 18px;
+      text-align: center;
+      opacity: 0.7;
+    }
+    .an-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 8px;
+      margin-top: 4px;
+    }
+    .an-hl {
+      position: fixed;
+      pointer-events: none;
+      outline: 2px solid #ff4081;
+      background: rgba(255, 64, 129, 0.15);
+      z-index: 10;
+      border-radius: 3px;
     }
     .draft-offer {
       margin: 6px;

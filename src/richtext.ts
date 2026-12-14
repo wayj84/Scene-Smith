@@ -2,6 +2,7 @@
  * Rich text for text layers: a small, safe subset of HTML (bold, italic, underline, strike, fonts, sizes, colours,
  * per-line alignment) around {{ }} values. Plain text without tags keeps working as before.
  */
+import { offlineFont } from "./fontcache";
 
 const TAGS = new Set(["B", "STRONG", "I", "EM", "U", "S", "STRIKE", "BR", "DIV", "P", "SPAN", "FONT"]);
 const STYLES = new Set([
@@ -120,18 +121,23 @@ export function ensureFonts(names: Iterable<string>): void {
   // All the weights a font has, so thin and bold text use the real ones (not ones the browser fakes).
   // Google serves the ones of these a font has; if it refuses, the plain font loads instead.
   const tries = ["wght@100;200;300;400;500;600;700;800;900", ""];
-  const load = (fam: string, i: number): void => {
+  const load = (_name: string, fam: string, i: number): void => {
     const link = document.createElement("link");
     link.rel = "stylesheet";
     link.href = `https://fonts.googleapis.com/css2?family=${fam}${tries[i] ? ":" + tries[i] : ""}&display=swap`;
     if (i < tries.length - 1)
       link.onerror = () => {
         link.remove();
-        load(fam, i + 1);
+        load(_name, fam, i + 1);
       };
     document.head.appendChild(link);
   };
-  for (const f of want) load(encodeURIComponent(f).replace(/%20/g, "+"), 0);
+  for (const f of want) {
+    const fam = encodeURIComponent(f).replace(/%20/g, "+");
+    load(f, fam, 0);
+    // A copy kept in this browser shows the font without internet; it is saved or refreshed when online.
+    void offlineFont(f, tries.map((t) => `https://fonts.googleapis.com/css2?family=${fam}${t ? ":" + t : ""}&display=swap`));
+  }
 }
 
 /** Font names used in text: the layer's own font plus any in the rich text. */

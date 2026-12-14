@@ -18,8 +18,26 @@
     getCardSize() { return 1; }
   }
   customElements.define("stub-card", StubCard);
+  // A tile-like card with a shadow root, for Analyze card. variant 2 renames its parts, as an HA update might.
+  class FakeTile extends HTMLElement {
+    setConfig(c) {
+      this.config = c;
+      const v2 = c.variant === 2;
+      const root = this.shadowRoot ?? this.attachShadow({ mode: "open" });
+      root.innerHTML = `<style>ha-card{display:flex;align-items:center;gap:8px;padding:8px;background:#333;color:#fff;border-radius:12px;height:100%;box-sizing:border-box}
+        ha-state-icon{display:inline-block;width:24px;height:24px;background:orange;border-radius:50%}
+        ha-switch{display:inline-block;width:36px;height:20px;background:#0a0;border-radius:10px}
+        .info{display:flex;flex-direction:column;flex:1}</style>
+        <ha-card><div class="${v2 ? "glyph" : "icon"}"><ha-state-icon icon="mdi:lamp"></ha-state-icon></div>
+        <div class="${v2 ? "details" : "info"}"><span class="${v2 ? "title" : "primary"}">Lamp</span><span class="${v2 ? "sub" : "secondary"}">On</span></div>
+        <ha-switch></ha-switch></ha-card>`;
+    }
+    set hass(h) { this._hass = h; }
+    getCardSize() { return 1; }
+  }
+  customElements.define("fake-tile", FakeTile);
   window.loadCardHelpers = async () => ({
-    createCardElement(c) { const el = document.createElement("stub-card"); el.setConfig(c); return el; },
+    createCardElement(c) { const el = document.createElement(c.type === "tile" ? "fake-tile" : "stub-card"); el.setConfig(c); return el; },
   });
   window.makeHass = (states) => ({
     states,

@@ -8,8 +8,8 @@
 A Home Assistant dashboard card that stacks other cards on top of each other as layers. Each layer has its own position, size, rotation, opacity, background, drop shadow and blur, and every setting can change with conditions.
 
 <p align="center">
-  <img src="docs/images/music-1.jpg" alt="A now-playing dashboard: album art hangs on the wall of a living-room photo, with volume and transport controls placed on the speaker and amplifier" width="49%">
-  <img src="docs/images/camera.jpg" alt="A wall-tablet dashboard over a live security camera: clock, weather forecast, thermostat and toggles floating on the video" width="49%">
+  <img src="https://raw.githubusercontent.com/wayj84/layer-card/main/docs/images/music-1.jpg" alt="A now-playing dashboard: album art hangs on the wall of a living-room photo, with volume and transport controls placed on the speaker and amplifier" width="49%">
+  <img src="https://raw.githubusercontent.com/wayj84/layer-card/main/docs/images/camera.jpg" alt="A wall-tablet dashboard over a live security camera: clock, weather forecast, thermostat and toggles floating on the video" width="49%">
 </p>
 
 **Highlights**
@@ -45,7 +45,7 @@ Add the card from the card picker (search for **Layer Card**). Home Assistant's 
 look on the dashboard, with the canvas outlined, and a single **Edit** button. **Edit** opens the workspace, a
 Photoshop-style editor that fills the window:
 
-![The full-window editor: a living-room photo with glass status pills placed on the fan, TV, wall light and door, a control panel on the floor, and the layers panel and settings on the right](docs/images/editor.jpg)
+![The full-window editor: a living-room photo with glass status pills placed on the fan, TV, wall light and door, a control panel on the floor, and the layers panel and settings on the right](https://raw.githubusercontent.com/wayj84/layer-card/main/docs/images/editor.jpg)
 
 - **Tools bar (left):** Move (V), Hand (H) and Zoom (Z, Alt zooms out). Hold Space to pan with any tool.
 - **Options bar (top):** undo and redo, zoom out and in, Fit (Ctrl+0) and 100% (Ctrl+1). Ctrl+wheel zooms around the pointer; the wheel scrolls.
@@ -76,7 +76,7 @@ Photoshop-style editor that fills the window:
 a perimeter annunciator, a presence radar and a power console. Needles follow your sensors, nixie tubes glow with
 your numbers, lamps light, switches flip and the alarm's arm switch has a red cover to lift first.
 
-<img src="docs/images/coldwar-climate.jpg" width="49%"> <img src="docs/images/coldwar-radar.jpg" width="49%">
+<img src="https://raw.githubusercontent.com/wayj84/layer-card/main/docs/images/coldwar-climate.jpg" width="49%"> <img src="https://raw.githubusercontent.com/wayj84/layer-card/main/docs/images/coldwar-radar.jpg" width="49%">
 
 **Design files:** **⤓ Export design** in the Card tab saves the whole card in one file, with the pictures and videos you uploaded to Home Assistant packed inside. **⤒ Import design** opens one on any Home Assistant: it asks which entities to use and uploads the pictures again. A plain Layer Card YAML-as-JSON config opens too.
 
