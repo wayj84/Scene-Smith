@@ -4,7 +4,8 @@ All notable changes to Layer Card. Versions follow [semantic versioning](https:/
 
 ## 1.9.3
 
-- Fixed: once a folder was selected, its box covered everything in it, so clicking a layer on the canvas picked the whole folder again. A click now picks the layer under the pointer; dragging the folder's box still moves and scales everything in it.
+- **Clicking on the canvas follows the Layers list**: a layer whose folders are open (▾) is picked by itself; a layer inside a closed folder (▸) picks that folder, the outermost closed one when folders are nested, so a drag moves the whole folder. Alt+click still cycles through everything under the pointer, and double-click goes inside a folder.
+- Fixed: once a folder was selected, its box covered everything in it, so clicking a layer on the canvas picked the whole folder again even when it was open.
 - Picture layers show nothing when their picture doesn't resolve: no 🖼 placeholder for an empty address, nothing for an entity value like "unknown" or "unavailable", and no broken-picture icon when the address fails to load. The picture appears as soon as it does.
 
 ## 1.9.2
