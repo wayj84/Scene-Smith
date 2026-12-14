@@ -1,5 +1,5 @@
 import { LitElement, css, html, nothing } from "lit";
-import { angleFrom, fromPx, originShift, snapRect, unitOf, type Rect } from "./geometry";
+import { angleFrom, fromPx, gapSnap, originShift, snapRect, unitOf, type GapMark, type Rect } from "./geometry";
 import { originOf, originValue } from "./style";
 import { descendants } from "./layout";
 import type { LayerConfig, LayerSettings, ResolvedSettings } from "./types";
@@ -29,6 +29,10 @@ interface DragState {
   factor?: number;
   /** Rotating: the pointer's angle around the anchor when the drag started. */
   angle0?: number;
+  /** Alt was held when the drag started: a click picks the next layer down, a drag moves a copy. */
+  alt?: boolean;
+  /** What was selected before this click, for Alt+click cycling. */
+  prev?: number;
 }
 
 /**
@@ -53,6 +57,7 @@ export class LayerCardOverlay extends LitElement {
     _removing: { state: true },
     _readout: { state: true },
     _guides: { state: true },
+    _marks: { state: true },
   };
 
   layers: OverlayLayer[] = [];
@@ -76,6 +81,8 @@ export class LayerCardOverlay extends LitElement {
   private _op?: { id: number; move: (e: PointerEvent) => void; end: () => void };
   private _readout?: { left: number; top: number; text: string };
   private _guides: { x: number[]; y: number[] } = { x: [], y: [] };
+  /** Distances to the nearest layers while dragging; eq marks an even gap. */
+  private _marks: (GapMark & { eq?: boolean })[] = [];
   private _drag?: DragState;
 
   private _emit(type: string, detail: unknown) {
@@ -154,13 +161,12 @@ export class LayerCardOverlay extends LitElement {
       }
       return;
     }
-    if (mode === "move" && e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
-      // Alt+click picks the next layer down under the pointer, round and round.
+    const alt = mode === "move" && e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey;
+    const prev = this.selected;
+    if (alt && this.multi.length < 2) {
+      // Alt on a stack of layers: a drag copies the selected one if it is under the pointer.
       const here = this._under(e.clientX, e.clientY);
-      if (here.length > 1) {
-        const k = here.indexOf(this.selected);
-        index = here[k < 0 ? 0 : (k + 1) % here.length];
-      }
+      if (here.includes(this.selected)) index = this.selected;
     }
     if (mode === "move" && (e.shiftKey || e.ctrlKey || e.metaKey)) {
       // Shift or Ctrl click adds or removes a layer from the selection.
@@ -188,7 +194,7 @@ export class LayerCardOverlay extends LitElement {
             .filter((i) => i !== index && this.layers[i] && !this._locked(i) && this.rects[i]?.width)
             .map((i) => ({ index: i, rect: { ...this.rects[i] }, layer: { ...this.layers[i] } }))
         : [];
-    this._drag = { index, mode, startX: e.clientX, startY: e.clientY, rect: { ...this.rects[index] }, layer: { ...layer }, pointerId: e.pointerId, others };
+    this._drag = { index, mode, startX: e.clientX, startY: e.clientY, rect: { ...this.rects[index] }, layer: { ...layer }, pointerId: e.pointerId, others, alt, prev };
     if (mode === "rotate") {
       const [cx, cy] = this._anchorOnScreen(index);
       this._drag.angle0 = angleFrom(cx, cy, e.clientX, e.clientY);
@@ -355,10 +361,15 @@ export class LayerCardOverlay extends LitElement {
           ys.push(o.top, o.top + o.height / 2, o.top + o.height);
         });
         const sn = snapRect({ left, top, width: r.width, height: r.height }, xs, ys, 6 / s);
-        left = sn.left;
-        top = sn.top;
+        // Then even spacing: halfway between neighbours, or the same gap as other layers in the row.
+        const boxes = this.rects.filter((o, i) => !moving.has(i) && o.width && !this.layers[i]?.folder && !this.layers[i]?.hidden);
+        const gs = gapSnap({ left: sn.left, top: sn.top, width: r.width, height: r.height }, boxes, 6 / s, !!sn.guidesX.length, !!sn.guidesY.length);
+        left = gs.left;
+        top = gs.top;
         this._guides = { x: sn.guidesX, y: sn.guidesY };
+        this._marks = gs.marks.map((m) => ({ ...m, eq: (m.x1 === m.x2 ? gs.equalY : gs.equalX) !== undefined && Math.abs(Number(m.text) - Number(m.x1 === m.x2 ? gs.equalY : gs.equalX)) < 1 }));
       } else this._guides = { x: [], y: [] };
+      if (noSnap || this.grid > 0) this._marks = [];
       // A folder has no place of its own: its contents move.
       if (!l.folder) {
         patch.x = fromPx(left, W, l.x);
@@ -491,8 +502,29 @@ export class LayerCardOverlay extends LitElement {
     clearTimeout(this._press);
     this._drag = undefined;
     this._guides = { x: [], y: [] };
+    this._marks = [];
     this._readout = undefined;
-    this._emit("lc-patch", { index: d.index, patch: {}, commit: true, more: d.others.map((o) => ({ index: o.index, patch: {} })) });
+    if (d.alt && !d.moved) {
+      // Alt+click: the next layer down under the pointer, round and round.
+      const here = this._under(e.clientX, e.clientY);
+      if (here.length > 1) {
+        const k = here.indexOf(d.prev ?? -1);
+        this._setMulti([]);
+        this._select(here[k < 0 ? 0 : (k + 1) % here.length]);
+      }
+      return;
+    }
+    // Alt+drag leaves the originals where they were and drops a copy here.
+    const dup = d.alt && d.moved && d.mode === "move"
+      ? {
+          select: d.layer.folder ? [d.index] : [d.index, ...d.others.map((o) => o.index)],
+          back: [...(d.layer.folder ? [] : [{ index: d.index, layer: d.layer }]), ...d.others.map((o) => ({ index: o.index, layer: o.layer }))].map((o) => ({
+            index: o.index,
+            patch: this._strip(o.index, { x: o.layer.x, y: o.layer.y }),
+          })),
+        }
+      : undefined;
+    this._emit("lc-patch", { index: d.index, patch: {}, commit: true, more: d.others.map((o) => ({ index: o.index, patch: {} })), dup });
   };
 
   /** Drops settings that follow an entity from a patch. */
@@ -1066,6 +1098,11 @@ export class LayerCardOverlay extends LitElement {
         : nothing}
       ${this._guides.x.map((x) => html`<div class="guide v" style="left:${x}px"></div>`)}
       ${this._guides.y.map((y) => html`<div class="guide h" style="top:${y}px"></div>`)}
+      ${this._marks.map((m) => {
+        const v = m.x1 === m.x2;
+        return html`<div class="gap ${v ? "v" : "h"} ${m.eq ? "eq" : ""}" style=${v ? `left:${m.x1}px;top:${m.y1}px;height:${m.y2 - m.y1}px` : `left:${m.x1}px;top:${m.y1}px;width:${m.x2 - m.x1}px`}
+          ><span>${m.text}</span></div>`;
+      })}
     </div>`;
   }
 
@@ -1504,6 +1541,27 @@ export class LayerCardOverlay extends LitElement {
     }
     .guide.v { top: 0; bottom: 0; width: calc(1px * var(--inv, 1)); }
     .guide.h { left: 0; right: 0; height: calc(1px * var(--inv, 1)); }
+    .gap {
+      position: absolute;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      --c: #ff4081;
+    }
+    .gap.eq { --c: #00b0ff; }
+    .gap.h { height: 0; border-top: calc(1px * var(--inv, 1)) dashed var(--c); }
+    .gap.v { width: 0; border-left: calc(1px * var(--inv, 1)) dashed var(--c); }
+    .gap span {
+      background: var(--c);
+      color: #fff;
+      font: 600 10px/1 system-ui, sans-serif;
+      padding: 2px 4px;
+      border-radius: 3px;
+      white-space: nowrap;
+      position: absolute;
+      transform: scale(var(--inv, 1));
+    }
   `;
 }
 

@@ -53,6 +53,8 @@ export interface PatchDetail {
   commit: boolean;
   /** More layers changed by the same action, such as the rest of a multi-selection being dragged. */
   more?: { index: number; patch: Partial<LayerSettings> }[];
+  /** Alt+drag: copy these layers where they were dropped and put the originals back (`back`). */
+  dup?: { select: number[]; back: { index: number; patch: Partial<LayerSettings> }[] };
 }
 
 export function bus(): EditBus {

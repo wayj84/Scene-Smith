@@ -25,7 +25,7 @@ import { templateEntities, templateTimed } from "./template";
 import { cameraOf } from "./camera";
 import { luminance, parseColor, pictureLuminance } from "./color";
 import type { Rect } from "./geometry";
-import { computeLayer, localKey, originOf } from "./style";
+import { computeLayer, localKey, originOf, recolorFilter } from "./style";
 import type { ActionConfig, Hass, LayerCardConfig, LayerConfig, LovelaceCard } from "./types";
 import { toAspectRatio, toCssLength } from "./units";
 
@@ -46,7 +46,7 @@ function textStyle(t: NonNullable<LayerConfig["text"]>): string {
   ].filter(Boolean).join(";");
 }
 
-export const CARD_VERSION = "1.7.0";
+export const CARD_VERSION = "1.8.0";
 
 interface CardHelpers {
   createCardElement(config: unknown): LovelaceCard;
@@ -121,6 +121,11 @@ function biggestPicture(root: Element): string | undefined {
 /** Whether a folder has its own rotation, slant or perspective. */
 function folderTransformed(s: { rotation?: unknown; skew_x?: unknown; skew_y?: unknown; warp?: unknown[] }): boolean {
   return !!(Number(s.rotation) || Number(s.skew_x) || Number(s.skew_y) || (Array.isArray(s.warp) && s.warp.some((n) => Number(n))));
+}
+
+/** A CSS mask that is the picture's own shape, placed like the picture. */
+function maskOf(url: string, position: string | undefined, size: string): string {
+  return `url("${url.replace(/"/g, "%22")}") ${position ?? "center"} / ${size} no-repeat`;
 }
 
 export class LayerCard extends LitElement {
@@ -1931,8 +1936,13 @@ export class LayerCard extends LitElement {
     else if (l.picture) {
       const pc = l.picture;
       const fit = pc.fit === "cover" ? "cover" : pc.fit === "stretch" ? "fill" : "contain";
+      const rc = recolorFilter(pc);
+      const tint = pc.tint ? (pc.tint === "theme" ? "var(--primary-color, #03a9f4)" : pc.tint) : "";
+      const mfit = fit === "fill" ? "100% 100%" : fit;
       content = v.picture
-        ? html`<img class="picture" src=${v.picture} alt=${l.name ?? ""} draggable="false" style="object-fit:${fit};object-position:${pc.position ?? "center"}" />`
+        ? html`<img class="picture" src=${v.picture} alt=${l.name ?? ""} draggable="false" style="object-fit:${fit};object-position:${pc.position ?? "center"}${rc ? `;filter:${rc}` : ""}" />${tint
+            ? html`<div class="picture tint" style=${`background:${tint};opacity:${Math.max(0, Math.min(1, pc.tint_amount ?? 1))};-webkit-mask:${maskOf(v.picture, pc.position, mfit)};mask:${maskOf(v.picture, pc.position, mfit)}`}></div>`
+            : nothing}`
         : html`<div class="picture empty">🖼</div>`;
     }
     else if (l.control) {
@@ -2439,6 +2449,14 @@ export class LayerCard extends LitElement {
     .layer.auto-height > .clip > .picture {
       position: relative;
       height: auto;
+    }
+    .layer > .picture.tint,
+    .layer > .clip > .picture.tint {
+      position: absolute;
+      inset: 0;
+      height: 100%;
+      mix-blend-mode: color;
+      pointer-events: none;
     }
     .picture.empty {
       display: flex;

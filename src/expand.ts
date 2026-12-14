@@ -221,6 +221,14 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
           <button data-a="deselect">Deselect <span class="k">Esc</span></button>
           <hr><button data-a="repeat">Repeat for each entity…</button>
           <button data-a="swap">Swap entities (another room)…</button>
+          <button data-a="missing">Fix missing entities…</button>
+          <hr><button data-a="group">Put in a folder <span class="k">Ctrl G</span></button>
+          <button data-a="ungroup">Take out of folder <span class="k">Ctrl Shift G</span></button>
+          <button data-a="forward">Bring forward <span class="k">Ctrl ]</span></button>
+          <button data-a="backward">Send backward <span class="k">Ctrl [</span></button>
+          <hr><button data-a="copy-style">Copy layer style</button>
+          <button data-a="paste-style">Paste layer style</button>
+          <hr><button data-a="history">History…</button>
         </div></div>
         <div class="m" data-menu="view"><button>View</button><div class="menu">
           <button data-a="view-page">This card's view settings…</button>

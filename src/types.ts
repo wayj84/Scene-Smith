@@ -309,6 +309,14 @@ export interface PictureConfig {
   position?: string;
   /** Fades the picture in with an entity: a light's brightness, or fully on when the entity is on. */
   fade_with?: string;
+  /** Recolour: hue turn in degrees, saturation and lightness in % (-100 to 100). */
+  hue?: number;
+  saturation?: number;
+  lightness?: number;
+  /** Paints the picture in one colour, keeping its light and dark ("theme" = the dashboard's main colour). */
+  tint?: string;
+  /** How strongly the tint shows, 0 to 1 (default 1). */
+  tint_amount?: number;
 }
 
 /** A video: file, link, Home Assistant media, YouTube, a camera, or a WebRTC / go2rtc page. */

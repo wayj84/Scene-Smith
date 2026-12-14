@@ -2,6 +2,29 @@
 
 All notable changes to Layer Card. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.8.0
+
+- **Photoshop-style layer effects**, in the same effects panel as before:
+  - **Bevel & Emboss styles**: Outer bevel, Inner bevel, Emboss, Pillow emboss and Stroke emboss. Technique Smooth, Chisel hard or Chisel soft; Depth; Direction up or down; Size; Soften; Angle and Altitude; Gloss contour; Highlight and Shadow each with their own blend mode, colour and opacity; optional Texture. Older bevels keep working and turn into the new kind once you pick a style.
+  - **Global light**: shadows, bevels and satin can share one light angle for the whole card. Change it on any of them and they all follow.
+  - **Drop and inner shadows** by Angle and Distance (instead of x/y), with Spread or Choke, Size, Contour and Noise.
+  - **Outer and inner glows** with a colour or gradient fill, Softer or Precise technique, Spread or Choke, Range, Noise and Contour; inner glow from the Edge or the Center.
+  - **Stroke** position (outside, inside, centre) and gradient fill. **Gradient overlay** styles Reflected and Diamond, Reverse and Scale.
+  - New **Satin** and **Pattern overlay** effects.
+  - **Contours**: eleven presets (linear, cone, gaussian, half round, ring, sawtooth, coves…) with a small curve preview.
+  - **Make default / Reset to default** per effect type, saved in your Preferences.
+- **Text Fit** (was "Shrink to fit the box"): grows or shrinks the font size, line spacing and letter spacing together to fill the box. **Wrap** on lets the lines re-flow; off keeps your lines and only scales. Optional smallest and largest size. Older "shrink" settings keep shrinking only.
+- **Trim see-through edges on import**: pictures with transparent edges are cropped to their content as they are dragged in, pasted, uploaded or cut out with Remove background. Turn it off in Config › Preferences.
+- **Alt+drag copies**: hold Alt and drag a layer (or a selection) to drop a copy and leave the original in place. Alt+click still picks the layer underneath, now on release.
+- **Smart guides**: while dragging, distances to the nearest layers show on the canvas, and a layer snaps to an even gap between its neighbours or to a gap already used in the row or column (blue when the gaps match).
+- **Shortcuts**: Ctrl+G puts the selection in a folder, Ctrl+Shift+G takes it out; Ctrl+] / Ctrl+[ move a layer up or down, add Shift to go to the top or bottom. Also in the Edit menu.
+- **Find layers**: a search box above the Layers list finds layers by name, kind, entity (id or friendly name) or any setting. Enter selects every match.
+- **Missing entities**: a ⚠ on a layer whose entity Home Assistant no longer has (renamed or removed). Click it, or Edit › Fix missing entities…, to pick replacements; missing ones are listed first. Swapping for the whole card now also changes card-level settings like scenes.
+- **History**: Edit › History… lists every step by name (Move Lamp, Add Folder 1, Lamp: opacity…). Click one to go back to it, or forward again.
+- **Draft recovery**: changes are kept in the browser as you work. If the tab closes or crashes before you save, the next time you edit the card it offers to **Restore** them.
+- **Copy and paste layer style** from the right-click menu or Edit menu, now remembered across cards in this browser.
+- **Picture recolour**: Hue, Saturation and Lightness on picture layers, plus a Tint colour with strength, or **Match theme colour** to follow your dashboard theme.
+
 ## 1.7.0
 
 - **Editing on an iPad**. On a touch screen wider than a phone the workspace keeps its desktop layout with finger-sized targets: taller menu bar and buttons, bigger menu items, 44 px layer rows with larger eye, lock and clip buttons, bigger resize and rotate handles, a bigger anchor grid, and a wider side-panel edge to drag. Fields use 16 px text so Safari no longer zooms the page when you tap one.

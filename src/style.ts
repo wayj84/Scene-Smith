@@ -310,6 +310,18 @@ export function backgroundOf(s: { background?: unknown; background_gradient?: La
   return { url, fit: `${size} ${img.fit === "tile" ? "repeat" : "no-repeat"}`, position: img.position || "center", under, opacity: op };
 }
 
+/** CSS filter for a picture's recolour settings (hue, saturation, lightness), or "" when there are none. */
+export function recolorFilter(p: { hue?: number; saturation?: number; lightness?: number }): string {
+  const out: string[] = [];
+  const h = Number(p.hue) || 0;
+  const s = Number(p.saturation) || 0;
+  const l = Number(p.lightness) || 0;
+  if (h) out.push(`hue-rotate(${h}deg)`);
+  if (s) out.push(`saturate(${Math.max(0, 100 + s)}%)`);
+  if (l) out.push(`brightness(${Math.max(0, 100 + l)}%)`);
+  return out.join(" ");
+}
+
 const ADJUST: Record<string, (n: number) => string> = {
   hue: (n) => `hue-rotate(${n}deg)`,
   saturation: (n) => `saturate(${n}%)`,
