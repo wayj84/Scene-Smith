@@ -9,6 +9,7 @@
     "coldwar-lighting.json",
     "coldwar-security.json",
     "coldwar-radar.json",
-    "coldwar-power.json"
+    "coldwar-power.json",
+    "cassette-player.json"
   ]
 }
