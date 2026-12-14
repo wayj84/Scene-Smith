@@ -1232,8 +1232,8 @@ export class LayerCardEditor extends LitElement {
   private _actionWhere(label: string, a: ActionConfig | undefined, set: (v: ActionConfig | undefined) => void): TemplateResult {
     const local = a?.action === "layer-card";
     return html`<div class="seg-row" role="radiogroup" aria-label=${`${label}: what it does`}>
-      <button class=${local ? "" : "on"} role="radio" aria-checked=${local ? "false" : "true"} @click=${() => local && set(undefined)}>Home Assistant action</button>
-      <button class=${local ? "on" : ""} role="radio" aria-checked=${local ? "true" : "false"} @click=${() => !local && set({ action: "layer-card" })}>In this card</button>
+      <button class=${local ? "" : "on"} role="radio" aria-checked=${local ? "false" : "true"} title="Control a device or open something in Home Assistant" @click=${() => local && set(undefined)}>Control a device</button>
+      <button class=${local ? "on" : ""} role="radio" aria-checked=${local ? "true" : "false"} title="Show, hide or toggle layers of this card, or scroll it (popups)" @click=${() => !local && set({ action: "layer-card" })}>Show or hide layers</button>
     </div>`;
   }
 
@@ -5126,6 +5126,34 @@ export class LayerCardEditor extends LitElement {
       ${this._yaml(a.data ?? {}, (v) => set({ data: v && typeof v === "object" && Object.keys(v as object).length ? (v as Record<string, unknown>) : undefined }))}`;
   }
 
+  private _actionHasTarget(a: ActionConfig): boolean {
+    const t = a.target as Record<string, unknown> | undefined;
+    const d = a.data as Record<string, unknown> | undefined;
+    return !!((t && Object.values(t).some((v) => (Array.isArray(v) ? v.length : v))) || d?.entity_id);
+  }
+
+  /** One-tap choices for what a button on this kind of entity usually does. */
+  private _quickActions(ent: string, label: string, a: ActionConfig | undefined, set: (v: ActionConfig | undefined) => void): TemplateResult | typeof nothing {
+    if (!ent || a?.action === "layer-card") return nothing;
+    const dom = ent.split(".")[0];
+    const run = (svc: string): ActionConfig => ({ action: "perform-action", perform_action: svc });
+    const opts: [string, ActionConfig][] = [];
+    if (dom === "media_player")
+      opts.push(["⏯ Play/Pause", run("media_player.media_play_pause")], ["⏭ Next", run("media_player.media_next_track")], ["⏮ Previous", run("media_player.media_previous_track")],
+        ["🔊 Volume up", run("media_player.volume_up")], ["🔉 Volume down", run("media_player.volume_down")], ["⏻ On/Off", { action: "toggle" }]);
+    else if (dom === "cover") opts.push(["↕ Open/Close", run("cover.toggle")], ["■ Stop", run("cover.stop_cover")]);
+    else if (dom === "scene" || dom === "script") opts.push(["▶ Run", run(`${dom}.turn_on`)]);
+    else if (dom === "button" || dom === "input_button") opts.push(["● Press", run(`${dom}.press`)]);
+    else if (dom === "lock") opts.push(["🔒 Lock", run("lock.lock")], ["🔓 Unlock", run("lock.unlock")]);
+    else if (["light", "switch", "fan", "input_boolean", "automation", "siren", "humidifier", "climate", "vacuum"].includes(dom)) opts.push(["⏻ Toggle", { action: "toggle" }]);
+    opts.push(["ⓘ More info", { action: "more-info" }]);
+    const same = (x: ActionConfig) => a?.action === x.action && (a?.perform_action ?? "") === (x.perform_action ?? "") && (!a || !this._actionHasTarget(a));
+    return html`<div class="quick-acts" role="group" aria-label=${`${label}: common choices`}>
+      ${opts.map(([t, x]) => html`<button class="chip-btn ${same(x) ? "on" : ""}" @click=${() => set(x)}>${t}</button>`)}
+      ${a && a.action !== "none" ? html`<button class="chip-btn" title="This tap does nothing special" @click=${() => set(undefined)}>✕ None</button>` : nothing}
+    </div>`;
+  }
+
   /** Tap, hold and double tap actions for any layer, so shapes, text and pictures can act as buttons. */
   private _renderActions(i: number, l: LayerConfig, open = false): TemplateResult {
     const kinds = [["tap_action", "Tap"], ["hold_action", "Hold"], ["double_tap_action", "Double tap"]] as const;
@@ -5137,22 +5165,26 @@ export class LayerCardEditor extends LitElement {
     const ent = l.entity ?? (l.card as { entity?: string } | undefined)?.entity ?? "";
     return html`<details class="section" ?open=${any || open}>
       <summary>Tap actions ${any ? html`<span class="badge">on</span>` : nothing}</summary>
-      <div class="muted">Make this layer a button. When set, these take over from the card's own taps.</div>
-      ${this._entityField("Entity", ent, (id) => this._patchLayer(i, { entity: id || undefined }), undefined, "e.g. light.kitchen")}
+      <div class="muted">Make this layer a button: pick what it controls, then what a tap does. These take over from the card's own taps.</div>
+      ${this._entityField("Controls", ent, (id) => this._patchLayer(i, { entity: id || undefined }), undefined, "e.g. light.kitchen")}
       ${kinds.map(([k, label]) => {
         const a = l[k];
         const setWhole = (v: ActionConfig | undefined) => this._patchLayer(i, { [k]: v });
         const where = this._actionWhere(label, a, setWhole);
         if (a?.action === "layer-card") return html`<div class="action-row">${where}${this._localActionEditor(a, setWhole)}</div>`;
+        const quick = this._quickActions(ent, label, a, setWhole);
+        const aimNote = ent && (a?.action === "perform-action" || a?.action === "call-service") && !this._actionHasTarget(a)
+          ? html`<div class="muted aim-note">Works on <b>${String(this._hass?.states?.[ent]?.attributes?.friendly_name ?? ent)}</b> (the entity above). Add a target only to control something else.</div>`
+          : nothing;
         if (haSelectorReady() && this._hass)
-          return html`<div class="action-row">${where}${this._haAction(label, a, setWhole)}</div>`;
+          return html`<div class="action-row">${where}${quick}${this._haAction(label, a, setWhole)}${aimNote}</div>`;
         const set = (patch: Partial<ActionConfig> | undefined) => {
           if (!patch) return this._patchLayer(i, { [k]: undefined });
           const next: Record<string, unknown> = { ...(a ?? { action: "none" }), ...patch };
           for (const key of Object.keys(next)) if (next[key] === undefined || next[key] === "") delete next[key];
           this._patchLayer(i, { [k]: next as unknown as ActionConfig });
         };
-        return html`<div class="action-row">${where}
+        return html`<div class="action-row">${where}${quick}
           <label>${label}
             <select @change=${(e: Event) => {
               const v = (e.target as HTMLSelectElement).value as ActionConfig["action"];
@@ -5169,6 +5201,7 @@ export class LayerCardEditor extends LitElement {
                 @change=${(e: Event) => set({ url_path: (e.target as HTMLInputElement).value.trim() })} /></label>`
             : nothing}
           ${a?.action === "perform-action" || a?.action === "call-service" ? this._actionPicker(a, set, ent || undefined) : nothing}
+          ${aimNote}
         </div>`;
       })}
     </details>`;
@@ -5212,7 +5245,7 @@ export class LayerCardEditor extends LitElement {
       ${def
         ? html`<label>Name <input type="text" .value=${def.name ?? ""} @change=${(e: Event) => setList(sc.map((x) => (x.id === def.id ? { ...x, name: (e.target as HTMLInputElement).value || undefined } : x)))} /></label>
             <div class="vsub">Shows by itself when</div>
-            <div class="muted">Leave empty to show it only from a tap: give a layer the action “In this card › Switch scene”.</div>
+            <div class="muted">Leave empty to show it only from a tap: give a layer the action “Show or hide layers › Switch scene”.</div>
             ${this._conditionsEditor(def.when ?? [], (v) => setList(sc.map((x) => (x.id === def.id ? clean({ ...x, when: v.length ? v : undefined }) : x))))}
             <div class="actions">
               <button @click=${() => {
@@ -7386,6 +7419,30 @@ export class LayerCardEditor extends LitElement {
     }
     .layer-row.multi {
       background: rgba(3, 169, 244, 0.12);
+    }
+    .quick-acts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin: 4px 0 6px;
+    }
+    .chip-btn {
+      border: 1px solid rgba(127, 127, 127, 0.4);
+      background: none;
+      color: inherit;
+      border-radius: 14px;
+      padding: 3px 9px;
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .chip-btn.on {
+      background: var(--primary-color, #03a9f4);
+      border-color: var(--primary-color, #03a9f4);
+      color: #fff;
+    }
+    .aim-note {
+      margin-top: 4px;
     }
     .an-note {
       padding: 6px 8px;
