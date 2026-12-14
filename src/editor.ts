@@ -29,7 +29,7 @@ import { fetchPicture, isLocal, localPath, mayHoldPicture, nameFrom, pictureSize
 import { aiEntities, aiPrompt, aiTaskEntities, cleanAiDesign, runAiTask } from "./ai";
 import { areaOf, assetFile, fetchLocal, designConfig, designFileName, entitiesIn, exportDesign, parseDesign, renameIds, replaceEntities, slotsFor, suggestEntities, type DesignFile } from "./design";
 import { BUILTIN_TEMPLATES, mergeTemplates, remoteTemplates, templatePacks } from "./templates";
-import { BLENDABLE, BLEND_MODES, OUTER_FX, EFFECTS, layerEffects, newEffect, overlayGradient, param, type Effect, type EffectType, type ParamDef } from "./effects";
+import { BLENDABLE, BLEND_MODES, CONTOURS, DEFAULT_LIGHT, OUTER_FX, EFFECTS, LIT, flag, layerEffects, newEffect, overlayGradient, param, upgradeEffect, type Effect, type EffectType, type ParamDef } from "./effects";
 
 const fire = (el: HTMLElement, type: string, detail: unknown) =>
   el.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
@@ -4036,7 +4036,21 @@ export class LayerCardEditor extends LitElement {
   private _renderEffects(i: number, l: LayerConfig): TemplateResult {
     const fx = layerEffects(l);
     const set = (list: Effect[]) => this._setEffects(i, list);
-    const update = (j: number, patch: Partial<Effect>) => set(fx.map((e, k) => (k === j ? ({ ...e, ...patch } as Effect) : e)));
+    // Older shadows (x / y) and bevels become today's kind when they are changed; they look the same.
+    const update = (j: number, patch: Partial<Effect>) =>
+      set(fx.map((e, k) => {
+        if (k !== j) return e;
+        let base = upgradeEffect(e);
+        if (base.type === "bevel_emboss" && !base.style && patch.style) {
+          const fresh = newEffect("bevel_emboss");
+          base = { ...fresh, size: base.size ?? fresh.size, highlight: base.highlight ?? fresh.highlight, highlight_opacity: base.opacity ?? fresh.highlight_opacity, global_light: false,
+            angle: (360 - Number(base.angle ?? 225)) % 360, altitude: base.altitude ?? fresh.altitude, enabled: base.enabled };
+        }
+        const out = { ...base, ...patch } as Effect;
+        for (const key of Object.keys(out)) if (out[key] === undefined) delete out[key];
+        return out;
+      }));
+    const light = { ...DEFAULT_LIGHT, ...(this._config?.light ?? {}) };
     const types = Object.keys(EFFECTS) as EffectType[];
     return html`<div class="section">
       <div class="fx-head">
@@ -4050,7 +4064,7 @@ export class LayerCardEditor extends LitElement {
               (t) => html`<button @click=${() => {
                 this._fxMenu = false;
                 this._fxOpen = `${i}:${fx.length}`;
-                set([...fx, newEffect(t)]);
+                set([...fx, { ...newEffect(t), ...((prefs().fx_defaults?.[t] as Partial<Effect> | undefined) ?? {}), type: t }]);
               }}>${EFFECTS[t].label}</button>`,
             )}
           </div>`
@@ -4088,13 +4102,41 @@ export class LayerCardEditor extends LitElement {
                 ${e.type === "dominant_color"
                   ? html`<div class="muted">Fills the layer with the strongest colour of the picture it shows (album art, a picture, a camera still), like a music player tinted by the album cover. It follows the picture as it changes.</div>`
                   : nothing}
-                ${def.params.map((p) => this._fxParam(e, p, (v) => update(j, { [p.key]: v })))}
+                ${(() => {
+                  const shown = upgradeEffect(e);
+                  const glob = !!e.global_light && LIT.has(e.type);
+                  return def.params
+                    .filter((p) => !p.show || p.show(shown))
+                    .map((p) => {
+                      if (p.light && glob) {
+                        // Follows the card's global light: changing it here changes it for every effect that uses it.
+                        const v = p.key === "altitude" ? light.altitude : light.angle;
+                        return this._range(`${p.label} (global)`, v, p.min ?? 0, p.max ?? 360, 1, "°", (n) => this._patchCard({ light: { ...light, [p.key === "altitude" ? "altitude" : "angle"]: n } }));
+                      }
+                      return this._fxParam(shown, p, (v) => update(j, { [p.key]: v }));
+                    });
+                })()}
+                ${LIT.has(e.type)
+                  ? html`<label class="check" title="One light for the whole card: every effect with this ticked turns together"><input type="checkbox" .checked=${!!e.global_light}
+                      @change=${(ev: Event) => {
+                        const on = (ev.target as HTMLInputElement).checked;
+                        update(j, on ? { global_light: true } : { global_light: undefined, angle: light.angle, ...(e.type === "bevel_emboss" ? { altitude: light.altitude } : {}) });
+                      }} /> Use global light</label>`
+                  : nothing}
                 ${BLENDABLE.has(e.type) || (OUTER_FX.has(e.type) && !!(l.shape || l.text || l.picture || l.control))
                   ? html`<label>Blend mode <select @change=${(ev: Event) => {
                       const v = (ev.target as HTMLSelectElement).value;
                       update(j, { blend: v === "normal" ? undefined : v });
-                    }}>${BLEND_MODES.map((b) => html`<option value=${b} ?selected=${(e.blend ?? "normal") === b}>${b.replace("-", " ")}</option>`)}</select></label>`
-                  : nothing}</div>`
+                    }}>${BLEND_MODES.map((b) => html`<option value=${b} ?selected=${(e.blend ?? (e.type === "satin" ? "multiply" : "normal")) === b}>${b.replace("-", " ")}</option>`)}</select></label>`
+                  : nothing}
+                <div class="fx-defaults">
+                  <button title="New ${def.label.toLowerCase()} effects start like this one" @click=${() => {
+                    const { type: _t, enabled: _e, ...rest } = upgradeEffect(e);
+                    savePrefs(this._hass, { fx_defaults: { ...(prefs().fx_defaults ?? {}), [e.type]: rest } });
+                    this._note = `New ${def.label.toLowerCase()} effects will start like this one`;
+                  }}>Make default</button>
+                  <button title="Back to your default (or the built-in one)" @click=${() => set(fx.map((x, k) => (k === j ? ({ ...newEffect(e.type), ...((prefs().fx_defaults?.[e.type] as Partial<Effect> | undefined) ?? {}), type: e.type, enabled: e.enabled } as Effect) : x)))}>Reset to default</button>
+                </div></div>`
             : nothing}
         </div>`;
       })}
@@ -4104,6 +4146,28 @@ export class LayerCardEditor extends LitElement {
   private _fxParam(e: Effect, p: ParamDef, set: (v: unknown) => void): TemplateResult {
     const v = param(e, p.key);
     if (p.kind === "color") return this._colorField(p.label, String(v), (c) => set(c ?? p.default));
+    if (p.kind === "select" || p.kind === "blend") {
+      const opts = p.kind === "blend" ? BLEND_MODES.map((b) => [b, b.replace("-", " ")] as [string, string]) : p.options ?? [];
+      // An older bevel has no style yet: it shows as Inner bevel (its look) until one is picked.
+      return html`<label>${p.label} <select @change=${(ev: Event) => set((ev.target as HTMLSelectElement).value)}>
+        ${opts.map(([k, n]) => html`<option value=${k} ?selected=${String(v) === k}>${n}</option>`)}</select></label>`;
+    }
+    if (p.kind === "bool")
+      return html`<label class="check"><input type="checkbox" .checked=${flag(e, p.key)} @change=${(ev: Event) => set((ev.target as HTMLInputElement).checked)} /> ${p.label}</label>`;
+    if (p.kind === "contour") {
+      const cur = String(v);
+      const pts = (CONTOURS[cur] ?? CONTOURS.linear)[1];
+      const path = pts.map((y, k) => `${k ? "L" : "M"}${(k / (pts.length - 1)) * 28 + 1},${29 - y * 28}`).join("");
+      return html`<label>${p.label} <span class="pair contour-pick">
+        <svg viewBox="0 0 30 30" class="contour-ic"><rect x="0.5" y="0.5" width="29" height="29" fill="none" stroke="currentColor" stroke-opacity="0.3" /><path d=${path} fill="none" stroke="currentColor" stroke-width="1.6" /></svg>
+        <select @change=${(ev: Event) => set((ev.target as HTMLSelectElement).value)}>
+          ${Object.entries(CONTOURS).map(([k, [n]]) => html`<option value=${k} ?selected=${cur === k}>${n}</option>`)}</select></span></label>`;
+    }
+    if (p.kind === "url") return this._pictureField(p.label, String(e[p.key] ?? ""), "Drop or upload a picture", (u) => set(u || undefined));
+    if (p.kind === "gradient") {
+      const g = (e.gradient as GradientConfig | undefined) ?? { type: "linear", angle: 90, colors: ["#fffbbe", "#ffb000"] };
+      return this._gradientEditor(g, (ng) => set(ng), false);
+    }
     const unit = p.kind === "px" ? "px" : p.kind === "percent" ? "%" : p.kind === "angle" ? "°" : "";
     return this._range(p.label, Number(v), p.min ?? 0, p.max ?? 100, p.step ?? 1, unit, (n) => set(n));
   }
@@ -7586,6 +7650,22 @@ export class LayerCardEditor extends LitElement {
     .fx-name {
       cursor: pointer;
       font-size: 13px;
+    }
+    .fx-defaults {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .fx-defaults button {
+      font-size: 12px;
+    }
+    .contour-pick {
+      align-items: center;
+    }
+    .contour-ic {
+      width: 26px;
+      height: 26px;
+      flex: none;
     }
     .fx-params {
       display: flex;

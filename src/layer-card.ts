@@ -1178,7 +1178,7 @@ export class LayerCard extends LitElement {
       const fading = this._morph && now < this._morph.until ? this._morph.shown : undefined;
       const re = this._ruleEdit();
       const one = (l: LayerConfig, i: number, color?: string) =>
-        computeLayer(l, i, hass, this._matcher, this._fxPrefix, { layout, scene, rule: re && re.layer === i ? re.rule : undefined, fadeHidden: fading?.has(i), now, color, showAll, onPicture, shownPicture: pics.get(i), local: this._local });
+        computeLayer(l, i, hass, this._matcher, this._fxPrefix, { layout, scene, rule: re && re.layer === i ? re.rule : undefined, fadeHidden: fading?.has(i), now, color, showAll, onPicture, shownPicture: pics.get(i), local: this._local, light: this._config?.light });
       views = this._config.layers.map((l, i) => one(l, i));
       this._config.layers.forEach((l, i) => {
         if (l.auto_color !== true) return;
@@ -1331,7 +1331,7 @@ export class LayerCard extends LitElement {
       svg`${this._views.map((v, i) =>
         [
           v.effects.map((e, j) => (e.enabled !== false ? effectSvg(e, `${this._fxPrefix}-${i}-${j}`, this._fxSize(i)) ?? nothing : nothing)),
-          v.ghosts.map(({ e, j }) => ghostSvg(e, `${this._fxPrefix}-${i}-g${j}`) ?? nothing),
+          v.ghosts.map(({ e, j }) => ghostSvg(e, `${this._fxPrefix}-${i}-g${j}`, this._fxSize(i)) ?? nothing),
         ],
       )}`,
       this._pageDefs,
@@ -2067,7 +2067,7 @@ export class LayerCard extends LitElement {
             ? html`<svg class="defs" width="0" height="0" aria-hidden="true">
                 ${this._views.map((v, i) => [
                   v.effects.map((e, j) => (e.enabled !== false ? effectSvg(e, `${this._fxPrefix}-${i}-${j}`, this._fxSize(i)) ?? nothing : nothing)),
-                  v.ghosts.map(({ e, j }) => ghostSvg(e, `${this._fxPrefix}-${i}-g${j}`) ?? nothing),
+                  v.ghosts.map(({ e, j }) => ghostSvg(e, `${this._fxPrefix}-${i}-g${j}`, this._fxSize(i)) ?? nothing),
                 ])}
               </svg>`
             : nothing}

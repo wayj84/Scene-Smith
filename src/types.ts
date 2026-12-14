@@ -444,6 +444,8 @@ export interface MapConfig {
 }
 
 export interface LayerCardConfig {
+  /** The global light: angle (0 = from the right, 90 = from above) and altitude, for effects that use it. */
+  light?: { angle: number; altitude: number };
   type: string;
   /** Let layers show past the canvas edge on the dashboard (by default anything outside the frame is cut off). */
   show_outside?: boolean;
