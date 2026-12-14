@@ -12,6 +12,10 @@ A Home Assistant dashboard card that stacks other cards on top of each other as 
   <img src="https://raw.githubusercontent.com/wayj84/layer-card/main/docs/images/camera.jpg" alt="A wall-tablet dashboard over a live security camera: clock, weather forecast, thermostat and toggles floating on the video" width="49%">
 </p>
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/wayj84/layer-card/main/docs/images/record-desk.jpg" alt="Building a record-player dashboard in the workspace: a top-down desk with a turntable whose tone arm follows the music, lyrics in an open book, a brass Now Playing plaque, and the Navigator and Layers panels on the right" width="98%">
+</p>
+
 **Highlights**
 
 - Any card as a layer, plus text with live values, shapes, gradients and adjustment layers.
