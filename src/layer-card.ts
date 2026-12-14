@@ -39,6 +39,7 @@ function textStyle(t: NonNullable<LayerConfig["text"]>): string {
     t.font ? `font-family:${t.font}` : "",
     t.color ? `color:${t.color}` : "",
     `text-align:${t.align ?? "left"}`,
+    t.align === "justify" ? `text-align-last:${t.align_last === "justify" ? "justify" : t.align_last ?? "left"}` : "",
     `justify-content:${t.align === "center" ? "center" : t.align === "right" ? "flex-end" : "flex-start"}`,
     `align-items:${t.valign === "middle" ? "center" : t.valign === "bottom" ? "flex-end" : "flex-start"}`,
     t.line_height ? `line-height:${t.line_height}` : "",
@@ -48,7 +49,25 @@ function textStyle(t: NonNullable<LayerConfig["text"]>): string {
   ].filter(Boolean).join(";");
 }
 
-export const CARD_VERSION = "1.9.1";
+/** Paragraph and column settings for a text layer's inner box, or "" when there are none. */
+export function paraStyle(t: NonNullable<LayerConfig["text"]>, columns = true): string {
+  const n = (v: unknown) => Number(v) || 0;
+  const cols = columns ? Math.max(1, Math.min(8, Math.round(n(t.columns)) || 1)) : 1;
+  const any = t.align === "justify" || n(t.indent_left) || n(t.indent_right) || n(t.indent_first) || n(t.space_before) || n(t.space_after) || t.hyphenate || cols > 1;
+  if (!any) return "";
+  return [
+    n(t.indent_left) ? `padding-left:${n(t.indent_left)}px` : "",
+    n(t.indent_right) ? `padding-right:${n(t.indent_right)}px` : "",
+    n(t.indent_first) ? `--lc-ti:${n(t.indent_first)}px` : "",
+    n(t.space_before) ? `--lc-sb:${n(t.space_before)}px` : "",
+    n(t.space_after) ? `--lc-sa:${n(t.space_after)}px` : "",
+    t.hyphenate ? "hyphens:auto;-webkit-hyphens:auto" : "",
+    cols > 1 ? `column-count:${cols};column-gap:${t.column_gap ?? 24}px` : "",
+    cols > 1 && t.column_rule ? "column-rule:1px solid color-mix(in srgb, currentColor 30%, transparent)" : "",
+  ].filter(Boolean).join(";");
+}
+
+export const CARD_VERSION = "1.9.2";
 
 interface CardHelpers {
   createCardElement(config: unknown): LovelaceCard;
@@ -2039,12 +2058,21 @@ export class LayerCard extends LitElement {
       const t = l.text;
       const ts = textStyle(t);
       ensureFonts(fontsIn(t.content, t.font));
-      const body = v.rich ? html`<div class="rt-body">${unsafeHTML(v.text ?? "")}</div>` : v.text;
+      const ps = paraStyle(t, !t.fit);
+      const lang = this._hass?.language || "en";
+      // Paragraph settings need each line as a block: plain text is split at its line breaks.
+      const body = ps
+        ? html`<div class="tbody" lang=${lang} style=${ps}>${v.rich
+            ? html`<div class="rt-body">${unsafeHTML(v.text ?? "")}</div>`
+            : String(v.text ?? "").split("\n").map((line) => html`<div class="tp">${line || "\u200b"}</div>`)}</div>`
+        : v.rich ? html`<div class="rt-body">${unsafeHTML(v.text ?? "")}</div>` : v.text;
       content = t.fit
         ? html`<div class="text fit ${this._typing === i ? "typing" : ""}" data-fit=${t.fit} data-wrap=${t.fit_wrap === false ? "0" : "1"}
             data-size=${Number(t.size ?? 24)} data-min=${t.fit_min ?? ""} data-max=${t.fit_max ?? ""} data-align=${t.align ?? "left"} data-valign=${t.valign ?? "top"}
             style=${ts}><div class="fitbox" style="white-space:${t.fit_wrap === false ? "pre" : "pre-wrap"}">${body}</div></div>`
-        : html`<div class="text ${this._typing === i ? "typing" : ""}" data-size=${Number(t.size ?? 24)} style=${ts}>${body}</div>`;
+        : t.scroll
+          ? this._scrollText(t, ts, body, i)
+          : html`<div class="text ${this._typing === i ? "typing" : ""}" data-size=${Number(t.size ?? 24)} style=${ts}>${body}</div>`;
     } else if (l.card) {
       const cam = cameraOf(l);
       if (cam && this._camerasPaused()) {
@@ -2072,6 +2100,21 @@ export class LayerCard extends LitElement {
         style="${base}; filter: url(#${this._fxPrefix}-${i}-g${j}); mix-blend-mode: ${String(e.blend)}; pointer-events: none">${clip(content)}</div>`,
     );
     return html`${ghosts}${main}`;
+  }
+
+  /**
+   * Text that scrolls in its box: by hand (wheel, finger, scroll bar) or by itself like a ticker, which shows the
+   * text twice in a row so the loop has no gap.
+   */
+  private _scrollText(t: NonNullable<LayerConfig["text"]>, ts: string, body: unknown, i: number): unknown {
+    const h = t.scroll === "horizontal";
+    const secs = Number(t.scroll_auto) || 0;
+    const cols = (Number(t.columns) || 1) > 1;
+    const typing = this._typing === i ? "typing" : "";
+    if (secs > 0)
+      return html`<div class="text scroll auto ${h ? "sh" : "sv"} ${typing}" data-size=${Number(t.size ?? 24)} style=${ts}>
+        <div class="marq" style="animation-duration:${secs}s"><div class="mq">${body}</div><div class="mq" aria-hidden="true">${body}</div></div></div>`;
+    return html`<div class="text scroll ${h ? "sh" : "sv"} ${h && cols ? "cols" : ""} ${typing}" data-size=${Number(t.size ?? 24)} style=${ts}>${body}</div>`;
   }
 
   /** Wraps the canvas for horizontal pages (a scroller with snap points) and adds dots, mini map and zoom buttons. */
@@ -2673,6 +2716,80 @@ export class LayerCard extends LitElement {
     }
     .rt-body {
       width: 100%;
+    }
+    .text.scroll {
+      align-items: flex-start !important;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+    }
+    .text.scroll.sv {
+      overflow: hidden auto;
+      touch-action: pan-y;
+    }
+    .text.scroll.sh {
+      overflow: auto hidden;
+      touch-action: pan-x;
+      white-space: pre;
+    }
+    .text.scroll.sh.cols {
+      white-space: pre-wrap;
+    }
+    .text.scroll.sh.cols > .tbody {
+      height: 100%;
+      column-fill: auto;
+      width: auto;
+      min-width: 100%;
+    }
+    .text.scroll.sh > .tbody {
+      width: max-content;
+      min-width: 100%;
+    }
+    .text.scroll.auto {
+      overflow: hidden;
+    }
+    .text.scroll.auto .marq {
+      display: flex;
+      animation: lc-marq linear infinite;
+    }
+    .text.scroll.auto.sv .marq {
+      flex-direction: column;
+      width: 100%;
+      animation-name: lc-marq-v;
+    }
+    .text.scroll.auto.sh .marq {
+      flex-direction: row;
+      width: max-content;
+    }
+    .text.scroll.auto.sh .mq {
+      padding-right: 2em;
+    }
+    .text.scroll.auto.sv .mq {
+      padding-bottom: 1em;
+    }
+    @keyframes lc-marq {
+      to {
+        transform: translateX(-50%);
+      }
+    }
+    @keyframes lc-marq-v {
+      to {
+        transform: translateY(-50%);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .text.scroll.auto .marq {
+        animation: none;
+      }
+    }
+    .tbody {
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .tbody > .tp,
+    .tbody > .rt-body > * {
+      text-indent: var(--lc-ti, 0);
+      padding-top: var(--lc-sb, 0);
+      padding-bottom: var(--lc-sa, 0);
     }
     .rt-body > div {
       min-height: 1em;

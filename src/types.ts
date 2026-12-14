@@ -234,7 +234,27 @@ export interface TextConfig {
   size?: number;
   weight?: number | string;
   font?: string;
-  align?: "left" | "center" | "right";
+  align?: "left" | "center" | "right" | "justify";
+  /** With justify: how the last line of each paragraph sits ("justify" spreads it too). */
+  align_last?: "left" | "center" | "right" | "justify";
+  /** Paragraphs: indents and spacing in px, like Photoshop's Paragraph panel. */
+  indent_left?: number;
+  indent_right?: number;
+  /** First line of each paragraph (negative hangs it out). */
+  indent_first?: number;
+  space_before?: number;
+  space_after?: number;
+  /** Breaks long words at line ends with a hyphen. */
+  hyphenate?: boolean;
+  /** Long text in columns. */
+  columns?: number;
+  column_gap?: number;
+  /** A thin line between columns. */
+  column_rule?: boolean;
+  /** Text longer than its box scrolls: up and down, or sideways (one line, or columns side by side). */
+  scroll?: "vertical" | "horizontal";
+  /** Scrolls by itself, round and round like a ticker: seconds for one pass. */
+  scroll_auto?: number;
   valign?: "top" | "middle" | "bottom";
   color?: string;
   line_height?: number;
