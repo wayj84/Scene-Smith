@@ -1517,3 +1517,100 @@ test("unsaved changes are kept as a draft and offered next time the card is edit
   assert.deepEqual(await page.evaluate(() => window.errors), []);
   await page.close();
 });
+
+test("Analyze card: finds a card's parts, tweaks them, pulls one out as a layer, and fails safe when the card changes", async () => {
+  const page = await mount(
+    { design: { width: 400, height: 200 }, layers: [{ name: "Tile", card: { type: "tile", entity: "light.lamp" }, x: 5, y: 10, width: 90, height: 40 }] },
+    [["light.lamp", "on", { friendly_name: "Lamp", icon: "mdi:lamp" }]],
+  );
+  const ws = await openWorkspace(page);
+  const ed = ws.locator("layer-card-editor");
+  await ed.locator(".layer-row .name", { hasText: /^Tile$/ }).click();
+  await ed.locator(".tabs button", { hasText: "Card" }).first().click();
+  await ed.locator("details.analyze summary").click();
+  await ed.locator("details.analyze button", { hasText: "Analyze" }).first().click();
+  const labels = await ed.locator(".an-part .an-label").allTextContents();
+  assert.deepEqual(labels.map((t) => t.trim()), ["Card background", "Icon (mdi:lamp)", "Lamp", "On", "Toggle"]);
+  // Hide the state line: the card on the canvas hides it.
+  await ed.locator(".an-part").filter({ has: page.locator(".an-label", { hasText: /^On$/ }) }).locator('input[type="checkbox"]').check();
+  const child = () => ws.locator("layer-card").first().evaluate((c) => {
+    const t = c.childCard(0);
+    return getComputedStyle(t.shadowRoot.querySelector(".secondary")).display;
+  });
+  for (let k = 0; k < 20 && (await child()) !== "none"; k++) await page.waitForTimeout(100);
+  assert.equal(await child(), "none");
+  // Hovering a part outlines it on the canvas, right over it.
+  await ed.locator(".an-part").filter({ has: page.locator(".an-label", { hasText: /^Lamp$/ }) }).hover();
+  const hl = await ed.locator(".an-hl").boundingBox();
+  const real = await ws.locator("layer-card").first().evaluate((c) => {
+    const r = c.childCard(0).shadowRoot.querySelector(".primary").getBoundingClientRect();
+    return { x: r.x, y: r.y, width: r.width, height: r.height };
+  });
+  assert.ok(Math.abs(hl.x - real.x) < 2 && Math.abs(hl.y - real.y) < 2 && Math.abs(hl.width - real.width) < 2, `${JSON.stringify(hl)} vs ${JSON.stringify(real)}`);
+  // Pull the name out as a text layer that follows the entity's name.
+  await ed.locator(".an-part").filter({ has: page.locator(".an-label", { hasText: /^Lamp$/ }) }).locator("button", { hasText: "Pull out" }).click();
+  let c = await waitConfig(page, ws, (c) => c.layers.length === 2);
+  assert.equal(c.layers[1].text?.content, "{{ light.lamp.friendly_name }}");
+  assert.ok(c.layers[1].x > 5 && c.layers[1].x < 60, `placed over the card: ${c.layers[1].x}`);
+  assert.equal(c.layers[0].analyze.parts.filter((t) => t.hide).length, 2, "the state and the pulled-out name are hidden in the card");
+  // The card changes (as after a Home Assistant update): nothing breaks, and the editor offers ways out.
+  await ed.evaluate((e) => e._patchLayer(0, { card: { type: "tile", entity: "light.lamp", variant: 2 } }));
+  await ed.locator(".layer-row .name", { hasText: /^Tile$/ }).click();
+  await ed.locator(".tabs button", { hasText: "Card" }).first().click();
+  await ed.locator("details.analyze").evaluate((d) => (d.open = true));
+  await ed.locator("details.analyze button", { hasText: /Analyze/ }).first().click();
+  const note = ed.locator(".an-note.warn");
+  await note.waitFor();
+  assert.match(await note.textContent(), /2 tweaks no longer match/);
+  await note.locator("button", { hasText: "Keep matching tweaks" }).click();
+  c = await waitConfig(page, ws, (c) => !c.layers[0].analyze);
+  assert.equal(c.layers[0].analyze, undefined);
+  // On the dashboard: tweaks that match apply, ones that don't are skipped without errors.
+  await page.evaluate(() => {
+    window.card.setConfig({
+      type: "custom:layer-card",
+      design: { width: 400, height: 200 },
+      layers: [{ name: "Tile", card: { type: "tile", entity: "light.lamp" }, analyze: { parts: [
+        { path: ["ha-card > div.info > span.primary"], kind: "text", label: "Lamp", color: "rgb(255, 0, 0)" },
+        { path: ["ha-card > div.gone"], kind: "text", label: "x", hide: true },
+      ] } }],
+    });
+  });
+  await page.waitForFunction(() => {
+    const t = window.card.childCard(0);
+    return t?.shadowRoot && getComputedStyle(t.shadowRoot.querySelector(".primary")).color === "rgb(255, 0, 0)";
+  });
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});
+
+test("low-power mode pauses animations after the idle time and wakes on a touch", async () => {
+  const page = await mount(
+    { design: { width: 400, height: 200 }, low_power: { idle: 1 }, layers: [{ name: "Spin", shape: { type: "rectangle" }, animation: { type: "spin", duration: 2 } }] },
+    [],
+  );
+  await page.waitForTimeout(100);
+  assert.equal(await page.evaluate(() => window.card.hasAttribute("low-power")), false);
+  // Make a minute pass.
+  await page.evaluate(() => {
+    const lp = window.card._lowPower;
+    lp._last -= 61000;
+    lp._check();
+  });
+  assert.equal(await page.evaluate(() => window.card.hasAttribute("low-power")), true);
+  const state = await page.evaluate(() => getComputedStyle(window.card.shadowRoot.querySelector(".layer")).animationPlayState);
+  assert.match(state, /paused/);
+  await page.mouse.click(5, 5);
+  await page.waitForFunction(() => !window.card.hasAttribute("low-power"));
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});
+
+test("Sections and masonry sizes follow the design's shape", async () => {
+  const page = await mount({ design: { width: 400, height: 800 }, layers: [{ name: "A", shape: { type: "rectangle" } }] }, []);
+  assert.deepEqual(await page.evaluate(() => window.card.getGridOptions()), { columns: 6, rows: "auto", min_columns: 3, min_rows: 1 });
+  assert.equal(await page.evaluate(() => window.card.getCardSize()), 16);
+  await page.evaluate(() => window.card.setConfig({ type: "custom:layer-card", height: "248px", layers: [{ shape: { type: "rectangle" } }] }));
+  assert.deepEqual(await page.evaluate(() => window.card.getGridOptions()), { columns: 12, rows: 4, min_columns: 3, min_rows: 1 });
+  await page.close();
+});

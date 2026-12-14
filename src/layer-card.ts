@@ -25,6 +25,8 @@ import { templateEntities, templateTimed } from "./template";
 import { cameraOf } from "./camera";
 import { luminance, parseColor, pictureLuminance } from "./color";
 import type { Rect } from "./geometry";
+import { LowPower, pauseVideos } from "./lowpower";
+import { applyTweaks } from "./analyze";
 import { computeLayer, localKey, originOf, recolorFilter } from "./style";
 import type { ActionConfig, Hass, LayerCardConfig, LayerConfig, LovelaceCard } from "./types";
 import { toAspectRatio, toCssLength } from "./units";
@@ -46,7 +48,7 @@ function textStyle(t: NonNullable<LayerConfig["text"]>): string {
   ].filter(Boolean).join(";");
 }
 
-export const CARD_VERSION = "1.8.0";
+export const CARD_VERSION = "1.9.0";
 
 interface CardHelpers {
   createCardElement(config: unknown): LovelaceCard;
@@ -223,6 +225,7 @@ export class LayerCard extends LitElement {
     this._deps = this._collectDeps(c);
     this._checkEditing();
     this._syncSlots();
+    this._watchPower();
     this._listenMedia();
     this._recompute(true);
   }
@@ -236,6 +239,7 @@ export class LayerCard extends LitElement {
       if (s.el && this._views[i]?.visible !== false) s.el.hass = hass;
     });
     if (this._depsChanged(prev, hass)) this._recompute(false);
+    this._scheduleTweaks();
   }
 
   /** Entities the layers' conditions and bindings read; undefined means "check on every update". */
@@ -283,14 +287,37 @@ export class LayerCard extends LitElement {
     return this._hass;
   }
 
+  /** Masonry dashboards: about how tall the card is, in 50 px units, so columns balance. */
   getCardSize(): number {
-    const h = this._config?.height;
+    const c = this._config;
+    const h = c?.height;
     if (typeof h === "string" && h.endsWith("px")) return Math.max(1, Math.ceil(parseFloat(h) / 50));
+    const d = c?.design;
+    if (d && d.width > 0 && d.height > 0) {
+      // A masonry column is about 400-500 px wide; a design keeps its shape.
+      const w = Math.min(d.width, 450);
+      return Math.max(1, Math.min(30, Math.ceil(((w * d.height) / d.width) / 50)));
+    }
     return 6;
   }
 
+  /**
+   * Sections dashboards: a design starts as wide as its shape suits (a phone-shaped one takes half a section,
+   * a wide one the whole width) and grows rows to keep its shape; a fixed height asks for that many rows.
+   */
   getGridOptions() {
-    return { columns: 12, rows: "auto", min_columns: 3 };
+    const c = this._config;
+    const d = c?.design;
+    const h = c?.height;
+    const fixed = typeof h === "string" && h.endsWith("px") ? parseFloat(h) : 0;
+    // A section row is 56 px with an 8 px gap.
+    const rows = fixed > 0 ? Math.max(1, Math.round((fixed + 8) / 64)) : "auto";
+    if (d && d.width > 0 && d.height > 0) {
+      const tall = d.height / d.width;
+      const columns = tall > 1.2 ? 6 : 12;
+      return { columns, rows, min_columns: tall > 1.2 ? 3 : 6, min_rows: 1 };
+    }
+    return { columns: 12, rows, min_columns: 3, min_rows: 1 };
   }
 
   /** Camera streams stop while any Layer Card editor is open, and while the card is off screen or the tab is hidden. */
@@ -328,8 +355,24 @@ export class LayerCard extends LitElement {
     }
   };
 
+  /** Low-power mode (wall tablets): resting pauses animations, videos and blurs. Never while editing. */
+  private _lowPower = new LowPower((rest) => {
+    this.toggleAttribute("low-power", rest);
+    if (rest) this._resumeVideos = pauseVideos(this.renderRoot);
+    else {
+      this._resumeVideos?.();
+      this._resumeVideos = undefined;
+    }
+  });
+  private _resumeVideos?: () => void;
+  private _watchPower(): void {
+    if (this.isConnected && !this.preview && !this._editing) this._lowPower.set(this._config?.low_power);
+    else this._lowPower.stop();
+  }
+
   connectedCallback(): void {
     super.connectedCallback();
+    queueMicrotask(() => this._watchPower());
     this.addEventListener("lc-video-blocked", this._onVideoBlocked);
     this.addEventListener("lc-local-action", this._onLocalAction as EventListener);
     this._mapOff ??= attachMap({
@@ -383,6 +426,7 @@ export class LayerCard extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._lowPower.stop();
     this._mapOff?.();
     this._mapOff = undefined;
     window.clearTimeout(this._springTimer);
@@ -1355,7 +1399,40 @@ export class LayerCard extends LitElement {
     }
   });
 
+  /** Analyze card tweaks: put into each child card, again whenever it may have redrawn. Missing parts are skipped. */
+  private _tweakTimer?: number;
+  private _tweakMissing: number[][] = [];
+  private _applyTweaks = (): void => {
+    this._config?.layers.forEach((l, i) => {
+      const el = this._slots[i]?.el as HTMLElement | undefined;
+      if (!el) return;
+      if (!l.analyze?.parts?.length && !el.dataset.lcTweaked) return;
+      el.dataset.lcTweaked = "1";
+      this._tweakMissing[i] = applyTweaks(el, l.analyze).missing;
+    });
+  };
+  private _scheduleTweaks(): void {
+    if (!this._config?.layers.some((l) => l.analyze?.parts?.length) && !this._slots.some((s) => (s.el as HTMLElement | undefined)?.dataset?.lcTweaked)) return;
+    window.clearTimeout(this._tweakTimer);
+    // Cards draw a moment after they get their config or hass; nested parts even later.
+    requestAnimationFrame(this._applyTweaks);
+    this._tweakTimer = window.setTimeout(() => {
+      this._applyTweaks();
+      this._tweakTimer = window.setTimeout(this._applyTweaks, 1500);
+    }, 300);
+  }
+  /** For the editor: the child card element of layer i, and which of its tweaks found no part. */
+  childCard(i: number): HTMLElement | undefined {
+    return this._slots[i]?.el as HTMLElement | undefined;
+  }
+  tweaksMissing(i: number): number[] {
+    const el = this.childCard(i);
+    const l = this._config?.layers[i];
+    return el && l ? applyTweaks(el, l.analyze).missing : [];
+  }
+
   protected updated(changed: PropertyValues): void {
+    this._scheduleTweaks();
     const vert = this._moveMode() === "vertical" && !!(this._config?.page_dots && this._config.page_dots !== "none" || this._config?.pages_snap);
     const pins = !!this._config?.layers.some((l) => l.pinned);
     if (pins || vert) this._listenScroll();
@@ -2141,6 +2218,13 @@ export class LayerCard extends LitElement {
   }
 
   static styles = css`
+    :host([low-power]) *,
+    :host([low-power]) *::before,
+    :host([low-power]) *::after {
+      animation-play-state: paused !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
     :host {
       display: block;
     }
