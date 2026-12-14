@@ -295,6 +295,14 @@ export interface BgInfo {
 }
 
 /** The picture background drawn behind a layer (or the whole card), with a refresh stamp when it reloads. */
+/** Adds a stamp that changes every `mins` minutes, so the browser loads the picture again. */
+export function refreshed(url: string, mins: unknown, now = Date.now()): string {
+  const m = Number(mins);
+  const u = url.trim();
+  if (!(m > 0) || !u || u.startsWith("data:") || u.startsWith("blob:") || !/[/:]/.test(u)) return url;
+  return `${u}${u.includes("?") ? "&" : "?"}_lc=${Math.floor(now / (m * 60000))}`;
+}
+
 export function backgroundOf(s: { background?: unknown; background_gradient?: LayerSettings["background_gradient"]; background_image?: LayerSettings["background_image"]; background_opacity?: unknown }, now = Date.now(), hass?: Hass): BgInfo | undefined {
   const img = s.background_image;
   if (!img?.url) return undefined;
@@ -432,7 +440,7 @@ export function computeLayer(
         : renderTemplate(String(layer.text.content ?? ""), hass)
       : undefined,
     rich: !!layer.text && isRich(layer.text.content),
-    picture: layer.picture?.url ? renderTemplate(layer.picture.url, hass) : undefined,
+    picture: layer.picture?.url ? refreshed(renderTemplate(layer.picture.url, hass), layer.picture.refresh, opts.now) : undefined,
     autoHeight: !layer.folder && toCssLength(settings.height, "auto") === "auto",
   };
 }

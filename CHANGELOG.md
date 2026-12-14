@@ -2,6 +2,14 @@
 
 All notable changes to Layer Card. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.9.4
+
+- Picture layers: new **Crop to content on every change** switch. Each time the picture changes (for example a band
+  logo that follows the playing song), its see-through edges are cut off and it is placed with Fit and Position. Works
+  for pictures served by Home Assistant (entity pictures, /local) and sites that allow it; others show uncropped. The
+  previous picture stays up while the next one is trimmed.
+- Picture layers: **Load a new picture every N minutes**, for a fixed address whose picture changes.
+
 ## 1.9.3
 
 - **Clicking on the canvas follows the Layers list**: a layer whose folders are open (▾) is picked by itself; a layer inside a closed folder (▸) picks that folder, the outermost closed one when folders are nested, so a drag moves the whole folder. Alt+click still cycles through everything under the pointer, and double-click goes inside a folder.

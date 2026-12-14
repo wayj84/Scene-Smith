@@ -1767,3 +1767,44 @@ test("a click on the canvas picks the layer when its folders are open, or the ou
   assert.deepEqual(await page.evaluate(() => window.errors), []);
   await page.close();
 });
+
+test("crop to content trims each new picture's see-through edges; refresh reloads a fixed address", async () => {
+  const page = await mount(
+    {
+      design: { width: 400, height: 200 },
+      layers: [
+        { name: "Logo", picture: { url: "{{ media_player.deck.entity_picture }}", trim: true, position: "left" }, x: 0, y: 0, width: 50, height: 50 },
+        { name: "Cam", picture: { url: "/local/cam.png", refresh: 5 }, x: 50, y: 0, width: 50, height: 50 },
+      ],
+    },
+    [["media_player.deck", "off", {}]],
+  );
+  // A logo with wide see-through margins: 300 × 200 with a 60 × 20 solid part.
+  const logo = (w, h, cw, ch) =>
+    page.evaluate(([w, h, cw, ch]) => {
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      c.getContext("2d").fillRect(37, 51, cw, ch);
+      return c.toDataURL("image/png");
+    }, [w, h, cw, ch]);
+  const shown = () =>
+    page.evaluate(() => {
+      const img = window.card.shadowRoot.querySelector('.layer[data-layer="0"] img.picture');
+      return img && img.complete && img.src.startsWith("blob:") ? [img.naturalWidth, img.naturalHeight] : null;
+    });
+  await setState(page, "media_player.deck", "playing", { entity_picture: await logo(300, 200, 60, 20) });
+  await page.waitForFunction(() => {
+    const img = window.card.shadowRoot.querySelector('.layer[data-layer="0"] img.picture');
+    return img?.src.startsWith("blob:") && img.complete && img.naturalWidth > 0;
+  });
+  assert.deepEqual(await shown(), [60, 20]);
+  // The song changes: the new logo is trimmed too.
+  await setState(page, "media_player.deck", "playing", { entity_picture: await logo(400, 400, 120, 90) });
+  await page.waitForFunction(() => window.card.shadowRoot.querySelector('.layer[data-layer="0"] img.picture')?.naturalWidth === 120);
+  assert.deepEqual(await shown(), [120, 90]);
+  // Refresh: the fixed address gets a stamp that changes every 5 minutes.
+  const cam = await page.evaluate(() => window.card.shadowRoot.querySelector('.layer[data-layer="1"] img.picture').getAttribute("src"));
+  assert.match(cam, /^\/local\/cam\.png\?_lc=\d+$/);
+  await page.close();
+});
