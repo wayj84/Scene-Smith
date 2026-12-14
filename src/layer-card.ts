@@ -48,7 +48,7 @@ function textStyle(t: NonNullable<LayerConfig["text"]>): string {
   ].filter(Boolean).join(";");
 }
 
-export const CARD_VERSION = "1.9.0";
+export const CARD_VERSION = "1.9.1";
 
 interface CardHelpers {
   createCardElement(config: unknown): LovelaceCard;
@@ -1710,7 +1710,15 @@ export class LayerCard extends LitElement {
     const own = l[`${action}_action`];
     if (own?.action === "layer-card") return this.runLocalAction(own);
     const entity = l.entity ?? (l.card as { entity?: string } | undefined)?.entity;
-    const config = { entity, tap_action: l.tap_action, hold_action: l.hold_action, double_tap_action: l.double_tap_action };
+    // An action with no target works on the layer's entity, as the editor says.
+    const aim = (a: ActionConfig | undefined): ActionConfig | undefined => {
+      if (!a || !entity || (a.action !== "perform-action" && a.action !== "call-service")) return a;
+      const t = a.target as Record<string, unknown> | undefined;
+      const d = a.data as Record<string, unknown> | undefined;
+      const hasTarget = (t && Object.values(t).some((v) => (Array.isArray(v) ? v.length : v))) || d?.entity_id || (a as { service_data?: { entity_id?: unknown } }).service_data?.entity_id;
+      return hasTarget ? a : { ...a, target: { entity_id: entity } };
+    };
+    const config = { entity, tap_action: aim(l.tap_action), hold_action: aim(l.hold_action), double_tap_action: aim(l.double_tap_action) };
     this.dispatchEvent(new CustomEvent("hass-action", { detail: { config, action }, bubbles: true, composed: true }));
   }
 

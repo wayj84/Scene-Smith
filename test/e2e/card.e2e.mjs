@@ -1614,3 +1614,31 @@ test("Sections and masonry sizes follow the design's shape", async () => {
   assert.deepEqual(await page.evaluate(() => window.card.getGridOptions()), { columns: 12, rows: 4, min_columns: 3, min_rows: 1 });
   await page.close();
 });
+
+test("tap actions: an action without a target works on the layer's entity", async () => {
+  const page = await mount(
+    { design: { width: 400, height: 200 }, layers: [{ name: "Deck", entity: "media_player.deck", shape: { type: "rectangle", fill: "red" }, x: 0, y: 0, width: 50, height: 50 }] },
+    [["media_player.deck", "playing", { friendly_name: "Deck" }]],
+  );
+  const ws = await openWorkspace(page);
+  const ed = ws.locator("layer-card-editor");
+  await ed.locator(".layer-row .name", { hasText: /^Deck$/ }).click();
+  await ed.locator(".tabs button", { hasText: "Actions" }).first().click();
+  const tapRow = ed.locator(".action-row").first();
+  await ed.evaluate((e) => e._patchLayer(e._selected, { tap_action: { action: "perform-action", perform_action: "media_player.media_play_pause" } }));
+  const c = await waitConfig(page, ws, (c) => c.layers[0].tap_action);
+  assert.deepEqual(c.layers[0].tap_action, { action: "perform-action", perform_action: "media_player.media_play_pause" });
+  await tapRow.locator(".aim-note", { hasText: "Deck" }).waitFor();
+  assert.equal(await ed.locator(".layer-row .icon.warn").count(), 0, "the action's name isn't taken for a missing entity");
+  await page.keyboard.press("Escape");
+  // On the dashboard the tap goes to the deck.
+  await page.evaluate((c) => window.card.setConfig({ type: "custom:layer-card", ...c }), c);
+  await page.evaluate(() => (window.actions = []));
+  const box = await page.locator("#host layer-card").first().locator('.layer[data-layer="0"]').first().boundingBox();
+  await page.mouse.click(box.x + 10, box.y + 10);
+  await page.waitForFunction(() => window.actions.length > 0);
+  const sent = await page.evaluate(() => window.actions[0]);
+  assert.deepEqual(sent.config.tap_action.target, { entity_id: "media_player.deck" });
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});

@@ -25,3 +25,12 @@ describe("Analyze card tweaks", () => {
     expect(tweakCss({ path: ["a"], kind: "text", label: "" })).toBe("");
   });
 });
+
+import { entitiesIn, replaceEntities } from "../src/design";
+describe("entities in a config", () => {
+  it("doesn't take an action's name for an entity, and swapping leaves it alone", () => {
+    const l = { entity: "media_player.deck", tap_action: { action: "perform-action", perform_action: "media_player.media_play_pause" } };
+    expect(entitiesIn(l)).toEqual(["media_player.deck"]);
+    expect(replaceEntities(l, { "media_player.media_play_pause": "media_player.x" }).tap_action.perform_action).toBe("media_player.media_play_pause");
+  });
+});

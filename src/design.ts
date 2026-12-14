@@ -56,16 +56,19 @@ export const DOMAINS = [
 const ENTITY_RE = new RegExp(`(?<![\\w./:-])((?:${DOMAINS.join("|")})\\.[a-z0-9_]+)(?![\\w(])`, "g");
 
 /** Copies a value, passing every string through fn. */
-export function mapStrings<T>(v: T, fn: (s: string) => string): T {
+export function mapStrings<T>(v: T, fn: (s: string) => string, skip?: Set<string>): T {
   if (typeof v === "string") return fn(v) as unknown as T;
-  if (Array.isArray(v)) return v.map((x) => mapStrings(x, fn)) as unknown as T;
+  if (Array.isArray(v)) return v.map((x) => mapStrings(x, fn, skip)) as unknown as T;
   if (v && typeof v === "object") {
     const out: Record<string, unknown> = {};
-    for (const [k, x] of Object.entries(v)) out[k] = mapStrings(x, fn);
+    for (const [k, x] of Object.entries(v)) out[k] = skip?.has(k) ? x : mapStrings(x, fn, skip);
     return out as T;
   }
   return v;
 }
+
+/** Keys whose values look like entity ids but name an action (media_player.media_play_pause), not an entity. */
+const NOT_ENTITIES = new Set(["perform_action", "service"]);
 
 /** Entity ids written anywhere in a config (keys, templates, conditions), in first-seen order. */
 export function entitiesIn(config: unknown): string[] {
@@ -73,7 +76,7 @@ export function entitiesIn(config: unknown): string[] {
   mapStrings(config, (s) => {
     for (const m of s.matchAll(ENTITY_RE)) seen.add(m[1]);
     return s;
-  });
+  }, NOT_ENTITIES);
   return [...seen];
 }
 
@@ -83,7 +86,7 @@ export function replaceEntities<T>(config: T, map: Record<string, string>): T {
   if (!pairs.length) return config;
   const re = new RegExp(`(?<![\\w./:-])(${pairs.map(([a]) => a.replace(/\./g, "\\.")).join("|")})(?![\\w(])`, "g");
   const to = Object.fromEntries(pairs);
-  return mapStrings(config, (s) => s.replace(re, (m) => to[m] ?? m));
+  return mapStrings(config, (s) => s.replace(re, (m) => to[m] ?? m), NOT_ENTITIES);
 }
 
 /** Puts uploaded or linked files in place of lc-asset: references. Missing ones become "". */

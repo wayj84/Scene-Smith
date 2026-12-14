@@ -12,6 +12,10 @@ A Home Assistant dashboard card that stacks other cards on top of each other as 
   <img src="https://raw.githubusercontent.com/wayj84/layer-card/main/docs/images/camera.jpg" alt="A wall-tablet dashboard over a live security camera: clock, weather forecast, thermostat and toggles floating on the video" width="49%">
 </p>
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/wayj84/layer-card/main/docs/images/record-desk.jpg" alt="Building a record-player dashboard in the workspace: a top-down desk with a turntable whose tone arm follows the music, lyrics in an open book, a brass Now Playing plaque, and the Navigator and Layers panels on the right" width="98%">
+</p>
+
 **Highlights**
 
 - Any card as a layer, plus text with live values, shapes, gradients and adjustment layers.
@@ -245,7 +249,7 @@ Assistant and kept up to date, so any template that works in Home Assistant work
 ## Popups, tabs and pages
 
 A tap can show, hide or toggle layers inside the card, with no helper entity in Home Assistant. In **Tap actions**
-(or a button control's **When tapped**) pick **In this card**, then choose what happens to each layer. Layers are
+(or a button control's **When tapped**) pick **Show or hide layers**, then choose what happens to each layer. Layers are
 named by their `id` (folders have one) or their name.
 
 ```yaml
@@ -291,7 +295,7 @@ layers:
       movie: { x: 5, y: 80, height: 15, opacity: 0.6 }
 ```
 
-A tap can switch scene too: **In this card › Switch scene** (`tap_action: { action: layer-card, scene: movie }`;
+A tap can switch scene too: **Show or hide layers › Switch scene** (`tap_action: { action: layer-card, scene: movie }`;
 `scene: ""` goes back to the base, `scene: next` goes round them all).
 
 ## Building faster

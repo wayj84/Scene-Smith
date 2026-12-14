@@ -2,6 +2,12 @@
 
 All notable changes to Layer Card. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.9.1
+
+- **Clearer tap actions**. The field at the top is now **Controls** (the entity the button works on), and the two choices are **Control a device** and **Show or hide layers**, instead of "Home Assistant action / In this card".
+- **Actions work on the entity above without a target**. An action such as Play/Pause media with no target now controls the layer's entity, and the editor says so. You only need **Add target** to control something else.
+- Fixed: an action's own name (like `media_player.media_play_pause`) was listed as a missing entity in Swap entities and got a ⚠ on the layer. Swapping entities also no longer changes action names.
+
 ## 1.9.0
 
 - **Analyze card**: on a card layer's Card tab, 🔍 Analyze looks inside the Home Assistant card and lists its parts (background, icon, name, state, toggle, slider, buttons, pictures). Hover a part to outline it on the canvas. For each part: Hide, Colour, Size, Opacity, Font and font size, Nudge x/y. **Pull out** makes a part a layer of its own on the same entity (icon → button, toggle → toggle, slider → slider, name/state → live text, picture → picture) in the same place, and hides it in the card. **Split whole card** pulls out every part, leaving the card behind as the background.
