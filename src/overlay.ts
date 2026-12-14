@@ -117,6 +117,21 @@ export class LayerCardOverlay extends LitElement {
     return false;
   }
 
+  /** What a click on layer i picks: the outermost folder around it that is closed in the Layers list, else the layer. */
+  private _pickTarget(i: number): number {
+    let pick = i;
+    let l: OverlayLayer | undefined = this.layers[i];
+    for (let hops = 0; l?.parent !== undefined && hops < 50; hops++) {
+      const p = this.layers.findIndex((x) => x.id === l!.parent);
+      if (p < 0) break;
+      const f = this.layers[p];
+      const closed = !!(f.folder as { collapsed?: boolean } | undefined)?.collapsed || !!(f.share as { collapsed?: boolean } | undefined)?.collapsed;
+      if (closed && f.folder && !this._locked(p)) pick = p;
+      l = f;
+    }
+    return pick;
+  }
+
   /** The anchor point layers turn and scale around, in % of their box. */
   private _origin(l: OverlayLayer | undefined): { x: number; y: number } {
     return originOf(l?.origin as string | undefined);
@@ -162,6 +177,8 @@ export class LayerCardOverlay extends LitElement {
       return;
     }
     const alt = mode === "move" && e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey;
+    // A layer inside a folder that is closed in the Layers list picks that folder (the outermost closed one).
+    if (mode === "move" && !alt && !this.layers[index]?.folder) index = this._pickTarget(index);
     const prev = this.selected;
     if (alt && this.multi.length < 2) {
       // Alt on a stack of layers: a drag copies the selected one if it is under the pointer.
@@ -513,6 +530,17 @@ export class LayerCardOverlay extends LitElement {
         this._select(here[k < 0 ? 0 : (k + 1) % here.length]);
       }
       return;
+    }
+    if (d.layer.folder && !d.moved && d.mode === "move") {
+      // A click (no drag) on a selected folder's box picks the layer under the pointer; a drag still moves the folder.
+      const inside = new Set(descendants(this.layers as LayerConfig[], d.index));
+      const under = this._under(e.clientX, e.clientY).find((j) => j !== d.index && inside.has(j) && !this.layers[j]?.folder && !this._locked(j));
+      const hit = under === undefined ? undefined : this._pickTarget(under);
+      if (hit !== undefined && hit !== d.index) {
+        this._setMulti([]);
+        this._select(hit);
+        return;
+      }
     }
     // Alt+drag leaves the originals where they were and drops a copy here.
     const dup = d.alt && d.moved && d.mode === "move"

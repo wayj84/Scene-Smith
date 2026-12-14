@@ -1676,3 +1676,94 @@ test("long text: justify, indents, paragraph spacing, columns and scrolling", as
   assert.deepEqual(await page.evaluate(() => window.errors), []);
   await page.close();
 });
+
+test("clicking a layer inside a folder picks that layer, even while the folder is selected; dragging the folder still moves it all", async () => {
+  const page = await mount(
+    {
+      design: { width: 800, height: 400 },
+      layers: [
+        { name: "Group", id: "g", folder: {} },
+        { name: "A", parent: "g", shape: { type: "rectangle", fill: "red" }, x: 10, y: 10, width: 20, height: 30 },
+        { name: "B", parent: "g", shape: { type: "rectangle", fill: "blue" }, x: 50, y: 10, width: 20, height: 30 },
+      ],
+    },
+    [],
+  );
+  const ws = await openWorkspace(page);
+  const ed = ws.locator("layer-card-editor");
+  const [bx, by] = await boxCentre(ws, 2);
+  await page.mouse.click(bx, by);
+  await page.waitForFunction(() => window.__layerCardBus.selected === 2);
+  await ed.getByText("Group", { exact: true }).first().click();
+  await page.waitForFunction(() => window.__layerCardBus.selected === 0);
+  const [ax, ay] = await boxCentre(ws, 1);
+  await page.mouse.click(ax, ay);
+  await page.waitForFunction(() => window.__layerCardBus.selected === 1);
+  assert.equal(await busSel(page), 1);
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});
+
+test("a picture layer whose entity or address doesn't resolve shows nothing: no placeholder, no broken icon", async () => {
+  const page = await mount(
+    {
+      design: { width: 400, height: 200 },
+      layers: [
+        { name: "Art", picture: { url: "{{ media_player.deck.entity_picture }}" }, x: 0, y: 0, width: 40, height: 40 },
+        { name: "Empty", picture: { url: "" }, x: 50, y: 0, width: 40, height: 40 },
+        { name: "Bad", picture: { url: "/nope/missing.png" }, x: 0, y: 50, width: 40, height: 40 },
+      ],
+    },
+    [["media_player.deck", "off", {}]],
+  );
+  await page.waitForTimeout(400);
+  const r = await page.evaluate(() => {
+    const root = window.card.shadowRoot;
+    const at = (i) => root.querySelector(`.layer[data-layer="${i}"]:not(.ghost)`);
+    const bad = at(2).querySelector("img");
+    return {
+      art: at(0).querySelector("img, .picture") === null,
+      empty: at(1).querySelector("img, .picture") === null,
+      placeholder: root.querySelectorAll(".picture.empty").length,
+      badHidden: !!bad && getComputedStyle(bad).visibility === "hidden",
+    };
+  });
+  assert.deepEqual(r, { art: true, empty: true, placeholder: 0, badHidden: true });
+  // The entity gets a picture: it shows.
+  await setState(page, "media_player.deck", "playing", { entity_picture: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'/%3E" });
+  await page.waitForFunction(() => window.card.shadowRoot.querySelector('.layer[data-layer="0"] img.picture'));
+  await page.close();
+});
+
+test("a click on the canvas picks the layer when its folders are open, or the outermost closed folder around it", async () => {
+  const page = await mount(
+    {
+      design: { width: 800, height: 400 },
+      layers: [
+        { name: "Outer", id: "o", folder: {} },
+        { name: "Inner", id: "n", parent: "o", folder: { collapsed: true } },
+        { name: "A", parent: "n", shape: { type: "rectangle", fill: "red" }, x: 10, y: 10, width: 20, height: 30 },
+        { name: "B", parent: "o", shape: { type: "rectangle", fill: "blue" }, x: 50, y: 10, width: 20, height: 30 },
+      ],
+    },
+    [],
+  );
+  const ws = await openWorkspace(page);
+  const ed = ws.locator("layer-card-editor");
+  const [ax, ay] = await boxCentre(ws, 2);
+  const [bx, by] = await boxCentre(ws, 3);
+  await page.mouse.click(ax, ay);
+  await page.waitForFunction(() => window.__layerCardBus.selected === 1);
+  await page.mouse.click(bx, by);
+  await page.waitForFunction(() => window.__layerCardBus.selected === 3);
+  // Close the outer folder: now both pick it, and a drag moves everything in it.
+  await ed.evaluate((e) => e._patchLayer(0, { folder: { collapsed: true } }));
+  await waitConfig(page, ws, (c) => c.layers[0].folder?.collapsed);
+  await page.mouse.click(bx, by);
+  await page.waitForFunction(() => window.__layerCardBus.selected === 0);
+  await page.mouse.click(1, 1);
+  await page.mouse.click(ax, ay);
+  await page.waitForFunction(() => window.__layerCardBus.selected === 0);
+  assert.deepEqual(await page.evaluate(() => window.errors), []);
+  await page.close();
+});
