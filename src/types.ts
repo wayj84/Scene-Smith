@@ -337,6 +337,10 @@ export interface PictureConfig {
   tint?: string;
   /** How strongly the tint shows, 0 to 1 (default 1). */
   tint_amount?: number;
+  /** Cuts off see-through edges every time the picture changes, then places it with fit and position. */
+  trim?: boolean;
+  /** Loads the picture again every N minutes (for a fixed address whose picture changes). */
+  refresh?: number;
 }
 
 /** A video: file, link, Home Assistant media, YouTube, a camera, or a WebRTC / go2rtc page. */

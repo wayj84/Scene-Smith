@@ -3872,6 +3872,12 @@ export class LayerCardEditor extends LitElement {
           ${["center", "top", "bottom", "left", "right", "top left", "top right", "bottom left", "bottom right"].map((v) => html`<option value=${v} ?selected=${(pc.position ?? "center") === v}>${v}</option>`)}
         </select></label>
       </div>
+      <label class="check"><input type="checkbox" class="pic-trim" .checked=${!!pc.trim}
+        @change=${(e: Event) => set({ trim: (e.target as HTMLInputElement).checked || undefined })} /> Crop to content on every change</label>
+      ${pc.trim
+        ? html`<div class="muted">Each new picture has its see-through edges cut off, then Fit and Position place it in the box. Works for pictures from Home Assistant (entity pictures, /local) and sites that allow it; others show uncropped.</div>`
+        : nothing}
+      ${this._refreshField(pc as never, (img) => set({ refresh: (img as { refresh?: number }).refresh }))}
     </div>
     <details class="section recolor" ?open=${!!(pc.hue || pc.saturation || pc.lightness || pc.tint)}>
       <summary>Recolour</summary>
@@ -5009,7 +5015,7 @@ export class LayerCardEditor extends LitElement {
         @change=${(e: Event) => {
           const n = Number((e.target as HTMLInputElement).value);
           set({ ...img, refresh: n > 0 ? n : undefined });
-        }} /><span class="muted">minutes (for changing or random pictures; fades to the new one)</span></span>
+        }} /><span class="muted">minutes (for a fixed address whose picture changes)</span></span>
     </label>`;
   }
 

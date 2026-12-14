@@ -1,4 +1,5 @@
 import { LitElement, css, html, nothing, render as litRender, svg, type PropertyValues } from "lit";
+import { alphaBounds } from "./trim";
 import { effectSvg, ghostSvg, isSvgEffect } from "./effects";
 import { collectEntities, collectMediaQueries, hasTimeCondition, type MediaMatcher } from "./conditions";
 import "./editor";
@@ -67,7 +68,7 @@ export function paraStyle(t: NonNullable<LayerConfig["text"]>, columns = true): 
   ].filter(Boolean).join(";");
 }
 
-export const CARD_VERSION = "1.9.3";
+export const CARD_VERSION = "1.9.4";
 
 interface CardHelpers {
   createCardElement(config: unknown): LovelaceCard;
@@ -151,6 +152,66 @@ function usablePicture(url: string | undefined): string | undefined {
   // An address has a slash or a scheme; a bare word is a value that didn't resolve to one.
   return /[/:]/.test(u) ? u : undefined;
 }
+/** Trimmed copies of pictures, by address: an object URL, the original address (couldn't trim) or a pending load. */
+const trimCache = new Map<string, string | Promise<void>>();
+const TRIM_KEEP = 24;
+
+/**
+ * A copy of the picture with its see-through edges cut off, made once per address. Returns undefined while it is
+ * being made (and calls `ready` when done). Pictures that can't be read (another site without CORS) come back as is.
+ */
+export function trimmedPicture(url: string, ready: () => void): string | undefined {
+  const hit = trimCache.get(url);
+  if (typeof hit === "string") return hit;
+  if (hit) {
+    void hit.then(ready);
+    return undefined;
+  }
+  const job = trimPicture(url)
+    .catch(() => url)
+    .then((out) => {
+      trimCache.set(url, out);
+      // Keep the newest few; free the oldest copies.
+      while (trimCache.size > TRIM_KEEP) {
+        const [k, v] = trimCache.entries().next().value as [string, string | Promise<void>];
+        if (typeof v !== "string") break;
+        if (v.startsWith("blob:")) URL.revokeObjectURL(v);
+        trimCache.delete(k);
+      }
+      ready();
+    });
+  trimCache.set(url, job);
+  return undefined;
+}
+
+async function trimPicture(url: string): Promise<string> {
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.decoding = "async";
+  await new Promise<void>((ok, fail) => {
+    img.onload = () => ok();
+    img.onerror = () => fail(new Error("load"));
+    img.src = url;
+  });
+  const w = img.naturalWidth || img.width;
+  const h = img.naturalHeight || img.height;
+  if (!w || !h) return url;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return url;
+  ctx.drawImage(img, 0, 0);
+  const b = alphaBounds(ctx.getImageData(0, 0, w, h).data, w, h); // throws for unreadable pictures
+  if (!b || (b.x0 === 0 && b.y0 === 0 && b.x1 === w && b.y1 === h)) return url;
+  const out = document.createElement("canvas");
+  out.width = b.x1 - b.x0;
+  out.height = b.y1 - b.y0;
+  out.getContext("2d")!.drawImage(c, b.x0, b.y0, out.width, out.height, 0, 0, out.width, out.height);
+  const blob = await new Promise<Blob | null>((ok) => out.toBlob(ok, "image/png"));
+  return blob ? URL.createObjectURL(blob) : url;
+}
+
 /** A picture that fails to load hides itself (and its tint), and shows again once a new address loads. */
 function hideBroken(e: Event): void {
   const img = e.target as HTMLElement;
@@ -1224,6 +1285,8 @@ export class LayerCard extends LitElement {
   /** The biggest picture each layer with a dominant colour fill shows on screen, found in its rendered card. */
   private _shownPics = new Map<number, string>();
   private _picTimer?: number;
+  /** The last trimmed picture each layer showed (kept up while the next one is being trimmed). */
+  private _lastTrim = new Map<number, string>();
 
   private _scanPictures(): void {
     const ls = this._config?.layers ?? [];
@@ -1374,7 +1437,7 @@ export class LayerCard extends LitElement {
     // Text showing the time or "5 minutes ago" is redrawn as time passes.
     timed ||= this._config.layers.some((l) => templateTimed(l.text?.content));
     const turns = this._config.layers.some((l) => l.share?.arrange === "turns");
-    const refresh = this._config.layers.some((l) => Number(l.background_image?.refresh) > 0) || Number(this._config.background_image?.refresh) > 0;
+    const refresh = this._config.layers.some((l) => Number(l.background_image?.refresh) > 0 || Number(l.picture?.refresh) > 0) || Number(this._config.background_image?.refresh) > 0;
     if (turns || timed || refresh) {
       let tick = 0;
       this._clockTimer = window.setInterval(() => {
@@ -2065,7 +2128,14 @@ export class LayerCard extends LitElement {
       const tint = pc.tint ? (pc.tint === "theme" ? "var(--primary-color, #03a9f4)" : pc.tint) : "";
       const mfit = fit === "fill" ? "100% 100%" : fit;
       // Nothing at all until there is a real address that loads: no placeholder, no broken-picture icon.
-      const src = usablePicture(v.picture);
+      const raw = usablePicture(v.picture);
+      // Crop to content: wait for the trimmed copy (a moment), or show the original if its pixels can't be read.
+      // Until a new picture's copy is ready, the previous one stays up, so a song change doesn't flash empty.
+      let src = raw;
+      if (raw && pc.trim) {
+        src = trimmedPicture(raw, () => this.requestUpdate()) ?? this._lastTrim.get(i);
+        if (src) this._lastTrim.set(i, src);
+      }
       content = src
         ? html`<img class="picture" src=${src} alt=${l.name ?? ""} draggable="false" @error=${hideBroken} @load=${showLoaded} style="object-fit:${fit};object-position:${pc.position ?? "center"}${rc ? `;filter:${rc}` : ""}" />${tint
             ? html`<div class="picture tint" style=${`background:${tint};opacity:${Math.max(0, Math.min(1, pc.tint_amount ?? 1))};-webkit-mask:${maskOf(src, pc.position, mfit)};mask:${maskOf(src, pc.position, mfit)}`}></div>`
