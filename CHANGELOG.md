@@ -2,6 +2,12 @@
 
 All notable changes to Layer Card. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.10.1
+
+- Changing the canvas size (width, height, device preset, orientation, pages, or a device layout's own canvas) no
+  longer moves or stretches layers: every layer keeps its place and size in px, measured from the top-left corner.
+  This covers states, scenes, layers in folders and device layouts; layers arranged by a shared space stay as they are.
+
 ## 1.10.0
 
 - Performance page: **⚡ Optimise**. Lists the fixes it can make, with ticks, and shows the score before and after.

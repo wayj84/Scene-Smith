@@ -6,7 +6,7 @@ import { openExpanded, workspaceCard } from "./expand";
 import { findParts, locate, type FoundPart, type PartKind, type PartTweak } from "./analyze";
 import { SHAPES, type GradientConfig, type ShapeConfig } from "./shape";
 import { ADJUST_DEFAULTS, ANIMATIONS, ANIM_EASINGS, TRANSITION_EASINGS, originOf, originValue } from "./style";
-import { containers, descendants, designFor, inLayout, inRule, inScene, layerTree, newId, rescaleY, routeLayout, routeRule, routeScene } from "./layout";
+import { containers, descendants, designFor, inLayout, inRule, inScene, keepInPlace, layerTree, newId, rescaleY, routeLayout, routeRule, routeScene } from "./layout";
 import { renderTemplate } from "./template";
 import { valueOptions } from "./rte";
 import { GOOGLE_FONTS, ensureFonts } from "./richtext";
@@ -520,28 +520,11 @@ export class LayerCardEditor extends LitElement {
       const { pages: _old, ...rest } = d;
       return to > 1 ? { ...rest, pages: to } : rest;
     };
-    const others = (c.layouts ?? []).filter((x) => x.id !== lay).map((x) => x.id);
-    const layers = this._layers.map((l) => {
-      if (l.folder || l.share) return l;
-      if (lay) {
-        const g = inLayout(l, lay);
-        return { ...l, ...routeLayout(l, { y: rescaleY(g.y, from, to), height: rescaleY(g.height, from, to) } as Partial<LayerConfig>, lay) } as LayerConfig;
-      }
-      // The default canvas: other layouts that use these positions keep the old ones.
-      const keep: Record<string, LayerSettings> = { ...(l.layouts ?? {}) };
-      for (const id of others) {
-        const g = { ...(keep[id] ?? {}) } as Record<string, unknown>;
-        if (g.y === undefined && l.y !== undefined) g.y = l.y;
-        if (g.height === undefined && l.height !== undefined) g.height = l.height;
-        if (Object.keys(g).length) keep[id] = g as LayerSettings;
-      }
-      return clean({ ...l, y: rescaleY(l.y, from, to), height: rescaleY(l.height, from, to), layouts: Object.keys(keep).length ? keep : undefined } as LayerConfig);
-    });
+    const layers = keepInPlace(c, { width: 1, height: from }, { width: 1, height: to }, lay);
     if (lay) {
       const list = (c.layouts ?? []).map((x) => (x.id === lay ? { ...x, design: withPages(x.design && x.design.width > 0 ? x.design : c.design!) } : x));
-      this._patchCard({ layouts: list });
-    } else this._patchCard({ design: withPages(c.design) });
-    this._setLayers(layers as LayerConfig[]);
+      this._commit(clean({ ...c, layouts: list, layers }));
+    } else this._commit(clean({ ...c, design: withPages(c.design), layers }));
   };
   private _onBusRedo = (): void => this.redo();
 
@@ -1429,6 +1412,15 @@ export class LayerCardEditor extends LitElement {
     this._fanTimer = window.setTimeout(() => (this._fanOut = false), 0);
   };
 
+  /** Changes the canvas size; layers keep their place and size in px instead of stretching with it. */
+  private _resizeCanvas(design: NonNullable<LayerCardConfig["design"]>, extra: Partial<LayerCardConfig> = {}): void {
+    const c = this._config;
+    if (!c) return;
+    const old = c.design;
+    const layers = old && old.width > 0 && old.height > 0 ? keepInPlace(c, old, design) : c.layers;
+    this._commit(clean({ ...c, ...extra, design, layers }));
+  }
+
   private _patchCard(patch: Partial<LayerCardConfig>): void {
     if (!this._config) return;
     this._commit(clean({ ...this._config, ...patch }));
@@ -1759,15 +1751,15 @@ export class LayerCardEditor extends LitElement {
     const orientation = d?.orientation ?? (d && d.width >= d.height ? "landscape" : "portrait");
     const setMode = (m: string) => {
       if (m === "fluid") return this._patchCard({ design: undefined, fit: undefined });
-      if (m === "custom") return this._patchCard({ design: { preset: "custom", width: d?.width ?? 1280, height: d?.height ?? 800 } });
+      if (m === "custom") return this._resizeCanvas({ ...(d ?? {}), preset: "custom", width: d?.width ?? 1280, height: d?.height ?? 800 });
       const p = PRESETS.find((x) => x.id === m)!;
-      this._patchCard({ design: { preset: p.id, orientation: p.orientation, ...presetSize(p, p.orientation) }, aspect_ratio: undefined, height: undefined });
+      this._resizeCanvas({ ...(d ?? {}), preset: p.id, orientation: p.orientation, ...presetSize(p, p.orientation) }, { aspect_ratio: undefined, height: undefined });
     };
     const setOrientation = (o: "portrait" | "landscape") => {
       if (!d) return;
       const p = PRESETS.find((x) => x.id === d.preset);
       const size = p ? presetSize(p, o) : { width: o === "portrait" ? Math.min(d.width, d.height) : Math.max(d.width, d.height), height: o === "portrait" ? Math.max(d.width, d.height) : Math.min(d.width, d.height) };
-      this._patchCard({ design: { ...d, orientation: o, ...size } });
+      this._resizeCanvas({ ...d, orientation: o, ...size });
     };
     return html`
       <label>Canvas
@@ -1789,11 +1781,11 @@ export class LayerCardEditor extends LitElement {
         : html`${mode === "custom"
               ? html`<label>Width (px)
                     <input type="number" min="100" .value=${String(d.width)}
-                      @change=${(e: Event) => this._patchCard({ design: { ...d, width: Number((e.target as HTMLInputElement).value) || d.width } })} />
+                      @change=${(e: Event) => this._resizeCanvas({ ...d, width: Number((e.target as HTMLInputElement).value) || d.width })} />
                   </label>
                   <label>Height (px)
                     <input type="number" min="100" .value=${String(d.height)}
-                      @change=${(e: Event) => this._patchCard({ design: { ...d, height: Number((e.target as HTMLInputElement).value) || d.height } })} />
+                      @change=${(e: Event) => this._resizeCanvas({ ...d, height: Number((e.target as HTMLInputElement).value) || d.height })} />
                   </label>`
               : nothing}
             <label>Orientation
@@ -2488,30 +2480,20 @@ export class LayerCardEditor extends LitElement {
       ${Array.from({ length: down * across }, (_, k) => html`<span class=${k === 0 ? "first" : ""}>${k + 1}</span>`)}</div>`;
   }
 
-  /**
-   * Changes the canvas size, keeping every layer where it is on screen: % positions and sizes are
-   * rescaled so the same px results.
-   */
-  private _resizeCanvas(w: number, h: number, extra: Partial<NonNullable<LayerCardConfig["design"]>>): void {
-    const d = this._config?.design;
-    if (!d) return;
-    this._rescaleLayers(d.width / w, d.height / h, { ...d, ...extra, width: w, height: h });
+  /** A device layout's own canvas changes size; its layers keep their px place. */
+  private _resizeLayout(id: string, size: { width?: number; height?: number }): void {
+    const c = this._config!;
+    const cur = designFor(c, id)!;
+    const next = { ...cur, ...size };
+    const layers = keepInPlace(c, cur, next, id);
+    const layouts = (c.layouts ?? []).map((x) => (x.id === id ? { ...x, design: { ...(x.design ?? c.design!), ...size } } : x));
+    this._commit(clean({ ...c, layouts, layers }));
   }
 
-  /** Multiplies top-level % positions and sizes by kx/ky (so they keep their px place) and sets the design. */
+  /** Multiplies % positions and sizes by kx/ky (so they keep their px place) and sets the design. */
   private _rescaleLayers(kx: number, ky: number, design: NonNullable<LayerCardConfig["design"]>): void {
     const c = this._config!;
-    const pct = (v: unknown, k: number): unknown =>
-      typeof v === "number" ? Math.round(v * k * 100) / 100 : typeof v === "string" && /^-?[\d.]+%$/.test(v.trim()) ? `${Math.round(parseFloat(v) * k * 100) / 100}%` : v;
-    const layers = c.layers.map((l) => {
-      if (l.parent || l.folder || l.share) return l;
-      const n: LayerConfig = { ...l };
-      if (kx !== 1 && n.x !== undefined) n.x = pct(n.x, kx) as LayerConfig["x"];
-      if (kx !== 1 && n.width !== undefined) n.width = pct(n.width, kx) as LayerConfig["width"];
-      if (ky !== 1 && n.y !== undefined) n.y = pct(n.y, ky) as LayerConfig["y"];
-      if (ky !== 1 && n.height !== undefined && n.height !== "auto") n.height = pct(n.height, ky) as LayerConfig["height"];
-      return n;
-    });
+    const layers = keepInPlace(c, { width: kx, height: ky }, { width: 1, height: 1 });
     const next: Record<string, unknown> = { ...design };
     for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
     this._commit(clean({ ...c, design: next as unknown as LayerCardConfig["design"], layers }));
@@ -5496,9 +5478,9 @@ export class LayerCardEditor extends LitElement {
                 @change=${(e: Event) => setList(ls.map((x) => (x.id === def.id ? { ...x, media: (e.target as HTMLInputElement).value.trim() || undefined } : x)))} /></label>
               ${c.design
                 ? html`<label class="inline">Canvas <input type="number" class="small" min="100" .value=${String(def.design?.width ?? c.design.width)}
-                      @change=${(e: Event) => setList(ls.map((x) => (x.id === def.id ? { ...x, design: { ...(x.design ?? c.design!), width: Number((e.target as HTMLInputElement).value) || c.design!.width } } : x)))} />
+                      @change=${(e: Event) => this._resizeLayout(def.id, { width: Number((e.target as HTMLInputElement).value) || c.design!.width })} />
                     × <input type="number" class="small" min="100" .value=${String(def.design?.height ?? c.design.height)}
-                      @change=${(e: Event) => setList(ls.map((x) => (x.id === def.id ? { ...x, design: { ...(x.design ?? c.design!), height: Number((e.target as HTMLInputElement).value) || c.design!.height } } : x)))} /> px</label>`
+                      @change=${(e: Event) => this._resizeLayout(def.id, { height: Number((e.target as HTMLInputElement).value) || c.design!.height })} /> px</label>`
                 : nothing}
               <button class="danger" @click=${() => {
                 setList(ls.filter((x) => x.id !== def.id));
