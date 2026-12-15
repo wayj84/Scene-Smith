@@ -186,3 +186,80 @@ export function warpMatrix(w: number, h: number, warp: number[]): string | undef
   const f = (n: number) => Number(n.toFixed(8));
   return `matrix3d(${f(a / w)}, ${f(d / w)}, 0, ${f(g / w)}, ${f(b / h)}, ${f(e / h)}, 0, ${f(hh / h)}, 0, 0, 1, 0, ${f(x0)}, ${f(y0)}, 0, 1)`;
 }
+
+/** Scales a % position or size by `k` (px and other units stay as they are). */
+function scalePct(v: unknown, k: number): unknown {
+  if (k === 1) return v;
+  if (typeof v === "number") return Math.round(v * k * 100) / 100;
+  if (typeof v === "string" && /^-?[\d.]+%$/.test(v.trim())) return `${Math.round(parseFloat(v) * k * 100) / 100}%`;
+  return v;
+}
+
+function scaleGeo<T extends Record<string, unknown>>(g: T, sx: number, sy: number): T {
+  const out = { ...g } as Record<string, unknown>;
+  for (const k of ["x", "width"]) if (out[k] !== undefined) out[k] = scalePct(out[k], sx);
+  for (const k of ["y", "height"]) if (out[k] !== undefined) out[k] = scalePct(out[k], sy);
+  return out as T;
+}
+
+/**
+ * The canvas changes size from `from` to `to` (px): every layer keeps its place and size in px, anchored at the
+ * top-left, instead of stretching with its % values. With `layout`, only that device layout's canvas changed.
+ * Layouts with a canvas of their own keep the old values when the main canvas changes.
+ */
+export function keepInPlace(
+  c: LayerCardConfig,
+  from: { width: number; height: number },
+  to: { width: number; height: number },
+  layout?: string,
+): LayerConfig[] {
+  const sx = from.width / to.width;
+  const sy = from.height / to.height;
+  const layers = c.layers ?? [];
+  if (!(sx > 0) || !(sy > 0) || (sx === 1 && sy === 1)) return layers;
+  const own = new Set((c.layouts ?? []).filter((x) => x.design && x.design.width > 0 && x.design.height > 0).map((x) => x.id));
+  const GEO = ["x", "y", "width", "height"] as const;
+  const byId = new Map(layers.filter((l) => l.id).map((l) => [l.id!, l]));
+  // Layers inside a shared space are placed by it (rows, columns, turns), not on the canvas.
+  const inShare = (l: LayerConfig): boolean => {
+    const seen = new Set<string>();
+    for (let p = l.parent ? byId.get(l.parent) : undefined; p && !seen.has(p.id!); p = p.parent ? byId.get(p.parent) : undefined) {
+      seen.add(p.id!);
+      if (p.share) return true;
+    }
+    return false;
+  };
+  return layers.map((l) => {
+    if (l.folder || inShare(l)) return l;
+    if (layout) {
+      const g = inLayout(l, layout) as unknown as Record<string, unknown>;
+      const set: Record<string, unknown> = { ...(l.layouts?.[layout] ?? {}) };
+      for (const k of GEO) if (g[k] !== undefined) set[k] = g[k];
+      return { ...l, layouts: { ...(l.layouts ?? {}), [layout]: scaleGeo(set, sx, sy) as LayerSettings } } as LayerConfig;
+    }
+    const next = scaleGeo(l as unknown as Record<string, unknown>, sx, sy) as unknown as LayerConfig;
+    if (l.overrides) next.overrides = l.overrides.map((o) => (o.set ? { ...o, set: scaleGeo(o.set as Record<string, unknown>, sx, sy) as LayerSettings } : o));
+    if (l.scenes) next.scenes = Object.fromEntries(Object.entries(l.scenes).map(([k, s]) => [k, scaleGeo(s as Record<string, unknown>, sx, sy)])) as LayerConfig["scenes"];
+    if (l.layouts) {
+      const keep: Record<string, LayerSettings> = {};
+      for (const [id, g0] of Object.entries(l.layouts)) {
+        const g = { ...(g0 ?? {}) } as Record<string, unknown>;
+        if (own.has(id)) {
+          // Measured against its own canvas: it keeps the main canvas's old values it was using.
+          for (const k of GEO) if (g[k] === undefined && (l as unknown as Record<string, unknown>)[k] !== undefined) g[k] = (l as unknown as Record<string, unknown>)[k];
+          keep[id] = g as LayerSettings;
+        } else keep[id] = scaleGeo(g, sx, sy) as LayerSettings;
+      }
+      next.layouts = keep;
+    } else if (own.size) {
+      const keep: Record<string, LayerSettings> = {};
+      for (const id of own) {
+        const g: Record<string, unknown> = {};
+        for (const k of GEO) if ((l as unknown as Record<string, unknown>)[k] !== undefined) g[k] = (l as unknown as Record<string, unknown>)[k];
+        if (Object.keys(g).length) keep[id] = g as LayerSettings;
+      }
+      if (Object.keys(keep).length) next.layouts = keep;
+    }
+    return next;
+  });
+}
