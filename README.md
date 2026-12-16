@@ -316,10 +316,7 @@ A tap can switch scene too: **Show or hide layers › Switch scene** (`tap_actio
 ## Building faster
 
 - **New card**: File › New picks a screen size, movement, background and what to start from.
-- **Describe it (AI builder)**: File › Describe it. Say what you want; Home Assistant's
-  [AI Task](https://www.home-assistant.io/integrations/ai_task/) designs the card with your own entities, and Layer
-  Card leaves out anything that isn't in your home. Needs an AI integration (OpenAI, Google Gemini, Anthropic,
-  Ollama…) picked under Settings › System › General › AI suggestions. Undo puts the card back.
+- **[AI Studio](docs/ai-studio.md)** opens from File › AI Studio. Create layers, edit a selection, improve a layout or diagnose issues. Compare the proposed design with your current card, refine it, then apply it in one undoable step. Uses Home Assistant's [AI Task](https://www.home-assistant.io/integrations/ai_task/).
 - **Photoshop and Figma**: File › Photoshop or Figma (PSD, SVG). Every layer of the file becomes a layer in the same
   place; groups become folders; Photoshop text stays editable text. From Figma, select a frame and Export › SVG
   (untick "Outline text" to keep text editable). Pictures are uploaded to Home Assistant. The PSD reader

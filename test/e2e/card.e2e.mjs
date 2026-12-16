@@ -2364,3 +2364,64 @@ test("automatic tap handling preserves assigned gestures, scrolling and manual o
   assert.deepEqual(events, ["auto", "auto", "auto", "auto", "auto", "none", "none"]);
   await page.close();
 });
+
+test("AI Studio reviews and refines an isolated proposal before a single undoable commit", async () => {
+  const page = await mount({ layers: [
+    { id:"deck", name:"Deck", folder:{} },
+    { name:"Vinyl", parent:"deck", shape:{type:"ellipse",fill:"#123456"}, width:40, height:40 },
+  ] }, [["ai_task.design","ready",{}]]);
+  page.setDefaultTimeout(4500);
+  const ws = await openWorkspace(page);
+  const ed = ws.locator("layer-card-editor");
+  const original = await wsConfig(ws);
+  await ed.evaluate(e => {
+    window.prompts = [];
+    e._hass.connection = { sendMessagePromise: async msg => {
+      window.prompts.push(msg.service_data.instructions);
+      const set = window.prompts.length === 1 ? {width:32} : {opacity:0.7};
+      return {response:{data:{summary:"Updated vinyl", edits:[{index:1,set}]}}};
+    }};
+    e._openModal({kind:"ai",index:-1});
+  });
+  const panel = ed.locator(".ai-studio");
+  await panel.locator("textarea").fill("Shrink the vinyl by 20%");
+  await panel.getByText("Preview changes", {exact:true}).click();
+  await panel.getByText("Updated vinyl").waitFor();
+  assert.equal(await panel.locator(".design-preview layer-card").count(),2);
+  assert.deepEqual(await wsConfig(ws),original);
+  await panel.locator("textarea").fill("Now reduce opacity");
+  await panel.getByText("Update preview").click();
+  await panel.getByText(/Vinyl · opacity/).waitFor();
+  assert.match(await page.evaluate(()=>window.prompts[1]),/"width":32/);
+  assert.deepEqual(await wsConfig(ws),original);
+  await panel.getByText("Apply changes").click();
+  assert.deepEqual((await wsConfig(ws)).layers[1], {...original.layers[1],width:32,opacity:0.7});
+  await page.keyboard.press("Control+z");
+  await waitConfig(page,ws,c=>c.layers[1].width===40);
+  assert.deepEqual(await wsConfig(ws),original);
+  assert.deepEqual(await page.evaluate(()=>errors),[]);
+  await page.close();
+});
+
+test("AI Studio ignores cancelled results and never applies a malformed reply", async () => {
+  const page = await mount({ layers:[{name:"Lamp",shape:{type:"ellipse"},width:20}] }, [["ai_task.demo","ready",{}]]);
+  page.setDefaultTimeout(4000);
+  const ws = await openWorkspace(page);
+  const ed = ws.locator("layer-card-editor");
+  const original = await wsConfig(ws);
+  await ed.evaluate(e=>{
+    e._hass.connection = {sendMessagePromise: () => new Promise(resolve => { window.answerStudio = resolve; })};
+    e._openModal({kind:"ai",index:-1});
+  });
+  const panel = ed.locator(".ai-studio");
+  await panel.locator("textarea").fill("Change the lamp");
+  await panel.getByText("Preview changes", {exact:true}).click();
+  await panel.getByText("Stop waiting").click();
+  await page.evaluate(()=>window.answerStudio({response:{data:{edits:[{index:0,set:{width:15}}]}}}));
+  await panel.getByText("Preview changes", {exact:true}).click();
+  await page.evaluate(()=>window.answerStudio({response:{data:"{invalid}"}}));
+  await panel.getByRole("alert").waitFor();
+  assert.equal(await panel.getByText("Apply changes").count(),0);
+  assert.deepEqual(await wsConfig(ws),original);
+  await page.close();
+});

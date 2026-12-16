@@ -35,7 +35,9 @@ import { canFinishCrop, finishCrop, openCrop, wholeRect } from "./crop";
 import { readPsdFile, readSvgFile, type ImportResult } from "./importfile";
 import { BG_MODELS, cutAuto, cutColour, fitPng, type BgMethod } from "./bgremove";
 import { fetchPicture, isLocal, localPath, mayHoldPicture, nameFrom, pictureSize, placePicture, prepareForUpload, readTransfer, type Dropped } from "./dropimport";
-import { aiEntities, aiPrompt, aiTaskEntities, cleanAiDesign, runAiTask } from "./ai";
+import { aiTaskEntities, runAiTask } from "./ai";
+import { modes, propose, studioRequest, inspectLayers, type Draft as AiDraft, type Mode as AiMode } from "./ai-studio";
+import { simulatedHass } from "./simulation";
 import { describeChange } from "./history";
 import { areaOf, assetFile, fetchLocal, designConfig, designFileName, entitiesIn, exportDesign, parseDesign, renameIds, replaceEntities, slotsFor, suggestEntities, type DesignFile } from "./design";
 import { BUILTIN_TEMPLATES, mergeTemplates, remoteTemplates, templatePacks } from "./templates";
@@ -213,10 +215,12 @@ export class LayerCardEditor extends LitElement {
   /** A picture was dropped on a layer that can take it: what to do with it. */
   private _dropMenu?: { items: Dropped[]; index: number; part?: string; x: number; y: number; at?: { x: number; y: number } };
   /** Pop-up: the card editor, adding a layer (or changing a layer's card), or a shared space's options. */
-  /** Describe-it AI builder. */
-  private _ai: { text: string; area: string; entity: string; mode: "replace" | "add"; busy?: boolean; error?: string; notes?: string[] } = {
-    text: "", area: "", entity: "", mode: "replace",
-  };
+  /** AI Studio proposals live in this editor session. */
+  private _aiRequest = 0;
+  private _ai: {
+    text: string; area: string; entity: string; mode: AiMode; history: string[];
+    busy?: boolean; error?: string; advice?: string; draft?: AiDraft; base?: string; reference?: File;
+  } = { text:"", area:"", entity:"", mode:"Edit", history:[] };
   /** File > New. */
   private _new: {
     cat: string; preset: string; orientation: "portrait" | "landscape"; width: number; height: number; fit: "width" | "screen";
@@ -708,6 +712,11 @@ export class LayerCardEditor extends LitElement {
 
   private _openModal(m: LayerCardEditor["_modal"]): void {
     this._inspector.stop();
+    if (this._modal?.kind === "ai" && m?.kind !== "ai") {
+      this._aiRequest++;
+      this._ai = { ...this._ai, busy:false };
+    }
+    if (m?.kind === "ai" && !this._ai.draft && !this._layers.length) this._ai = { ...this._ai, mode:"Create" };
     this._modal = m;
     this._menu = undefined;
     this._cp = undefined;
@@ -3857,15 +3866,15 @@ export class LayerCardEditor extends LitElement {
     </details>`;
   }
 
-  /** Uploads a video into Home Assistant's media (Media → My media) and returns its media-source address. */
-  private async _uploadVideo(file: File): Promise<string> {
+  /** Uploads to Home Assistant media and returns its media-source address. */
+  private async _uploadMedia(file: File): Promise<string> {
     const h = this._hass as unknown as { fetchWithAuth?: (path: string, init?: RequestInit) => Promise<Response> } | undefined;
     if (!h?.fetchWithAuth) throw new Error("Uploading needs Home Assistant");
     const body = new FormData();
     body.append("media_content_id", "media-source://media_source/local/.");
     body.append("file", file);
     const r = await h.fetchWithAuth("/api/media_source/local_source/upload", { method: "POST", body });
-    if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? "Only admins can upload media" : r.status === 413 ? "That video is too big" : `Upload failed (${r.status})`);
+    if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? "Only admins can upload media" : r.status === 413 ? "That file is too big" : `Upload failed (${r.status})`);
     const { media_content_id } = (await r.json()) as { media_content_id: string };
     return media_content_id;
   }
@@ -3886,7 +3895,7 @@ export class LayerCardEditor extends LitElement {
       this._uploading = key;
       this._uploadError = undefined;
       this.requestUpdate();
-      this._uploadVideo(file)
+      this._uploadMedia(file)
         .then((id) => put({ source: "url", url: id }))
         .catch((err: Error) => (this._uploadError = { key, text: err.message }))
         .finally(() => {
@@ -5698,7 +5707,7 @@ export class LayerCardEditor extends LitElement {
       title = "New card";
       body = this._renderNew();
     } else if (m.kind === "ai") {
-      title = "✨ Describe it: AI builder";
+      title = "✨ AI Studio";
       body = this._renderAi();
     } else if (m.kind === "designs") {
       title = "Starter designs";
@@ -5787,7 +5796,7 @@ export class LayerCardEditor extends LitElement {
   }
 
   /** A small live copy of a design, at the card's real layout. */
-  private _designThumb(key: string, cfg: LayerCardConfig): HTMLElement {
+  private _designThumb(key: string, cfg: LayerCardConfig, readOnly = false): HTMLElement {
     let el = this._thumbs.get(key);
     if (!el) {
       el = document.createElement("layer-card") as NonNullable<typeof el>;
@@ -5803,7 +5812,7 @@ export class LayerCardEditor extends LitElement {
         /* a broken design shows nothing */
       }
     }
-    el.hass = this._hass;
+    el.hass = readOnly && this._hass ? simulatedHass(this._hass, new Map()) : this._hass;
     return el;
   }
 
@@ -5831,7 +5840,7 @@ export class LayerCardEditor extends LitElement {
         ${mine ? html`<button class="tile-del" title="Remove from my designs" @click=${() => this._storeMyDesigns(this._myDesigns.filter((x) => x !== t))}>✕</button>` : nothing}
       </div>`;
     return html`<div class="gallery">
-      <button class="ai-start" @click=${() => this._openModal({ kind: "ai", index: -1 })}>✨ <b>Describe it</b> <span class="muted">and the AI builds it with your entities</span></button>
+      <button class="ai-start" @click=${() => this._openModal({ kind: "ai", index: -1 })}>✨ <b>AI Studio</b> <span class="muted">Create, edit, enhance or diagnose</span></button>
       <div class="muted">Pick a design, match your entities, then check the preview. You can add it as a folder or replace the current card.</div>
       ${this._library.header([...this._templates, ...this._myDesigns], () => this.requestUpdate())}
       <label>Search designs
@@ -5972,7 +5981,7 @@ export class LayerCardEditor extends LitElement {
       ["map", "Map", "Pinch, zoom and drag"],
     ];
     const starts: [string, string][] = [
-      ["blank", "Blank"], ["gallery", "Starter design"], ["ai", "✨ Describe it (AI)"],
+      ["blank", "Blank"], ["gallery", "Starter design"], ["ai", "✨ AI Studio"],
       ["psd", "Photoshop or Figma file"], ["picture", "A picture"], ["yaml", "Paste YAML"],
     ];
     return html`<div class="new-doc">
@@ -6320,68 +6329,113 @@ export class LayerCardEditor extends LitElement {
 
   private _renderAi(): TemplateResult {
     const a = this._ai;
-    const set = (p: Partial<typeof a>) => (this._ai = { ...a, ...p });
+    const config = this._config!;
+    const draft = a.draft;
+    const set = (patch: Partial<typeof a>) => (this._ai = { ...this._ai, ...patch });
     const tasks = aiTaskEntities(this._hass);
-    const areas = Object.values((this._hass as unknown as { areas?: Record<string, { area_id: string; name: string }> } | undefined)?.areas ?? {});
-    const ideas = [
-      "A living room remote: big title, the lights as toggles, a brightness slider, temperature and humidity, dark glass panels",
-      "Wall tablet home screen: time-style heading, weather, who is home, and a row of scene buttons",
-      "Minimal bedroom card: lamp toggles, blinds slider, climate knob, soft warm colours",
-    ];
-    return html`<div class="design-fields ai-form">
-      <div class="muted">Say what you want and Home Assistant's AI Task builds it with your real entities. You can change everything afterwards, and Undo puts the card back.</div>
-      ${tasks.length
-        ? nothing
-        : html`<div class="warn">No AI Task is set up in Home Assistant yet. Add an AI integration (OpenAI, Google Gemini, Anthropic, Ollama…) and pick it under Settings › System › General › AI suggestions, then come back.</div>`}
-      <label>What should it look like?
-        <textarea rows="5" .value=${a.text} placeholder="e.g. ${ideas[0]}" @input=${(e: Event) => (this._ai = { ...this._ai, text: (e.target as HTMLTextAreaElement).value })}></textarea>
-      </label>
-      <div class="ai-ideas">${ideas.map((t) => html`<button class="chip" @click=${() => set({ text: t })}>${t.split(":")[0]}</button>`)}</div>
-      ${areas.length
-        ? html`<label>Use the entities in <select .value=${a.area} @change=${(e: Event) => set({ area: (e.target as HTMLSelectElement).value })}>
-            <option value="">The whole home</option>${areas.map((x) => html`<option value=${x.area_id} ?selected=${a.area === x.area_id}>${x.name}</option>`)}</select></label>`
-        : nothing}
-      ${tasks.length > 1
-        ? haSelector(this._hass, entitySelector(["ai_task"]), a.entity, (v) => set({ entity: String(v ?? "") }), {
-            label: "AI Task (empty = Home Assistant's default)",
-            fallback: () => html`<label>AI Task <select @change=${(e: Event) => set({ entity: (e.target as HTMLSelectElement).value })}>
-              <option value="">Default</option>${tasks.map((t) => html`<option value=${t} ?selected=${a.entity === t}>${t}</option>`)}</select></label>`,
-          })
-        : nothing}
-      <div class="ai-mode">
-        <label class="check"><input type="radio" name="ai-mode" .checked=${a.mode === "replace"} @change=${() => set({ mode: "replace" })} /> Replace this card's layers</label>
-        <label class="check"><input type="radio" name="ai-mode" .checked=${a.mode === "add"} @change=${() => set({ mode: "add" })} /> Add on top, in a folder</label>
+    const areas = Object.values((this._hass as unknown as { areas?: Record<string, { area_id: string; name: string }> })?.areas ?? {});
+    const examples = {
+      Edit: "Make the selected layer 20% smaller and move it right",
+      Create: "Build a music panel with track title, artwork tile and a volume slider",
+      Enhance: "Improve spacing and contrast while keeping my colour palette",
+      Diagnose: "Why might my controls be hard to tap?",
+    };
+    const selected = this._selection().map(i => this._layers[i]?.name || "Layer " + (i + 1));
+    const stale = !!a.base && a.base !== JSON.stringify(config);
+    const findings = a.mode === "Diagnose" ? inspectLayers(draft?.config ?? config, this._hass) : [];
+    const preview = (key: string, label: string, cfg: LayerCardConfig) => html`
+      <section><b>${label}</b><div inert class="design-preview">
+        ${this._designThumb(key, { ...cfg, fit:"width" }, true)}
+      </div></section>`;
+    return html`<div class="ai-studio">
+      <div class="design-fields ai-form">
+        <div class="ai-mode">${modes.map(mode => html`<button ?disabled=${a.busy}
+          aria-pressed=${mode === a.mode} @click=${() => set({mode, error:undefined, advice:undefined})}>${mode}</button>`)}</div>
+        <small>${selected.length ? "Selected · " + selected.join(", ") : this._layers.length + " layers"} · Base design</small>
+        ${a.mode === "Create" ? html`<small>New layers go into a folder above the current design.</small>` : nothing}
+        ${a.mode === "Diagnose" ? html`<b>Local checks</b>
+          ${findings.length ? findings.map(note => html`<small>${note}</small>`) : html`<small>No common configuration issues found.</small>`}` : nothing}
+        ${a.history.length ? html`<details><summary>Recent requests</summary>
+          ${a.history.map(t => html`<p>${t}</p>`)}</details>` : nothing}
+        <label>${draft ? "Refine the proposal" : "Your request"}
+          <textarea rows="4" ?disabled=${a.busy} .value=${a.text} placeholder=${examples[a.mode]}
+            @input=${(e: Event) => set({text:(e.target as HTMLTextAreaElement).value})}></textarea>
+        </label>
+        <button class="link" ?disabled=${a.busy} @click=${() => set({text:examples[a.mode]})}>Use example</button>
+        ${areas.length ? html`<label>Entity suggestions
+          <select ?disabled=${a.busy} @change=${(e: Event) => set({area:(e.target as HTMLSelectElement).value})}>
+            <option value="">Whole home</option>${areas.map(x => html`<option value=${x.area_id} ?selected=${a.area === x.area_id}>${x.name}</option>`)}
+          </select></label>` : nothing}
+        ${tasks.length ? html`<label>Home Assistant AI Task
+          <select ?disabled=${a.busy} @change=${(e: Event) => set({entity:(e.target as HTMLSelectElement).value})}>
+            <option value="">Default</option>${tasks.map(t => html`<option ?selected=${a.entity === t}>${t}</option>`)}
+          </select></label>` : html`<div class="warn">Set up an AI Task in Home Assistant to send requests. Local checks work in Diagnose.</div>`}
+        <details><summary>Reference image (optional)</summary>
+          <p>Requires an image-capable AI Task. Sending a request saves the chosen image in Home Assistant Media and shares it with the provider.</p>
+          <input aria-label="Reference image" type="file" accept="image/png,image/jpeg,image/webp" ?disabled=${a.busy}
+            @change=${(e: Event) => { const el = e.target as HTMLInputElement; set({reference:el.files?.[0]}); el.value = ""; }}>
+        </details>
+        ${a.reference ? html`<small>Attached · ${a.reference.name} <button ?disabled=${a.busy} @click=${() => set({reference:undefined})}>Remove</button></small>` : nothing}
+        <small>Shares recent requests, layer names, text, layout details and suggested entity states with your AI Task. Canvas images are excluded.</small>
+        ${a.busy ? html`<button @click=${() => { this._aiRequest++; set({busy:false}); }}>Stop waiting</button>` :
+          html`<button class="primary-btn" ?disabled=${stale || !a.text.trim() || !tasks.length} @click=${() => this._runAi()}>
+            ${a.mode === "Diagnose" ? "Ask for diagnosis" : draft ? "Update preview" : "Preview changes"}</button>`}
+        <div role="status">${a.busy ? "Waiting for Home Assistant…" : a.advice}</div>
+        ${a.error ? html`<div role="alert" class="warn">${a.error}</div>` : nothing}
       </div>
-      <div class="actions">
-        <button class="primary-btn" ?disabled=${!!a.busy || !a.text.trim() || !tasks.length} @click=${() => this._runAi()}>${a.busy ? "Designing… (can take a minute)" : "✨ Build it"}</button>
+      <div class="design-fields">
+        <div class="ai-compare">${preview("ai-before","Current",config)}
+          ${draft ? preview("ai-after","Proposed",draft.config) : nothing}</div>
+        ${draft ? html`<strong>${draft.summary || "Review changes"}</strong>
+          ${draft.changes.map(change => html`<div>${change}</div>`)}
+          ${draft.notes.map(note => html`<div class="warn">${note}</div>`)}
+          ${stale ? html`<div class="warn">The card changed. Discard this proposal before continuing.</div>` : nothing}
+          <div class="actions">
+            <button ?disabled=${a.busy} @click=${() => set({draft:undefined,base:undefined,history:[],error:undefined,advice:undefined})}>Discard</button>
+            <button class="primary-btn" ?disabled=${a.busy || stale} @click=${() => {
+              if (a.base !== JSON.stringify(this._config)) return;
+              this._commit(draft.config);
+              set({draft:undefined,base:undefined,history:[],advice:undefined,error:undefined});
+              this._openModal(undefined);
+              this._note = "AI Studio changes applied. Undo restores the previous design.";
+            }}>Apply changes</button>
+          </div>` : html`<small>Review a proposal here before applying it. You can refine it with another request.</small>`}
       </div>
-      ${a.error ? html`<div class="warn">${a.error}</div>` : nothing}
-      ${a.notes?.length ? html`<div class="muted">${a.notes.map((n) => html`<div>${n}</div>`)}</div>` : nothing}
     </div>`;
   }
 
   private async _runAi(): Promise<void> {
     const a = this._ai;
-    if (!this._config) return;
-    this._ai = { ...a, busy: true, error: undefined, notes: undefined };
+    if (!this._config || !this._hass || a.busy) return;
+    const id = ++this._aiRequest;
+    const base = JSON.stringify(this._config);
+    const cfg = a.draft?.config ?? this._config;
+    this._ai = { ...a, busy:true, error:undefined, advice:undefined };
     try {
-      const d = designFor(this._config, bus().layout || undefined);
+      const d = designFor(cfg, undefined);
       const size = { width: d?.width ?? Math.round(bus().canvas.width || 800), height: d?.height ?? Math.round(bus().canvas.height || 600) };
-      const prompt = aiPrompt(a.text.trim(), aiEntities(this._hass, a.area || undefined), size);
-      const answer = await runAiTask(this._hass, prompt, a.entity || undefined);
-      const { name, config, notes } = cleanAiDesign(answer, this._hass);
-      if (a.mode === "replace") {
-        this._commit(clean({ ...this._config, ...(config.background ? { background: config.background } : {}), layers: config.layers }));
-        this._select(-1);
-      } else {
-        const folder: LayerConfig = { name, id: newId("folder"), folder: {} };
-        this._setLayers([...this._layers, folder, ...config.layers.map((l) => ({ ...l, parent: folder.id }))]);
+      const request = studioRequest(cfg, this._hass, a.area, a.text.trim(), size, a.mode, this._selection(), a.history);
+      let reference: string | undefined;
+      if (a.reference) {
+        const file = a.reference;
+        const filename = "layer-card-reference-" + newId("image") + "." + file.name.split(".").pop();
+        reference = await this._uploadMedia(new File([file], filename, { type:file.type }));
+        if (id !== this._aiRequest) return;
+        request.instructions += "\nUse the attached reference for visual layout and styling.";
       }
-      this._ai = { ...this._ai, busy: false, notes: [`Built “${name}” with ${config.layers.length} layers.`, ...notes] };
-      if (!notes.length) this._openModal(undefined);
-      this._note = `✨ Built “${name}”. Undo (Ctrl+Z) puts the card back.`;
+      const answer = await runAiTask(this._hass, request.instructions, a.entity || undefined, reference);
+      if (id !== this._aiRequest) return;
+      if (base !== JSON.stringify(this._config)) throw Error("The card changed during generation. Please try again.");
+      const result = propose(cfg, answer, a.mode, request.allowed, this._hass);
+      const history = [...a.history,a.text.trim()].slice(-3);
+      if (a.mode === "Diagnose") {
+        this._ai = { ...a, reference:undefined, history, busy:false, error:undefined, text:"", advice:result.summary };
+        return;
+      }
+      const draft = { ...result, changes:[...(a.draft?.changes ?? []), ...result.changes], notes:[...(a.draft?.notes ?? []), ...result.notes] };
+      this._ai = { ...a, reference:undefined, mode:"Edit", history, base, draft, text:"", busy:false, error:undefined, advice:undefined };
     } catch (e) {
-      this._ai = { ...this._ai, busy: false, error: (e as Error).message };
+      if (id === this._aiRequest) this._ai = { ...a, busy:false, error:(e as Error).message || String(e) };
     }
   }
 
@@ -6393,7 +6447,7 @@ export class LayerCardEditor extends LitElement {
       const urls: Record<string, string> = {};
       for (const [k, a] of Object.entries(d.file.assets ?? {})) {
         const f = d.pics[k] ?? (a.data ? assetFile(a, k) : undefined);
-        if (f) urls[k] = f.type.startsWith("video/") ? await this._uploadVideo(f) : await this._upload(f);
+        if (f) urls[k] = f.type.startsWith("video/") ? await this._uploadMedia(f) : await this._upload(f);
       }
       const cfg = designConfig(d.file, d.map, urls);
       if (mode === "replace") {
@@ -8604,6 +8658,15 @@ export class LayerCardEditor extends LitElement {
       padding: 8px 10px;
       font-size: 13px;
     }
+    .modal.ai { width:min(1190px,96vw); }
+    .ai-studio { display:grid; grid-template-columns:minmax(270px,1fr) minmax(0,2fr); gap:22px; }
+    .ai-studio .ai-mode { gap:5px; }
+    .ai-mode button[aria-pressed=true] { background:#12667b; color:white; }
+    .ai-studio small { line-height:1.5; }
+    .ai-studio .design-fields { min-width:0; overflow-wrap:anywhere; }
+    .ai-compare { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr)); }
+    .ai-compare .design-preview { margin-top:8px; border:1px solid var(--divider-color,#8885); }
+    @media(max-width:740px) { .ai-studio { grid-template-columns:minmax(0,1fr); } }
     .ai-form textarea {
       width: 100%;
       box-sizing: border-box;

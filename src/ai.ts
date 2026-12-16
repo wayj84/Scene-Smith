@@ -1,7 +1,7 @@
 import type { Hass, LayerCardConfig, LayerConfig } from "./types";
 
 /**
- * Describe-it builder: Home Assistant's AI Task (ai_task.generate_data) writes a layout from a sentence,
+ * AI Studio: Home Assistant's AI Task (ai_task.generate_data) writes a layout from a sentence,
  * using the home's real entities. The answer is checked and cleaned here before it reaches the card.
  */
 
@@ -10,6 +10,8 @@ export interface AiEntity {
   name: string;
   state: string;
   unit?: string;
+  features?: number;
+  attributes?: string[];
   area?: string;
 }
 
@@ -26,7 +28,7 @@ const DOMAINS = [
 ];
 
 /** The entities the AI may use: those in a room when one is picked, otherwise the most useful ones. */
-export function aiEntities(hass: Hass | undefined, areaId?: string, limit = 150): AiEntity[] {
+export function aiEntities(hass: Hass | undefined, areaId?: string, limit = 150, request = "", used: string[] = []): AiEntity[] {
   if (!hass) return [];
   const reg = hass as unknown as Registry;
   const areaOf = (id: string): string | undefined => {
@@ -34,6 +36,7 @@ export function aiEntities(hass: Hass | undefined, areaId?: string, limit = 150)
     return e?.area_id ?? (e?.device_id ? reg.devices?.[e.device_id]?.area_id ?? undefined : undefined) ?? undefined;
   };
   const out: (AiEntity & { rank: number })[] = [];
+  const words = request.toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 2);
   for (const [id, st] of Object.entries(hass.states)) {
     const domain = id.split(".")[0];
     const rank = DOMAINS.indexOf(domain);
@@ -49,7 +52,11 @@ export function aiEntities(hass: Hass | undefined, areaId?: string, limit = 150)
       state: String(st.state).slice(0, 30),
       unit,
       area: area ? reg.areas?.[area]?.name ?? area : undefined,
-      rank,
+      features: typeof st.attributes.supported_features === "number" ? st.attributes.supported_features : undefined,
+      attributes: Object.keys(st.attributes).filter(k => !["friendly_name","entity_picture","supported_features"].includes(k)).slice(0, 16),
+      rank: rank - (used.includes(id) ? 100 : 0) -
+        (request.toLowerCase().includes(id) ? 1000 : 0) -
+        (words.some(w => (id + " " + st.attributes.friendly_name).toLowerCase().includes(w)) ? 200 : 0),
     });
   }
   out.sort((a, b) => a.rank - b.rank || a.id.localeCompare(b.id));
@@ -59,12 +66,12 @@ export function aiEntities(hass: Hass | undefined, areaId?: string, limit = 150)
 /** The instructions sent to the AI: what Layer Card can draw, the canvas, the entities and the request. */
 export function aiPrompt(description: string, ents: AiEntity[], size: { width: number; height: number }): string {
   const list = ents
-    .map((e) => `${e.id} | ${e.name} | ${e.state}${e.unit ? ` ${e.unit}` : ""}${e.area ? ` | ${e.area}` : ""}`)
+    .map((e) => `${e.id} | ${e.name} | ${e.state}${e.unit ? ` ${e.unit}` : ""}${e.area ? ` | ${e.area}` : ""} | features ${e.features ?? "-"} | ${e.attributes?.join(",") ?? ""}`)
     .join("\n");
   return `You design a Home Assistant dashboard card for "Layer Card", a canvas of layers placed in percent.
 Canvas: ${size.width} x ${size.height} px. Return ONLY one JSON object, no prose, no code fences:
-{"name": string, "background": css colour or gradient, "layers": [layer, ...]}
-Layers are listed bottom first. Every layer has "name", and "x", "y", "width", "height" as numbers in percent of the canvas
+{"name":string,"summary":string,"background":css colour,"layers":[new layers only],"edits":[{"index":0,"set":{"opacity":0.8}}]}
+Use empty arrays for unused lists. New layers are listed bottom first. Every layer has "name", and "x", "y", "width", "height" as numbers in percent of the canvas
 (0-100, x/y = top-left corner). Optional on any layer: "radius" (px), "opacity" (0-1), "background" (css colour),
 "backdrop_blur" (px), "shadow" ("0 4px 12px rgba(0,0,0,.3)"), "color" (text colour), "tap_action" ({"action":"toggle"|"more-info","entity":id}).
 Each layer is exactly ONE of:
@@ -78,7 +85,7 @@ Each layer is exactly ONE of:
 Rules: use ONLY entity ids from the list below, never invent one. Keep text readable against what is behind it.
 Leave margins (about 4%), align things on a clear grid, group related items on panels (a rounded rectangle under them).
 A good card has a heading, a few clear groups and no clutter. Pick a coherent palette.
-Entities (id | name | state | room):
+Entities (id | name | state | optional room | feature mask | attribute names):
 ${list || "(none)"}
 
 Request: ${description}`;
@@ -177,14 +184,17 @@ export function aiTaskEntities(hass: Hass | undefined): string[] {
 }
 
 /** Asks Home Assistant's AI Task for the design. */
-export async function runAiTask(hass: Hass | undefined, instructions: string, entityId?: string): Promise<unknown> {
+export async function runAiTask(hass: Hass | undefined, instructions: string, entityId?: string, reference?: string): Promise<unknown> {
   const conn = (hass as unknown as Conn | undefined)?.connection;
   if (!conn?.sendMessagePromise) throw new Error("Not connected to Home Assistant.");
   const r = (await conn.sendMessagePromise({
     type: "call_service",
     domain: "ai_task",
     service: "generate_data",
-    service_data: { task_name: "Layer Card design", instructions, ...(entityId ? { entity_id: entityId } : {}) },
+    service_data: {
+      task_name: "Layer Card AI Studio", instructions, ...(entityId ? { entity_id: entityId } : {}),
+      ...(reference ? { attachments: [{ media_content_id: reference, media_content_type: "image" }] } : {}),
+    },
     return_response: true,
   })) as { response?: { data?: unknown } };
   const data = r?.response?.data;
