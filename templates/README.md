@@ -18,3 +18,7 @@ Add an `author` name for gallery credit. Designs with the same `"pack"` name sho
 The **Cold War control panel** pack (`coldwar-*.json`) is generated: its artwork is drawn in code by
 `tools/coldwar/art.mjs` and laid out by `tools/coldwar/build.mjs`. To change it, edit those and run
 `node tools/coldwar/fetch-fonts.mjs && node tools/coldwar/build.mjs` (needs `npm i --no-save opentype.js`).
+
+The **Cassette player** design (`cassette-player.json`) is cut from painted artwork in `tools/cassette/art` by
+`tools/cassette/build.py`, which also takes the printed words and needles off so live values can go there. To change
+it, edit the script and run `python3 tools/cassette/build.py` (needs Pillow and numpy).
