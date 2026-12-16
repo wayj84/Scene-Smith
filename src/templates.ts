@@ -210,3 +210,14 @@ export function templatePacks(list: DesignFile[]): [string, DesignFile[]][] {
   }
   return [...groups].filter(([, l]) => l.length);
 }
+
+/** Find designs by purpose or by the entities a user already has. */
+export function searchDesigns(list: DesignFile[], query: string): DesignFile[] {
+  const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  if (!terms.length) return list;
+  return list.filter(t => {
+    const text = [t.name, t.description, t.pack, t.author,
+      ...t.slots.flatMap(s => [s.label, s.domain, s.device_class, s.id])].join(" ").toLowerCase();
+    return terms.every(term => text.includes(term));
+  });
+}

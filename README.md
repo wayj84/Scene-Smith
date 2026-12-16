@@ -74,7 +74,11 @@ Photoshop-style editor that fills the window:
 
 **Text layers** have a word-processor editor: select any part of the text and make it bold, italic, underlined or struck through, or change its font, size or colour, value blocks included; with nothing selected they apply to all the text. Left, centre and right align whole paragraphs. Line height and letter spacing are set for the whole layer. **＋ Value** inserts a live value from an entity as a block: pick the entity, then the value (its state or any attribute, each shown with what it holds now), and how to show it (rounding, unit, upper or lower case, what to show when there is nothing). Click a block later to change it. The font menu offers popular Google Fonts with previews, or type any Google Font name; these load from the internet on each device. **</>** shows the source, which stays readable: a small set of HTML tags around `{{ sensor.lounge_temperature | round(1) | unit }}` values. Plain text from older versions keeps working.
 
-**Starter designs:** an empty card opens a gallery of ready-made designs (room photo with status pills, music player, weather, blinds, cameras and security), also in **+ Add › Starter design** and the Card tab. Previews use your own entities. Pick one, check which of your entities it uses (it suggests them) and add your own photos; optional entities left empty leave their layers out. On a card that has layers already, a design goes on top in its own folder, or replaces the card. New designs come from the repository's [templates](templates/) folder without a card update.
+**Starter designs:** an empty card opens a gallery of ready-made designs (room photo with status pills, music player, weather, blinds, cameras and security), also in **+ Add › Starter design** and the Card tab. Search by name, pack or entity type (try `media_player`). Each tile lists the entity types it uses. Previews use your own entities. Pick one, check which of your entities it uses (it suggests them) and add your own photos; optional entities left empty leave their layers out. On a card that has layers already, a design goes on top in its own folder, or replaces the card. New designs come from the repository's [templates](templates/) folder without a card update.
+
+**Your first design** — Open **+ Add › Starter design**, search for `weather`, select **Weather**, then choose your weather entity. Check the preview before applying it. If you already have layers, add the design as a folder to keep them. Save the card in Home Assistant when you finish.
+
+**Draft recovery** — If the editor closes unexpectedly, reopen the same card in the same browser, dashboard view and Home Assistant account. Choose **Restore** to recover a draft or **Discard** to remove it. The browser keeps the five most recent drafts for up to a week. Storage limits can prevent recovery. For identical cards on one view, give each a different top-level `draft_id` in YAML (for example, `draft_id: kitchen-left` and `draft_id: kitchen-right`) before editing. Otherwise they share a draft. Older drafts used only the starting configuration and may appear on another matching card until restored or discarded.
 
 **Cold War control panel pack:** five starter designs drawn as vintage hardware: a climate station, a lighting board,
 a perimeter annunciator, a presence radar and a power console. Needles follow your sensors, nixie tubes glow with
@@ -268,8 +272,9 @@ named by their `id` (folders have one) or their name.
 ```
 
 `show`, `hide` and `toggle` take one name or a list, so tabs are a button that shows one folder and hides the
-others. `page: 2` scrolls a scrolling design (`design.pages`) to that page. `reset_after: 10` puts everything back
-after 10 seconds, for a popup that closes itself. What a tap shows or hides lasts until the page is reloaded.
+others. `page: 2` scrolls a scrolling design (`design.pages`) to that page. `reset_after: 10` restores the affected layers’ visibility
+after 10 seconds. Repeating the action restarts its countdown. Other layers keep their own timers, and a
+later permanent action on the same layer cancels its countdown. What a tap shows or hides lasts until the page is reloaded.
 
 ## Magic Move: scenes
 
@@ -384,10 +389,13 @@ The same format as Home Assistant's card visibility conditions:
 
 ```sh
 npm install
+npm run typecheck
 npm test
 npm run build   # writes dist/layer-card.js
 npm run e2e     # browser tests of the built card (needs Playwright's Chromium: npx playwright install chromium)
 ```
+
+For a repeatable performance check, run `node tools/profile-updates.mjs` after building. Pass a previous bundle path as the first argument to compare builds. The script uses Playwright Chromium with 4× CPU throttling and reports median time in milliseconds for 10,000 unrelated Home Assistant updates across three shape-only cards of 50 and 100 layers each. It measures synchronous update work. Frame rates and touch latency require separate device testing. For system Chromium, set `CHROMIUM_PATH` to its executable.
 
 Source is in `src/` (Lit + TypeScript), tests in `test/` (Vitest). `npm run watch` rebuilds on save; copy
 `dist/layer-card.js` to your Home Assistant's `/config/www/` to try it.

@@ -1,3 +1,5 @@
+import { LocalVisibility } from "./local-visibility";
+import { LayerGestures } from "./gestures";
 import { LitElement, css, html, nothing, render as litRender, svg, type PropertyValues } from "lit";
 import { alphaBounds } from "./trim";
 import { effectSvg, ghostSvg, isSvgEffect } from "./effects";
@@ -28,7 +30,7 @@ import { luminance, parseColor, pictureLuminance } from "./color";
 import type { Rect } from "./geometry";
 import { LowPower, pauseVideos } from "./lowpower";
 import { applyTweaks } from "./analyze";
-import { computeLayer, localKey, originOf, recolorFilter } from "./style";
+import { computeLayer, originOf, recolorFilter } from "./style";
 import type { ActionConfig, Hass, LayerCardConfig, LayerConfig, LovelaceCard } from "./types";
 import { toAspectRatio, toCssLength } from "./units";
 
@@ -68,7 +70,7 @@ export function paraStyle(t: NonNullable<LayerConfig["text"]>, columns = true): 
   ].filter(Boolean).join(";");
 }
 
-export const CARD_VERSION = "1.10.1";
+export const CARD_VERSION = "1.11.0";
 
 interface CardHelpers {
   createCardElement(config: unknown): LovelaceCard;
@@ -266,6 +268,9 @@ export class LayerCard extends LitElement {
   private _views: LayerView[] = [];
   private _viewKey = "";
   private _slots: ChildSlot[] = [];
+  private _childIndices: number[] = [];
+  private _hasTweaks = false;
+  private _tweakFrame = 0;
   private _helpers?: Promise<CardHelpers>;
   private _media: { mql: MediaQueryList; fn: () => void }[] = [];
   private _clockTimer?: number;
@@ -321,6 +326,7 @@ export class LayerCard extends LitElement {
 
   setConfig(config: unknown): void {
     const c = validateConfig(config);
+    this._gestures.cancel();
     this._config = c;
     this._configJson = JSON.stringify(c);
     this._deps = this._collectDeps(c);
@@ -336,9 +342,10 @@ export class LayerCard extends LitElement {
     this._hass = hass;
     if (this._inEditor && !this.expanded && isExpandedOpen()) setExpandedHass(hass);
     // Hidden layers catch up when they show again (see _recompute), like Home Assistant's conditional card.
-    this._slots.forEach((s, i) => {
-      if (s.el && this._views[i]?.visible !== false) s.el.hass = hass;
-    });
+    for (const i of this._childIndices) {
+      const el = this._slots[i].el;
+      if (el && this._views[i]?.visible !== false) el.hass = hass;
+    }
     if (this._depsChanged(prev, hass)) this._recompute(false);
     this._scheduleTweaks();
   }
@@ -353,6 +360,7 @@ export class LayerCard extends LitElement {
 
   private _collectDeps(c: LayerCardConfig): string[] | undefined {
     const out = new Set<string>();
+    for (const scene of c.scenes ?? []) if (!collectEntities(scene.when, out)) return undefined;
     for (const l of c.layers) {
       if (!collectEntities(l.visibility, out)) return undefined;
       for (const o of l.overrides ?? []) {
@@ -440,6 +448,7 @@ export class LayerCard extends LitElement {
   private _onVisibility = (): void => this._setOffscreen(document.visibilityState === "hidden" || this._outOfView);
   private _outOfView = false;
   private _setOffscreen(v: boolean): void {
+    if (v) this._gestures.cancel();
     if (v === this._offscreen) return;
     this._offscreen = v;
     if (this._config?.layers.some((l) => cameraOf(l))) this.requestUpdate();
@@ -473,6 +482,8 @@ export class LayerCard extends LitElement {
 
   connectedCallback(): void {
     super.connectedCallback();
+    this._local.resume();
+    window.addEventListener("blur", this._gestures.cancel);
     queueMicrotask(() => this._watchPower());
     this.addEventListener("lc-video-blocked", this._onVideoBlocked);
     this.addEventListener("lc-local-action", this._onLocalAction as EventListener);
@@ -483,12 +494,7 @@ export class LayerCard extends LitElement {
       cfg: () => this._config?.map,
       get: () => this._mapView ?? { s: this._scale || 1, x: 0, y: 0 },
       set: (v, animate) => this._setMapView(v, animate),
-      cancelTap: () => {
-        const st = this._tapState;
-        if (st?.timer) window.clearTimeout(st.timer);
-        if (st?.pending) window.clearTimeout(st.pending);
-        this._tapState = undefined;
-      },
+      cancelTap: this._gestures.cancel,
       idle: () => this._mapIdle(),
     });
     this._editorOpen = bus().active > 0;
@@ -527,6 +533,13 @@ export class LayerCard extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    window.removeEventListener("blur", this._gestures.cancel);
+    this._local.pause();
+    window.cancelAnimationFrame(this._roFrame);
+    this._gestures.cancel();
+    window.clearTimeout(this._tweakTimer);
+    window.cancelAnimationFrame(this._tweakFrame);
+    this._tweakFrame = 0;
     this._lowPower.stop();
     this._mapOff?.();
     this._mapOff = undefined;
@@ -1330,7 +1343,7 @@ export class LayerCard extends LitElement {
       const fading = this._morph && now < this._morph.until ? this._morph.shown : undefined;
       const re = this._ruleEdit();
       const one = (l: LayerConfig, i: number, color?: string) =>
-        computeLayer(l, i, hass, this._matcher, this._fxPrefix, { layout, scene, rule: re && re.layer === i ? re.rule : undefined, fadeHidden: fading?.has(i), now, color, showAll, onPicture, shownPicture: pics.get(i), local: this._local, light: this._config?.light });
+        computeLayer(l, i, hass, this._matcher, this._fxPrefix, { layout, scene, rule: re && re.layer === i ? re.rule : undefined, fadeHidden: fading?.has(i), now, color, showAll, onPicture, shownPicture: pics.get(i), local: this._local.values, light: this._config?.light });
       views = this._config.layers.map((l, i) => one(l, i));
       this._config.layers.forEach((l, i) => {
         if (l.auto_color !== true) return;
@@ -1384,9 +1397,12 @@ export class LayerCard extends LitElement {
       arr.push(s);
       old.set(s.key, arr);
     }
-    this._slots = layers.map((l) => {
+    this._childIndices = [];
+    this._hasTweaks = layers.some(l => l.analyze?.parts?.length);
+    this._slots = layers.map((l, i) => {
       // Shapes are drawn by the card itself, with no child card.
       if (!l.card) return { key: "none" };
+      this._childIndices.push(i);
       const key = JSON.stringify(l.card);
       const reuse = old.get(key)?.shift();
       if (reuse) return reuse;
@@ -1425,6 +1441,10 @@ export class LayerCard extends LitElement {
     if (!this._config || !this.isConnected || typeof window.matchMedia !== "function") return;
     const queries = new Set<string>();
     let timed = false;
+    for (const scene of this._config.scenes ?? []) {
+      collectMediaQueries(scene.when, queries);
+      timed ||= hasTimeCondition(scene.when);
+    }
     for (const l of this._config.layers) {
       collectMediaQueries(l.visibility, queries);
       timed ||= hasTimeCondition(l.visibility);
@@ -1515,10 +1535,13 @@ export class LayerCard extends LitElement {
     });
   };
   private _scheduleTweaks(): void {
-    if (!this._config?.layers.some((l) => l.analyze?.parts?.length) && !this._slots.some((s) => (s.el as HTMLElement | undefined)?.dataset?.lcTweaked)) return;
+    if (!this.isConnected || (!this._hasTweaks && !this._childIndices.some(i => this._slots[i].el?.dataset?.lcTweaked))) return;
     window.clearTimeout(this._tweakTimer);
     // Cards draw a moment after they get their config or hass; nested parts even later.
-    requestAnimationFrame(this._applyTweaks);
+    if (!this._tweakFrame) this._tweakFrame = requestAnimationFrame(() => {
+      this._tweakFrame = 0;
+      this._applyTweaks();
+    });
     this._tweakTimer = window.setTimeout(() => {
       this._applyTweaks();
       this._tweakTimer = window.setTimeout(this._applyTweaks, 1500);
@@ -1738,13 +1761,15 @@ export class LayerCard extends LitElement {
 
   // ---------- tap, hold and double tap on any layer ----------
 
-  private _tapState?: { i: number; timer?: number; held: boolean; last: number; pending?: number };
+  private _gestures = new LayerGestures((i, action) => this._fireAction(i, action));
 
   // ---------- actions inside the card: show, hide and toggle layers, scroll to a page ----------
 
   /** Layers shown (true) or hidden (false) by taps inside the card, by id or name. Kept until the page reloads. */
-  private _local = new Map<string, boolean>();
-  private _localTimer?: number;
+  private _local = new LocalVisibility(() => {
+    this._recompute(true);
+    this.requestUpdate();
+  });
 
   /** A control in this card asked for a `layer-card` action. */
   private _onLocalAction = (e: CustomEvent<ActionConfig>): void => {
@@ -1754,31 +1779,12 @@ export class LayerCard extends LitElement {
 
   /** Runs a `layer-card` action. */
   runLocalAction(a: ActionConfig): void {
-    const list = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : v === undefined || v === null || v === "" ? [] : [String(v)]);
-    const before = new Map(this._local);
-    const layers = this._config?.layers ?? [];
-    const shownNow = (key: string): boolean => {
-      if (this._local.has(key)) return this._local.get(key)!;
-      const l = layers.find((x) => localKey(x) === key);
-      return !!l && !l.hidden;
-    };
-    for (const k of list(a.hide)) this._local.set(k, false);
-    for (const k of list(a.show)) this._local.set(k, true);
-    for (const k of list(a.toggle)) this._local.set(k, !shownNow(k));
+    this._local.apply(a, this._config?.layers ?? []);
     if (a.page !== undefined) this._scrollToPage(Number(a.page));
     if (a.scene !== undefined && a.scene !== "next") this._pickedScene = String(a.scene);
     if (a.scene === "next") {
       this.pickScene("next");
       return;
-    }
-    const secs = Number(a.reset_after);
-    if (secs > 0) {
-      window.clearTimeout(this._localTimer);
-      this._localTimer = window.setTimeout(() => {
-        this._local = before;
-        this._recompute(true);
-        this.requestUpdate();
-      }, secs * 1000);
     }
     this._recompute(true);
     this.requestUpdate();
@@ -1830,46 +1836,6 @@ export class LayerCard extends LitElement {
     const ent = l.entity ?? (l.card as { entity?: string } | undefined)?.entity;
     const name = ent ? this._hass?.states?.[ent]?.attributes?.friendly_name : undefined;
     return String(l.name || name || ent || "Button");
-  }
-
-  private _tapDown(e: PointerEvent, i: number): void {
-    const l = this._config!.layers[i];
-    const prev = this._tapState?.i === i ? this._tapState : undefined;
-    const st = { i, held: false, last: prev?.last ?? 0, pending: prev?.pending };
-    this._tapState = st;
-    if (l.hold_action && l.hold_action.action !== "none")
-      (st as { timer?: number }).timer = window.setTimeout(() => {
-        st.held = true;
-        this._fireAction(i, "hold");
-      }, 500);
-    e.stopPropagation();
-  }
-
-  private _tapUp(e: PointerEvent, i: number): void {
-    const st = this._tapState;
-    e.stopPropagation();
-    if (!st || st.i !== i) return;
-    if ((st as { timer?: number }).timer) window.clearTimeout((st as { timer?: number }).timer);
-    if (st.held) return;
-    const l = this._config!.layers[i];
-    const dbl = l.double_tap_action && l.double_tap_action.action !== "none";
-    if (!dbl) {
-      this._fireAction(i, "tap");
-      return;
-    }
-    const now = performance.now();
-    if (st.pending && now - st.last < 250) {
-      window.clearTimeout(st.pending);
-      st.pending = undefined;
-      st.last = 0;
-      this._fireAction(i, "double_tap");
-      return;
-    }
-    st.last = now;
-    st.pending = window.setTimeout(() => {
-      st.pending = undefined;
-      this._fireAction(i, "tap");
-    }, 250);
   }
 
   private _clipping = -1;
@@ -2093,7 +2059,9 @@ export class LayerCard extends LitElement {
             // Enter or Space is a tap, or a hold when the layer only has a hold action.
             this._fireAction(i, l.tap_action && l.tap_action.action !== "none" ? "tap" : l.hold_action && l.hold_action.action !== "none" ? "hold" : "double_tap");
           }}
-          @pointerdown=${(e: PointerEvent) => this._tapDown(e, i)} @pointerup=${(e: PointerEvent) => this._tapUp(e, i)}
+          @pointerdown=${(e: PointerEvent) => this._gestures.down(e, i, l)} @pointerup=${(e: PointerEvent) => this._gestures.up(e, i, l)}
+          @pointermove=${this._gestures.move} @pointercancel=${this._gestures.interrupt}
+          @pointerleave=${this._gestures.interrupt} @lostpointercapture=${this._gestures.interrupt}
           @click=${(e: Event) => e.stopPropagation()} @contextmenu=${(e: Event) => l.hold_action && e.preventDefault()}></div>`
       : nothing;
     const gradFx = v.effects.some((e) => e.type === "gradient_overlay" && e.enabled !== false);

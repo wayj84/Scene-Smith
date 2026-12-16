@@ -1,3 +1,4 @@
+import { CardDrafts, type Draft } from "./drafts";
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { bus, emit, type PatchDetail } from "./bus";
 import { alignRects, convertUnit, distributeRects, fromPx, moveItem, originShift, unitOf, type AlignMode, type Unit } from "./geometry";
@@ -31,7 +32,7 @@ import { fetchPicture, isLocal, localPath, mayHoldPicture, nameFrom, pictureSize
 import { aiEntities, aiPrompt, aiTaskEntities, cleanAiDesign, runAiTask } from "./ai";
 import { describeChange } from "./history";
 import { areaOf, assetFile, fetchLocal, designConfig, designFileName, entitiesIn, exportDesign, parseDesign, renameIds, replaceEntities, slotsFor, suggestEntities, type DesignFile } from "./design";
-import { BUILTIN_TEMPLATES, mergeTemplates, remoteTemplates, templatePacks } from "./templates";
+import { BUILTIN_TEMPLATES, mergeTemplates, remoteTemplates, searchDesigns, templatePacks } from "./templates";
 import { BLENDABLE, BLEND_MODES, CONTOURS, DEFAULT_LIGHT, OUTER_FX, EFFECTS, LIT, flag, layerEffects, newEffect, overlayGradient, param, upgradeEffect, type Effect, type EffectType, type ParamDef } from "./effects";
 
 const fire = (el: HTMLElement, type: string, detail: unknown) =>
@@ -318,59 +319,13 @@ export class LayerCardEditor extends LitElement {
 
   // ---------- draft recovery ----------
 
-  /** Which saved card the drafts belong to: the config as the card editor opened (before any change). */
-  private _draftKey(): string {
-    const src = bus().origJson ?? this._origJson ?? "";
-    let h = 5381;
-    for (let k = 0; k < src.length; k++) h = ((h * 33) ^ src.charCodeAt(k)) >>> 0;
-    return `${h.toString(36)}-${src.length}`;
-  }
-
-  private static DRAFTS = "layer-card-drafts";
-
-  private _drafts(): Record<string, { json: string; t: number }> {
-    try {
-      return JSON.parse(localStorage.getItem(LayerCardEditor.DRAFTS) ?? "{}") ?? {};
-    } catch {
-      return {};
-    }
-  }
-
-  /** Keeps every change in this browser until it is saved, so a closed tab or a crash doesn't lose work. */
-  private _saveDraft(json: string): void {
-    if (!this.workspace) return;
-    const all = this._drafts();
-    all[this._draftKey()] = { json, t: Date.now() };
-    // Only the newest few, and nothing older than a week.
-    const keep = Object.entries(all)
-      .filter(([, d]) => Date.now() - d.t < 7 * 864e5)
-      .sort((a, b) => b[1].t - a[1].t)
-      .slice(0, 5);
-    try {
-      localStorage.setItem(LayerCardEditor.DRAFTS, JSON.stringify(Object.fromEntries(keep)));
-    } catch {
-      /* full or private mode: no drafts */
-    }
-  }
-
-  private _forgetDraft(): void {
-    const all = this._drafts();
-    delete all[this._draftKey()];
-    try {
-      localStorage.setItem(LayerCardEditor.DRAFTS, JSON.stringify(all));
-    } catch {
-      /* ignore */
-    }
-  }
-
-  /** A draft of unsaved changes for this card, from an earlier visit that never got saved. */
-  private _draftOffer?: { json: string; t: number } | null;
+  private _drafts?: CardDrafts;
+  private _draftOffer?: Draft | null;
 
   private _checkDraft(): void {
-    if (this._draftOffer !== undefined || !this.workspace || !this._config) return;
-    const d = this._drafts()[this._draftKey()];
-    const now = JSON.stringify(this._config);
-    this._draftOffer = d && d.json !== now && d.json !== (bus().origJson ?? "") && Date.now() - d.t < 7 * 864e5 ? d : null;
+    if (this._drafts || !this.workspace || !this._config || !this._origJson) return;
+    this._drafts = new CardDrafts(this._origJson, location.pathname, this._hass?.user?.id ?? "");
+    this._draftOffer = this._drafts.offer(JSON.stringify(this._config));
   }
 
   private _renderDraftOffer(): TemplateResult | typeof nothing {
@@ -395,7 +350,7 @@ export class LayerCardEditor extends LitElement {
         }}>Restore</button>
         <button @click=${() => {
           this._draftOffer = null;
-          this._forgetDraft();
+          this._drafts?.discard();
           this.requestUpdate();
         }}>Discard</button>
       </div>
@@ -431,7 +386,7 @@ export class LayerCardEditor extends LitElement {
       this._pushUndo(this._savedJson, label);
     }
     this._savedJson = json;
-    this._saveDraft(json);
+    this._drafts?.save(json);
     this._send(config);
     this.requestUpdate();
   }
@@ -532,7 +487,7 @@ export class LayerCardEditor extends LitElement {
     const config = JSON.parse(json) as LayerCardConfig;
     this._config = config;
     this._savedJson = json;
-    this._saveDraft(json);
+    this._drafts?.save(json);
     if (this._selected >= config.layers.length) this._selected = config.layers.length - 1;
     this._publish();
     this._send(config);
@@ -671,6 +626,9 @@ export class LayerCardEditor extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    window.clearTimeout(this._trail);
+    window.clearTimeout(this._hassTimer);
+    this._trail = this._hassTimer = undefined;
     const b = bus();
     if (this._registered) {
       b.active = Math.max(0, b.active - 1);
@@ -5716,7 +5674,10 @@ export class LayerCardEditor extends LitElement {
 
   // ---------- design files and starter designs ----------
 
+  private _galleryQuery = "";
+
   private _openGallery(): void {
+    this._galleryQuery = "";
     this._openModal({ kind: "designs", index: -1 });
     void this._loadMyDesigns();
     remoteTemplates().then((r) => {
@@ -5780,34 +5741,34 @@ export class LayerCardEditor extends LitElement {
   }
 
   private _renderGallery(): TemplateResult {
+    const mine = searchDesigns(this._myDesigns, this._galleryQuery);
+    const starters = searchDesigns(this._templates, this._galleryQuery);
+    const count = mine.length + starters.length;
     const tile = (t: DesignFile, key: string, mine: boolean) => html`<div class="design-tile-wrap">
         <button class="design-tile" @click=${() => this._openDesign(t)}>
           <div class="design-thumb">${this._designThumb(key, this._previewConfig(t, suggestEntities(t.slots, this._hass)))}</div>
           <b>${t.name}</b>
+          <span class="muted">${t.slots.length ? [...new Set(t.slots.map(s => s.domain))].join(" · ") : "No entities needed"}</span>
           ${t.description ? html`<span class="muted">${t.description}</span>` : nothing}
         </button>
         ${mine ? html`<button class="tile-del" title="Remove from my designs" @click=${() => this._storeMyDesigns(this._myDesigns.filter((x) => x !== t))}>✕</button>` : nothing}
       </div>`;
     return html`<div class="gallery">
       <button class="ai-start" @click=${() => this._openModal({ kind: "ai", index: -1 })}>✨ <b>Describe it</b> <span class="muted">and the AI builds it with your entities</span></button>
-      ${this._myDesigns.length
-        ? html`<div class="section-title">My designs</div>
-            <div class="gallery-grid">${this._myDesigns.map((t) => tile(t, `m:${t.id ?? t.name}`, true))}</div>
-            <div class="section-title">Starter designs</div>`
-        : nothing}
-      <div class="muted">Pick a design, then choose which of your entities it uses. Previews use your own entities.</div>
-      ${templatePacks(this._templates).map(([pack, list]) => html`
-        ${pack ? html`<div class="section-title">${pack}</div>` : nothing}
-        <div class="gallery-grid">
-          ${list.map((t) => {
-            const key = `g:${t.id ?? t.name}`;
-            return html`<button class="design-tile" @click=${() => this._openDesign(t)}>
-              <div class="design-thumb">${this._designThumb(key, this._previewConfig(t, suggestEntities(t.slots, this._hass)))}</div>
-              <b>${t.name}</b>
-              ${t.description ? html`<span class="muted">${t.description}</span>` : nothing}
-            </button>`;
-          })}
-        </div>`)}
+      <div class="muted">Pick a design, match your entities, then check the preview. You can add it as a folder or replace the current card.</div>
+      <label>Search designs
+        <input type="search" placeholder="Try room, camera or media_player" .value=${this._galleryQuery}
+          @input=${(e: Event) => {
+            this._galleryQuery = (e.target as HTMLInputElement).value;
+            this.requestUpdate();
+          }} />
+      </label>
+      <div role="status" class="muted">${count ? `${count} design${count === 1 ? "" : "s"}` : "No matching designs. Try a different name or entity."}</div>
+      ${mine.length ? html`<div class="section-title">My designs</div>
+        <div class="gallery-grid">${mine.map(t => tile(t, `m:${t.id ?? t.name}`, true))}</div>` : nothing}
+      ${templatePacks(starters).map(([pack, list]) => html`
+        <div class="section-title">${pack || "Starter designs"}</div>
+        <div class="gallery-grid">${list.map(t => tile(t, `g:${t.id ?? t.name}`, false))}</div>`)}
       <div class="actions">
         <button @click=${() => this._pickDesignFile()}>⤒ Open a design file…</button>
         <span class="muted">${this._note || "Made something nice? File › Export shares it as a file, File › Save as my design keeps it here."}</span>

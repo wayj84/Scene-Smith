@@ -2,6 +2,15 @@
 
 All notable changes to Layer Card. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.11.0
+
+- Cancel interrupted presses and pending taps when leaving the dashboard.
+- Update automatic scenes on entity, screen and clock changes.
+- Restart popup countdowns without leaving repeated popups open or undoing unrelated changes.
+- Separate new recovery drafts by view and user. Use distinct `draft_id` values for duplicate cards.
+- Search saved and starter designs by name, pack or entity type.
+- Skip decorative layers when forwarding entity updates to child cards.
+
 ## 1.10.1
 
 - Changing the canvas size (width, height, device preset, orientation, pages, or a device layout's own canvas) no

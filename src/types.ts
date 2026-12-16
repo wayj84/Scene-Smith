@@ -480,6 +480,8 @@ export interface MapConfig {
 }
 
 export interface LayerCardConfig {
+  /** Distinguishes otherwise identical cards for local draft recovery. */
+  draft_id?: string;
   /** The global light: angle (0 = from the right, 90 = from above) and altitude, for effects that use it. */
   light?: { angle: number; altitude: number };
   type: string;

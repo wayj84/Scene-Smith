@@ -30,8 +30,9 @@ after(async () => {
 });
 
 /** Opens the fixture with a card of `config` and entity `states`. */
-async function mount(config, states, opts = {}) {
+async function mount(config, states, { clockTime, ...opts } = {}) {
   const page = await browser.newPage(opts);
+  if (clockTime) await page.clock.install({ time: clockTime });
   await page.goto(base);
   await page.waitForFunction(() => customElements.get("layer-card"));
   await page.evaluate(
@@ -1889,5 +1890,147 @@ test("a camera set to 'still picture until tapped' shows its snapshot and connec
   assert.deepEqual(await v(), { still: true, img: "/api/camera_proxy/camera.door?token=1" });
   await page.evaluate(() => window.card.shadowRoot.querySelector("layer-card-video").shadowRoot.querySelector(".still-tap").click());
   await page.waitForFunction(() => !window.card.shadowRoot.querySelector("layer-card-video").shadowRoot.querySelector(".still-tap"));
+  await page.close();
+});
+
+test("automatic scenes track entities and media queries used only by scenes", async () => {
+  const page = await mount({
+    design: { width: 800, height: 400 },
+    scenes: [
+      { id: "on", when: [{ condition: "state", entity: "light.a", state: "on" }] },
+      { id: "small", when: [{ condition: "screen", media_query: "(max-width: 700px)" }] },
+    ],
+    layers: [{ shape: { type: "rectangle" }, x: 0, width: 20, scenes: { on: { x: 70 }, small: { x: 40 } } }],
+  }, [["light.a", "off"]], { viewport: { width: 900, height: 600 } });
+  const at = x => page.waitForFunction(x => Math.abs(card.shadowRoot.querySelector(".layer").getBoundingClientRect().left - x) < 1, x, {timeout:3000});
+  await at(0);
+  await setState(page, "light.a", "on");
+  await at(560);
+  await setState(page, "light.a", "off");
+  await at(0);
+  await page.setViewportSize({ width: 650, height: 600 });
+  await at(320);
+  await page.close();
+});
+
+test("cancelled or interrupted gestures never fire a hold", async () => {
+  const page = await mount({layers:[{shape:{type:"rectangle"}, hold_action:{action:"toggle"}, tap_action:{action:"more-info"}}]}, []);
+  const tap = page.locator("layer-card .tap");
+  for (const event of ["pointercancel", "pointermove", "pointerleave"]) {
+    await tap.dispatchEvent("pointerdown", { pointerId: 1 });
+    await tap.dispatchEvent(event, { pointerId: 1, clientX: 80 });
+    if (event !== "pointercancel") await tap.dispatchEvent("pointerup", { pointerId: 1 });
+  }
+  await tap.dispatchEvent("pointerdown", { pointerId: 2 });
+  await tap.dispatchEvent("pointerup", { pointerId: 3 });
+  await page.evaluate(() => { card.remove(); host.append(card); });
+  await page.waitForTimeout(600);
+  assert.deepEqual(await page.evaluate(() => actions), []);
+  await tap.dispatchEvent("pointerdown", {pointerId: 4});
+  await page.waitForTimeout(550);
+  await tap.dispatchEvent("pointerup", {pointerId: 4});
+  assert.deepEqual(await page.evaluate(() => actions.map(a => a.action)), ["hold"]);
+  await page.close();
+});
+
+test("repeated temporary actions restore the original state without reverting other layers", async () => {
+  const page = await mount({layers:["Base","Toast","Menu"].map((name,i)=>({name, hidden:i>0, shape:{type:"rectangle"}}))}, []);
+  const ping = () => page.evaluate(() => card.runLocalAction({show:"Toast", reset_after:0.5}));
+  await ping();
+  await page.waitForTimeout(300);
+  await ping();
+  await page.evaluate(() => card.runLocalAction({show:"Menu"}));
+  await page.waitForTimeout(300);
+  assert.equal(await shown(page,1),true);
+  await page.waitForTimeout(350);
+  assert.equal(await shown(page,1),false);
+  assert.equal(await shown(page,2),true);
+  await page.close();
+});
+
+test("gallery search finds starter designs by entity and recovers from no matches", async () => {
+  const page = await mount({ layers: [{ shape: { type: "rectangle" } }] }, []);
+  await page.route("https://**", route => route.abort());
+  const ws = await openWorkspace(page);
+  const ed = ws.locator("layer-card-editor");
+  await ed.evaluate(e => e._openGallery());
+  const search = ed.getByRole("searchbox", { name: "Search designs" });
+  await search.fill("MEDIA_PLAYER");
+  const tiles = ed.locator(".gallery .design-tile");
+  await tiles.first().waitFor({ timeout: 4000 });
+  assert.ok((await tiles.first().innerText()).includes("media_player"));
+  await search.fill("zzz-no-design");
+  await ed.getByText(/No matching designs/).waitFor({ timeout: 4000 });
+  assert.equal(await tiles.count(), 0);
+  await search.fill("");
+  await tiles.nth(1).waitFor({ timeout: 4000 });
+  assert.deepEqual(await page.evaluate(() => errors), []);
+  await page.close();
+});
+
+test("automatic scene follows the clock without a Home Assistant update", async () => {
+  const page = await mount({
+    design: { width: 800, height: 400 },
+    scenes: [{ id: "noon", when: [{ condition: "time", after: "12:00" }] }],
+    magic_move: { duration: 0 },
+    layers: [{ shape: { type: "rectangle" }, x: 0, width: 20, scenes: { noon: { x: 50 } } }],
+  }, [], { timezoneId: "UTC", clockTime: new Date("2026-01-01T11:59:45Z") });
+  const left = () => page.evaluate(() => card.shadowRoot.querySelector(".layer").getBoundingClientRect().left);
+  assert.equal(await left(), 0);
+  await page.clock.runFor(31000);
+  assert.equal(await left(), 400);
+  await page.close();
+});
+
+test("touch taps, double taps and interruption during a pending tap", async () => {
+  const page = await mount({
+    layers: [{ shape: { type: "rectangle" }, width: 50, height: 50,
+      tap_action: { action: "more-info" }, double_tap_action: { action: "toggle" } }],
+  }, [], { hasTouch: true });
+  const tap = page.locator("layer-card .tap");
+  await tap.tap();
+  await page.waitForTimeout(350);
+  await tap.tap();
+  await tap.tap();
+  await page.waitForTimeout(350);
+  await tap.tap();
+  await page.evaluate(() => { card.remove(); host.append(card); });
+  await page.waitForTimeout(350);
+  assert.deepEqual(await page.evaluate(() => actions.map(a => a.action)), ["tap", "double_tap"]);
+  await page.close();
+});
+
+test("overlapping temporary layers catch up on reconnect and respect permanent changes", async () => {
+  const page = await mount({ layers: ["Base", "A", "B", "C"].map((name, i) =>
+    ({ name, hidden: i > 0, shape: { type: "rectangle" } })) }, []);
+  await page.evaluate(async () => {
+    card.runLocalAction({ show: ["A", "B", "C"], reset_after: 0.3 });
+    card.runLocalAction({ show: "B", reset_after: 60 });
+    card.runLocalAction({ show: "C" });
+    await card.updateComplete;
+    card.remove();
+  });
+  await page.waitForTimeout(450);
+  await page.evaluate(async () => { host.append(card); await card.updateComplete; });
+  assert.equal(await shown(page, 1), false);
+  assert.equal(await shown(page, 2), true);
+  assert.equal(await shown(page, 3), true);
+  await page.close();
+});
+
+test("child updates follow slot reordering and hidden cards catch up when shown", async () => {
+  const child = { card: { type: "markdown", text: "Child" }, visibility: [{ condition: "state", entity: "light.a", state: "on" }] };
+  const shape = { shape: { type: "rectangle" } };
+  const page = await mount({ layers: [child, shape] }, [["light.a", "on"]]);
+  await page.locator("stub-card").waitFor({ state: "attached" });
+  await page.evaluate(([shape, child]) => card.setConfig({ type: "custom:layer-card", layers: [shape, child] }), [shape, child]);
+  const reading = () => page.evaluate(() => card.childCard(1)._hass.states["sensor.value"]?.state);
+  await setState(page, "sensor.value", "1");
+  assert.equal(await reading(), "1");
+  await setState(page, "light.a", "off");
+  await setState(page, "sensor.value", "2");
+  assert.equal(await reading(), "1");
+  await setState(page, "light.a", "on");
+  assert.equal(await reading(), "2");
   await page.close();
 });
