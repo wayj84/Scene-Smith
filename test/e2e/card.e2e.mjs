@@ -2304,3 +2304,63 @@ test("a YAML instance inherits its shape before validation and keeps compact sou
   assert.equal(saved.shape, undefined);
   await page.close();
 });
+
+test("nested folders allow touch toggles and slider drags on the dashboard", async () => {
+  const page = await mount({ layers: [
+    { id: "room", folder: {} },
+    { id: "panel", parent: "room", folder: { collapsed: true } },
+    { parent: "panel", control: { type: "toggle", entity: "switch.fan" }, x: 10, y: 10, width: 30, height: 20 },
+    { parent: "panel", control: { type: "slider", entity: "light.a" }, x: 10, y: 40, width: 80, height: 20 },
+    { id: "decor", folder: {} },
+    { parent: "decor", picture: { url: "/cover.png" }, height: 100, rotation: 10 },
+    { parent: "decor", text: { content: "Room" }, height: 100, tap_action: { action: "none" } },
+  ] }, [["switch.fan", "off", {}], ["light.a", "on", { brightness: 128 }]], { hasTouch: true });
+  page.setDefaultTimeout(2500);
+  await page.locator('layer-card [role="switch"]').tap();
+  await page.waitForFunction(() => window.calls.length > 0);
+  const box = await page.locator('layer-card [role="slider"]').boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2);
+  await page.mouse.up();
+  await page.waitForFunction(() => window.calls.some(c => c.domain === "light"));
+  await page.close();
+});
+
+test("a transparent cover can pass taps through to a folder button", async () => {
+  const config = { layers: [
+    { id: "room", folder: {} },
+    { parent: "room", shape: { type: "rectangle" }, height: 100, entity: "light.a", tap_action: { action: "toggle" } },
+    { shape: { type: "rectangle", fill: "transparent" }, height: 100, interactive: true },
+  ] };
+  const page = await mount(config, [["light.a", "off", {}]]);
+  const tap = page.locator('layer-card [data-layer="1"] > .tap');
+  const box = await tap.boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  assert.equal(await page.evaluate(() => window.actions.length), 0);
+  delete config.layers[2].interactive;
+  await page.evaluate(c => window.card.setConfig({ ...c, type: "custom:layer-card" }), config);
+  await tap.click({ timeout: 2500 });
+  await page.waitForFunction(() => window.actions.length === 1, null, { timeout: 2500 });
+  assert.equal(await page.evaluate(() => window.actions[0].config.entity), "light.a");
+  await page.close();
+});
+
+test("automatic tap handling preserves assigned gestures, scrolling and manual overrides", async () => {
+  const shape = { type: "rectangle" };
+  const action = { action: "more-info" };
+  const page = await mount({ layers: [
+    { shape, tap_action: action },
+    { shape, double_tap_action: action },
+    { shape, hold_action: action },
+    { shape, timeline: { trigger: "tap", frames: [{ at: 0 }, { at: 100 }] } },
+    { text: { content: "Lyrics", scroll: "vertical" } },
+    { shape, interactive: false, tap_action: action },
+    { shape, tap_action: { action: "none" } },
+  ] }, []);
+  const events = await page.locator("layer-card .layer").evaluateAll(
+    layers => layers.map(layer => getComputedStyle(layer).pointerEvents),
+  );
+  assert.deepEqual(events, ["auto", "auto", "auto", "auto", "auto", "none", "none"]);
+  await page.close();
+});

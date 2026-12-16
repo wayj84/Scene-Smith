@@ -2072,6 +2072,14 @@ export class LayerCard extends LitElement {
         ? html`<layer-card-bg class="lc-bg" .url=${v.bg.url} .fit=${v.bg.fit} .position=${v.bg.position} .under=${v.bg.under} style="opacity:${v.bg.opacity}"></layer-card-bg>`
         : nothing;
     const actions = !this._editing && [l.tap_action, l.hold_action, l.double_tap_action].some((a) => a && a.action !== "none");
+    // A decorative layer's rectangular box can cover controls even where its image is transparent.
+    // Keep native cards, controls and deliberate pointer interactions reachable.
+    const decorative = l.shape || l.picture || l.text;
+    const usesPointer = actions || l.timeline?.trigger === "tap" || l.interactions?.hover ||
+      l.interactions?.pressed || (l.text?.scroll && !l.text.scroll_auto);
+    if (decorative && v.settings.interactive == null && !usesPointer && !this._editing) {
+      style += "; pointer-events: none";
+    }
     const catcher = actions
       ? html`<div class="tap" role="button" tabindex="0" aria-label=${this._actionLabel(l)}
           @keydown=${(e: KeyboardEvent) => {

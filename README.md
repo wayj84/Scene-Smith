@@ -74,6 +74,8 @@ Photoshop-style editor that fills the window:
 
 **Gradient handles:** every gradient can be edited on the canvas: shape fills, layer backgrounds, gradient overlay effects (while the effect is open) and the card's background (while no layer is selected). Linear and radial gradients show a line: drag an end to turn it (Shift snaps to 15°), drag a colour along the line, click the line to add a colour, drag a colour off the line to remove it. Angle gradients show a ring with the colours on it and a handle that turns it.
 
+**Tap handling** defaults to Automatic. Pictures, shapes and text let taps and drags reach controls beneath them, even across folders. They still respond to tap, hold and double-tap actions, tap-triggered timelines, hover and pressed styles, and manual text scrolling. Embedded cards and controls keep their own interactions. If a popup backdrop should block taps, choose **Capture taps** on the backdrop layer. Choose **Pass taps through** to ignore a layer even when it has an action.
+
 **Folders:** select layers and press **Folder** (or right-click › Put in a folder). A folder's opacity, blend mode, effects and visibility apply to everything in it. An adjustment layer inside a folder only changes that folder. Click the folder in the list to select and move everything in it.
 
 **Shared space:** select layers and press **Share space**. They become one box on the canvas; its ⚙ button opens the options: side by side, stacked, grid or take turns, the gap, the order, and for each member a simple *show when an entity is on*. Hidden members give their space to the others, so the dishwasher and the deep fryer can share one spot and split it when both are on.
@@ -229,7 +231,7 @@ Lengths: a bare number or `NN%` is a percentage of the canvas; `NNpx` is pixels.
 | `tap_action`, `hold_action`, `double_tap_action` | | Home Assistant actions (toggle, more-info, navigate, url, perform-action, assist) that make any layer a button. They take over from the card's own taps. `entity` sets the entity they use. `action: layer-card` works inside the card instead (see [Popups, tabs and pages](#popups-tabs-and-pages)). |
 | `lock_scale` | | `{ width, height }` base size in px. The card is laid out at that size and zoomed to fill the layer, so resizing makes its contents bigger or smaller. Toggle it with ⤡ in the layers panel. |
 | `live_in_editor` | `false` | Camera cards (built-in, WebRTC, Frigate) show a still snapshot while any Layer Card editor is open, and every camera layer pauses while the card is off screen or the tab is hidden. `true` keeps the live video in the editor. |
-| `interactive` | `true` | `false` lets taps pass through to the layers below. |
+| `interactive` | Automatic | Omit for automatic handling. Set `true` to capture taps or `false` to pass them through to layers below. |
 | `overflow` | `visible` | When the card inside is bigger than the layer (say a calendar on a busy week): `visible` lets it spill out, `scroll` scrolls inside the layer, `clip` cuts it off. |
 | `hidden` | `false` | Hides the layer. |
 | `pinned` | `false` | On a scrolling page (`design.pages` above 1), the layer stays put on screen while the rest scrolls. |

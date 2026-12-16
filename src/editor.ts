@@ -5072,9 +5072,16 @@ export class LayerCardEditor extends LitElement {
       ${this._sec("motion", i, l)}
       ${on("effects") && part === "all" ? html`${this._sec("effects", i, l)}${this._renderStyles(i, l)}` : nothing}
       <div class="section">
-        <label class="check"><input type="checkbox" .checked=${l.interactive !== false}
-          @change=${(e: Event) => this._patchLayer(i, { interactive: (e.target as HTMLInputElement).checked ? undefined : false })} />
-          Taps reach this layer (untick to let taps pass through)</label>
+        ${!l.folder && !l.adjust ? html`<label>Tap handling
+          <select .value=${String(l.interactive ?? "auto")} @change=${(e: Event) => {
+            const value = (e.target as HTMLSelectElement).value;
+            this._patchLayer(i, { interactive: value === "auto" ? undefined : value === "true" });
+          }}>
+            <option value="auto">Automatic</option>
+            <option value="true">Capture taps</option>
+            <option value="false">Pass taps through</option>
+          </select>
+        </label>` : nothing}
         ${!l.folder
           ? html`<label class="check" title="On a scrolling page (＋ Add page under the canvas), this layer stays put on screen while the rest scrolls"><input type="checkbox" .checked=${!!l.pinned}
               @change=${(e: Event) => this._patchLayer(i, { pinned: (e.target as HTMLInputElement).checked || undefined })} />
