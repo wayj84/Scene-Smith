@@ -70,7 +70,7 @@ export function aiPrompt(description: string, ents: AiEntity[], size: { width: n
     .join("\n");
   return `You design a Home Assistant dashboard card for "Layer Card", a canvas of layers placed in percent.
 Canvas: ${size.width} x ${size.height} px. Return ONLY one JSON object, no prose, no code fences:
-{"name":string,"summary":string,"background":css colour,"layers":[new layers only],"edits":[{"index":0,"set":{"opacity":0.8}}]}
+{"name":"Example","summary":"Dim the first layer","layers":[],"edits":[{"index":0,"set":{"opacity":0.8}}]}
 Use empty arrays for unused lists. New layers are listed bottom first. Every layer has "name", and "x", "y", "width", "height" as numbers in percent of the canvas
 (0-100, x/y = top-left corner). Optional on any layer: "radius" (px), "opacity" (0-1), "background" (css colour),
 "backdrop_blur" (px), "shadow" ("0 4px 12px rgba(0,0,0,.3)"), "color" (text colour), "tap_action" ({"action":"toggle"|"more-info","entity":id}).
@@ -103,6 +103,17 @@ export function extractJson(answer: unknown): unknown {
   const s = String(answer ?? "");
   const fenced = /```(?:json)?\s*([\s\S]*?)```/.exec(s);
   const body = fenced ? fenced[1] : s;
+  // Keep top-level lists intact, including fenced and string-encoded lists.
+  try {
+    const decoded = JSON.parse(body.trim());
+    if (typeof decoded !== "string") return decoded;
+    return JSON.parse(decoded);
+  } catch { /* Some providers put prose around the JSON. */ }
+  const start = body.indexOf("[");
+  if (start >= 0 && start < body.indexOf("{") && body.lastIndexOf("]") > start) {
+    try { return JSON.parse(body.slice(start, body.lastIndexOf("]") + 1)); }
+    catch { throw new Error("The AI returned an invalid list. Try again."); }
+  }
   const a = body.indexOf("{");
   const b = body.lastIndexOf("}");
   if (a < 0 || b <= a) throw new Error("The AI didn't answer with a design. Try again or describe it differently.");

@@ -2,6 +2,14 @@
 
 All notable changes to Layer Card. Versions follow [semantic versioning](https://semver.org/).
 
+## 2.1.0-beta.2
+
+- AI Studio accepts more AI Task reply formats, including lists of edits and nested JSON responses.
+- Enhance now sends text and colour settings in the same format it expects back and rejects replacement layers.
+- Clearer errors identify malformed edits and incompatible layer settings.
+
+Tested with simulated AI Task replies. Live Gemini compatibility still needs confirmation.
+
 ## 2.1.0-beta.1
 
 This is a public test build. Install it through HACS on a test instance or back up your dashboard first. Installing it replaces the Layer Card version for that Home Assistant instance.

@@ -2379,7 +2379,7 @@ test("AI Studio reviews and refines an isolated proposal before a single undoabl
     e._hass.connection = { sendMessagePromise: async msg => {
       window.prompts.push(msg.service_data.instructions);
       const set = window.prompts.length === 1 ? {width:32} : {opacity:0.7};
-      return {response:{data:{summary:"Updated vinyl", edits:[{index:1,set}]}}};
+      return {response:{data:window.prompts.length === 1 ? {summary:"Updated vinyl", edits:[{index:1,set}]} : [{index:1,...set}]}};
     }};
     e._openModal({kind:"ai",index:-1});
   });
@@ -2423,5 +2423,38 @@ test("AI Studio ignores cancelled results and never applies a malformed reply", 
   await panel.getByRole("alert").waitFor();
   assert.equal(await panel.getByText("Apply changes").count(),0);
   assert.deepEqual(await wsConfig(ws),original);
+  await page.close();
+});
+
+test("AI Studio Enhance accepts a list of spacing and contrast edits without replacing layers", async () => {
+  const page = await mount({ layers:[
+    { name:"Board", shape:{type:"rectangle",fill:"#121212"}, height:100 },
+    { name:"Label", text:{content:"Music",color:"#aaaaaa"}, x:2 },
+  ] }, [["ai_task.gemini","ready",{}]]);
+  page.setDefaultTimeout(4000);
+  const ws = await openWorkspace(page);
+  const ed = ws.locator("layer-card-editor");
+  const before = await wsConfig(ws);
+  await ed.evaluate(e=>{
+    e._hass.connection = { sendMessagePromise: async msg => {
+      window.lastPrompt = msg.service_data.instructions;
+      return {response:{data:JSON.stringify([{index:1,changes:{x:5,text:{color:"#ffffff"}}}])}};
+    }};
+    e._openModal({kind:"ai",index:-1});
+  });
+  const panel = ed.locator(".ai-studio");
+  await panel.getByText("Enhance",{exact:true}).click();
+  await panel.getByText("Use example").click();
+  await panel.getByText("Preview changes",{exact:true}).click();
+  await panel.getByText("Apply changes").waitFor();
+  assert.match(await page.evaluate(()=>window.lastPrompt),/Improve spacing and contrast while keeping my colour palette/);
+  assert.deepEqual(await wsConfig(ws),before);
+  await panel.getByText("Apply changes").click();
+  const after = await wsConfig(ws);
+  assert.equal(after.layers.length,2);
+  assert.deepEqual(after.layers[0],before.layers[0]);
+  assert.equal(after.layers[1].text.content,"Music");
+  assert.equal(after.layers[1].text.color,"#ffffff");
+  assert.equal(after.layers[1].x,5);
   await page.close();
 });

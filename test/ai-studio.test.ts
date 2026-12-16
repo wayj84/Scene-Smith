@@ -71,3 +71,51 @@ describe("AI Studio proposals", () => {
     expect(sent[1].service_data.attachments[0].media_content_id).toContain("ref.png");
   });
 });
+
+describe("provider response formats", () => {
+  const edits = [{index:1,set:{width:22}},{index:2,set:{opacity:0.5}}];
+  it("preserves every edit in native, fenced, nested and stringified lists", () => {
+    for (const reply of [edits, JSON.stringify(edits), JSON.stringify(JSON.stringify(edits)),
+      "```json\n" + JSON.stringify(edits) + "\n```", {data:[{edits}]},
+      [{type:"text",text:JSON.stringify({edits})}]]) {
+      const draft = propose(base,reply,"Edit",allowed,hass);
+      expect(draft.config.layers[1].width).toBe(22);
+      expect(draft.config.layers[2].opacity).toBe(0.5);
+    }
+  });
+  it("supports flat edits and changes objects without losing the source picture", () => {
+    for (const reply of [{index:1,width:35},{edits:{index:1,changes:{width:35}}}]) {
+      expect(propose(base,reply,"Edit",allowed,hass).config.layers[1]).toEqual({...base.layers[1],width:35});
+    }
+  });
+  it("accepts text shorthand for creation and editing", () => {
+    const created = propose(base,[{text:"Hello"},{shape:"ellipse"}],"Create",allowed,hass);
+    expect(created.config.layers[4].text?.content).toBe("Hello");
+    expect(propose(created.config,{edits:[{index:4,set:{text:"Updated"}}]},"Edit",allowed,hass)
+      .config.layers[4].text?.content).toBe("Updated");
+  });
+  it("rejects ambiguous or malformed replies without partially changing a card", () => {
+    expect(()=>propose(base,[edits[0],null],"Edit",allowed,hass)).toThrow(/mixed list/);
+    expect(()=>propose(base,{edits:[edits[0],{index:2,set:null}]},"Edit",allowed,hass)).toThrow(/edit 2 settings/);
+    expect(()=>propose(base,{edits:[{...edits[0],width:12}]},"Edit",allowed,hass)).toThrow(/Ambiguous/);
+    expect(base.layers[1].width).toBe(40);
+  });
+});
+
+it("keeps the Enhance inventory and contrast edits in the same format", () => {
+  const cfg: LayerCardConfig = { ...base, layers:[
+    { name:"Label", text:{content:"Deck",size:20,color:"#888888"}, x:10 },
+    { name:"Panel", shape:{type:"rectangle",fill:"#222222"} },
+  ] };
+  const prompt = "Improve spacing and contrast while keeping my colour palette";
+  const req = studioRequest(cfg,hass,"",prompt,{width:800,height:600},"Enhance",[],[]);
+  expect(req.instructions).toContain(prompt);
+  expect(req.instructions).toContain('"text":{"content":"Deck","size":20,"color":"#888888"}');
+  expect(req.instructions).toContain('"shape":{"type":"rectangle","fill":"#222222"}');
+  const reply = [{index:0,set:JSON.stringify({text:{color:"#eeeeee"},x:12})}];
+  const r = propose(cfg,reply,"Enhance",req.allowed,hass);
+  expect(r.config.layers[0].text).toEqual({...cfg.layers[0].text,color:"#eeeeee"});
+  expect(r.config.layers[0].x).toBe(12);
+  expect(()=>propose(cfg,{edits:[{index:1,set:{text:{color:"red"}}}]},"Enhance",allowed,hass)).toThrow(/Panel.*no text settings/);
+  expect(()=>propose(cfg,{layers:cfg.layers},"Enhance",allowed,hass)).toThrow(/replacement layers/);
+});
