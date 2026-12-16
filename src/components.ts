@@ -11,7 +11,7 @@ export interface Instance {
 }
 
 const localKeys: (keyof LayerConfig)[] = [
-  "id", "name", "parent", "locked", "x", "y", "hidden", "instance", "layouts", "scenes",
+  "id", "name", "parent", "locked", "x", "y", "hidden", "constraints", "instance", "layouts", "scenes",
 ];
 
 function bind(layer: LayerConfig, variables: Variables): LayerConfig {

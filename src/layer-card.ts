@@ -1,3 +1,4 @@
+import { constraintStyle } from "./responsive";
 import { resolveComponents } from "./components";
 import { LocalVisibility } from "./local-visibility";
 import { LayerGestures } from "./gestures";
@@ -71,7 +72,7 @@ export function paraStyle(t: NonNullable<LayerConfig["text"]>, columns = true): 
   ].filter(Boolean).join(";");
 }
 
-export const CARD_VERSION = "1.13.0";
+export const CARD_VERSION = "1.14.0";
 
 interface CardHelpers {
   createCardElement(config: unknown): LovelaceCard;
@@ -2005,6 +2006,7 @@ export class LayerCard extends LitElement {
       }
     }
     let style = v.style;
+    if (l.constraints && !member && !l.folder && !l.adjust) style += constraintStyle(l.constraints, this.expanded);
     // Inside a clipping mask the blend mode is on the mask's group instead (see above).
     if (this._clipping === i) style = style.replace(/(^|; )mix-blend-mode: [^;]+/, "");
     if (member) {
@@ -2078,9 +2080,14 @@ export class LayerCard extends LitElement {
         const al = sh.align && sh.align !== "stretch" ? `; align-items: ${sh.align === "start" ? "flex-start" : sh.align === "end" ? "flex-end" : "center"}` : "";
         if (arrange === "row" || arrange === "column") style += `; display: flex; flex-direction: ${arrange}; gap: ${gap}px${al}`;
         else if (arrange === "grid") {
+          if (sh.min_cell && sh.min_cell > 0) {
+            const min = this.expanded ? Number(sh.min_cell) + "px" : `calc(${Number(sh.min_cell)}px * var(--inv, 1))`;
+            style += `; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, ${min}),1fr)); grid-auto-rows:minmax(0,1fr); gap:${gap}px`;
+          } else {
           const cols = Math.max(1, Math.ceil(Math.sqrt(live.length)));
           const rows = Math.max(1, Math.ceil(live.length / cols));
           style += `; display: grid; grid-template-columns: repeat(${cols}, minmax(0, 1fr)); grid-template-rows: repeat(${rows}, minmax(0, 1fr)); gap: ${gap}px`;
+          }
         }
       }
       return html`<div class="${cls} share ${arrange}" data-layer=${i} style=${style}>${bg}${kids.map((k) =>

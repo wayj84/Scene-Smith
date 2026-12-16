@@ -2159,3 +2159,21 @@ test("studio makes a linked instance and binds the source to a card variable", a
   assert.deepEqual(await page.evaluate(() => errors),[]);
   await page.close();
 });
+
+test("responsive anchors keep screen margins and grids reflow on resize", async () => {
+  const page = await mount({design:{width:800,height:400}, layers:[
+    {shape:{type:"rectangle"}, width:25,height:25,constraints:{horizontal:"end",insetX:12,vertical:"start",insetY:8,ratio:2}},
+    {id:"g",share:{arrange:"grid",min_cell:170,gap:0},width:100,height:50,y:50},
+    ...[1,2,3,4].map(()=>({parent:"g",shape:{type:"rectangle"}})),
+  ]},[]);
+  for (const width of [800,400]) {
+    await page.evaluate(w => host.style.width = w + "px",width);
+    await page.waitForFunction(w => {
+      const box = card.shadowRoot.querySelector('[data-layer="0"]').getBoundingClientRect();
+      const grid = card.shadowRoot.querySelector('[data-layer="1"]');
+      return Math.abs(box.right-w+12)<1 && Math.abs(box.top-8)<1 && Math.abs(box.width/box.height-2)<0.01 &&
+        getComputedStyle(grid).gridTemplateColumns.split(" ").length === (w===800 ? 4 : 2);
+    },width,{timeout:3000});
+  }
+  await page.close();
+});

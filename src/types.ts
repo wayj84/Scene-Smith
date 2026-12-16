@@ -285,6 +285,7 @@ export interface AdjustConfig {
 }
 
 export interface ShareConfig {
+  min_cell?: number;
   /** row: side by side, column: stacked, grid, turns: one at a time. */
   arrange?: "row" | "column" | "grid" | "turns";
   gap?: number;
@@ -417,6 +418,7 @@ export interface ControlConfig {
 }
 
 export interface LayerConfig extends LayerSettings {
+  constraints?: import("./responsive").Constraints;
   instance?: import("./components").Instance;
   links?: Partial<Record<import("./components").Field, string>>;
   name?: string;

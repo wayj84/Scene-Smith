@@ -2,6 +2,10 @@
 
 All notable changes to Layer Card. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.14.0
+
+- Add pixel insets, edge and centre anchors, aspect ratios and adaptive grid columns.
+
 ## 1.13.0
 
 - Add reusable linked layer instances and card-wide variables to Design studio.
