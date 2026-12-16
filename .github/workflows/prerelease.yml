@@ -1,0 +1,27 @@
+name: Publish beta
+on:
+  push:
+    branches: [beta-publish]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Publish the tested bundle from the matching beta tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]
+          TAG="v$VERSION"
+          git merge-base --is-ancestor "refs/tags/$TAG" HEAD
+          git diff --exit-code "refs/tags/$TAG" HEAD -- src dist package.json package-lock.json CHANGELOG.md
+          git show "refs/tags/$TAG:dist/layer-card.js" > layer-card.js
+          awk -v v="## $VERSION" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md
+          test -s notes.md
+          gh release create "$TAG" layer-card.js --verify-tag --prerelease --latest=false --title "$TAG" --notes-file notes.md
