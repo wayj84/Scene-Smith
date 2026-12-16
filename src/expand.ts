@@ -1,3 +1,4 @@
+import { openPalette, openSimulation, type Command } from "./workspace-tools";
 import { bus, emit } from "./bus";
 import { mayHoldPicture, readTransfer, type Dropped } from "./dropimport";
 import type { Hass, LayerCardConfig } from "./types";
@@ -23,12 +24,13 @@ type WorkCard = HTMLElement & {
   panBy(dx: number, dy: number): void;
   viewInfo: { scale: number; offsetX: number; offsetY: number; viewW: number; viewH: number; canvasW: number; canvasH: number };
 };
-type WorkEditor = HTMLElement & { hass?: Hass; setConfig(c: unknown): void; workspace?: boolean; lovelace?: unknown };
+type WorkEditor = HTMLElement & { settingCommands(): Command[]; hass?: Hass; setConfig(c: unknown): void; workspace?: boolean; lovelace?: unknown };
 type Tool = "move" | "hand" | "zoom";
 
 let dialog: HTMLDialogElement | undefined;
 let card: WorkCard | undefined;
 let editor: WorkEditor | undefined;
+let simulation: ReturnType<typeof openSimulation> | undefined;
 let cleanup: (() => void) | undefined;
 
 const STYLE = `
@@ -182,6 +184,7 @@ export function setExpandedHass(hass: Hass | undefined): void {
   if (!hass) return;
   if (card) card.hass = hass;
   if (editor) editor.hass = hass;
+  simulation?.refresh(hass);
 }
 
 export function closeExpanded(): void {
@@ -236,7 +239,9 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
           <hr><button data-a="history">History…</button>
         </div></div>
         <div class="m" data-menu="view"><button>View</button><div class="menu">
-          <button data-a="view-page">This card's view settings…</button>
+          <button data-a="commands">Find commands and settings <span class="k">Ctrl K</span></button>
+          <button data-a="simulate">Simulate entities…</button>
+          <hr><button data-a="view-page">This card's view settings…</button>
           <button data-a="scenes">Scenes (Magic Move)…</button>
           <hr><button data-a="grid" class="tg">Grid</button>
           <button data-a="rulers" class="tg">Rulers</button>
@@ -302,7 +307,7 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
     ${PHONE_HTML}
     <div class="status"><button class="perf light" data-a="perf" title="How hard a wall tablet works to show this card. Click for the heaviest layers">● Performance: Light</button>
       <span class="st-size"></span><span class="st-layers"></span><span class="st-hint">Space+drag pans · Ctrl+wheel zooms · wheel scrolls</span>
-      <span class="spacer"></span><span class="st-zoom"></span><button data-a="preview" title="Try it like on the device: scroll, tap, pinned layers">▶ Preview</button></div>
+      <span class="spacer"></span><span class="st-zoom"></span><button data-a="simulate" title="Try entity states without controlling devices">Simulate</button><button data-a="preview" title="Try it like on the device: scroll, tap, pinned layers">▶ Preview</button></div>
   </div>`;
   const view = dialog.querySelector(".view") as HTMLElement;
   const keys = dialog.querySelector(".keys") as HTMLElement;
@@ -591,6 +596,25 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
     else if (a === "redo") b.dispatchEvent(new CustomEvent("redo"));
     else if (a === "done") dialog?.close();
     else if (a === "keys") keys.classList.toggle("on");
+    else if (a === "commands" && dialog && editor) {
+      closeMenus();
+      const commands = editor.settingCommands();
+      for (const button of dialog.querySelectorAll<HTMLButtonElement>(".menubar .menu button[data-a]")) {
+        const action = button.dataset.a!;
+        if (action === "commands" || button.disabled) continue;
+        const label = button.firstChild?.textContent?.trim() ?? action;
+        const section = button.closest(".m")?.querySelector("button")?.textContent ?? "Menu";
+        commands.push({ label, section, run: () => act(action) });
+      }
+      openPalette(dialog, commands);
+    }
+    else if (a === "simulate" && dialog && card && b.configJson) {
+      const session = openSimulation(dialog, JSON.parse(b.configJson), card.hass ?? { states: {} }, b.layout || "");
+      simulation = session;
+      session.el.addEventListener("close", () => {
+        if (simulation === session) simulation = undefined;
+      }, { once: true });
+    }
     else if (a === "preview") openPreview();
     else if (a === "mode-done") setMode("move");
     else if (a === "mode-reset") b.dispatchEvent(new CustomEvent("mode-reset", { detail: b.mode }));
@@ -841,6 +865,7 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
     return !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || !!t.closest?.(".cm-editor"));
   };
   const down = (e: KeyboardEvent) => {
+    if (dialog?.querySelector(".lc-tool[open]")) return;
     alt = e.altKey;
     if (preview) {
       if (e.key === "Escape") {
@@ -858,6 +883,11 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
     }
     if (typing(e)) return;
     const k = e.key.toLowerCase();
+    if (k === "k" && (e.ctrlKey || e.metaKey) && !(b as { modal?: boolean }).modal) {
+      e.preventDefault();
+      act("commands");
+      return;
+    }
     if (e.key === "?") {
       keys.classList.toggle("on");
       e.preventDefault();
@@ -910,6 +940,7 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
   window.addEventListener("keydown", down, true);
   window.addEventListener("keyup", up, true);
   cleanup = () => {
+    simulation = undefined;
     window.removeEventListener("dragend", endDrag);
     window.removeEventListener("keydown", down, true);
     window.removeEventListener("keyup", up, true);

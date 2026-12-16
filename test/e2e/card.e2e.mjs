@@ -2034,3 +2034,97 @@ test("child updates follow slot reordering and hidden cards catch up when shown"
   assert.equal(await reading(), "2");
   await page.close();
 });
+
+test("simulator isolates preview actions, live states and saved configuration", async () => {
+  const page = await mount({design:{width:400,height:300},layers: [
+    {width:50, height:50, shape: {type:"rectangle"}, entity:"light.desk", tap_action:{action:"toggle"}},
+    {width:50, height:50, shape: {type:"ellipse"}, visibility:[{condition:"state", entity:"light.desk", state:"on"}]},
+  ]}, [["light.desk","off",{brightness:0}]]);
+  page.setDefaultTimeout(4000);
+  const ws = await openWorkspace(page);
+  const initial = await wsConfig(ws);
+  // HA forwards live values through its matching preview card.
+  await page.evaluate(() => {
+    card.preview = true;
+    card.setConfig(JSON.parse(card.configJson));
+  });
+  await ws.locator('.status [data-a="simulate"]').click();
+  const sim = ws.locator(".lc-tool.sim");
+  const pc = sim.locator("layer-card");
+  await sim.getByRole("button",{name:"on",exact:true}).click();
+  await pc.locator('[data-layer="1"]').waitFor({state:"visible"});
+  assert.equal(await shown(page,1),false);
+  await sim.getByRole("slider").fill("128");
+  assert.equal(await pc.evaluate(el => el.hass.states["light.desk"].attributes.brightness),128);
+  await sim.locator("summary").click();
+  const attrs = sim.getByLabel("Attributes for light.desk");
+  await attrs.fill("{");
+  await sim.getByRole("alert").waitFor();
+  await attrs.fill('{"brightness":192}');
+  assert.equal(await pc.evaluate(el => el.hass.states["light.desk"].attributes.brightness),192);
+  await pc.evaluate(el => {
+    el.hass.callService("light","toggle",{});
+    el.shadowRoot.querySelector(".tap").dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
+  });
+  assert.deepEqual(await page.evaluate(() => [calls,actions]),[[],[]]);
+  assert.equal(await pc.evaluate(el => el.parentElement.inert),true);
+  await sim.getByLabel("Add entity").fill("sensor.missing");
+  await sim.getByRole("button",{name:"Add",exact:true}).click();
+  await sim.getByLabel("State for sensor.missing").fill("24");
+  assert.equal(await pc.evaluate(el => el.hass.states["sensor.missing"].state),"24");
+  await setState(page, "light.desk", "off", { brightness: 37, color_temp: 300 });
+  const desk = await pc.evaluate(el => el.hass.states["light.desk"]);
+  assert.equal(desk.state, "on");
+  assert.deepEqual(desk.attributes, { brightness: 192, color_temp: 300 });
+  await sim.getByRole("button",{name:"Reset all"}).click();
+  assert.equal(await pc.evaluate(el => el.hass.states["light.desk"].attributes.brightness), 37);
+  await pc.locator('[data-layer="1"]').waitFor({state:"hidden"});
+  assert.equal(await pc.evaluate(el => el.hass.states["sensor.missing"]),undefined);
+  await sim.getByRole("button",{name:"Done"}).click();
+  assert.deepEqual(await wsConfig(ws),initial);
+  assert.deepEqual(await page.evaluate(() => errors),[]);
+  await page.close();
+});
+
+test("command palette opens layer settings and simulator using keyboard", async () => {
+  const page = await mount({layers:[{shape:{type:"rectangle"},name:"Box"}]},[]);
+  page.setDefaultTimeout(4000);
+  const ws = await openWorkspace(page);
+  const ed = ws.locator("layer-card-editor");
+  await ed.evaluate(el => el._select(0));
+  await page.keyboard.press("Control+k");
+  const input = ws.locator(".lc-tool input[type=search]");
+  await input.fill("opacity");
+  await input.press("Enter");
+  await ed.locator('[data-setting="appearance"]').waitFor();
+  await ws.locator('[data-menu="view"] > button').click();
+  await ws.locator('.menubar [data-a="commands"]').click();
+  await input.fill("simulate");
+  await input.press("Enter");
+  await ws.locator(".lc-tool.sim").waitFor();
+  await page.keyboard.press("Escape");
+  await ws.locator(".lc-tool.sim").waitFor({state:"hidden"});
+  assert.equal(await ws.isVisible(),true);
+  assert.deepEqual(await page.evaluate(() => errors),[]);
+  await page.close();
+});
+
+test("simulation stays in reach on a phone with a wider dashboard", async () => {
+  // The fixture's 800px host deliberately exceeds the mobile viewport.
+  const page = await mount({
+    design: { width: 400, height: 300 },
+    layers: [{ entity: "light.desk", shape: { type: "rectangle" }, width: 50, height: 50 }],
+  }, [["light.desk", "on", { brightness: 130 }]], {
+    viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true,
+  });
+  page.setDefaultTimeout(5000);
+  const ws = await openWorkspace(page);
+  await ws.locator(".pm-btn").tap();
+  await ws.locator('.pmenu [data-a="simulate"]').tap();
+  const sim = ws.locator(".lc-tool.sim");
+  await sim.getByRole("button", { name: "off", exact: true }).tap();
+  assert.equal(await sim.locator("layer-card").evaluate(el => el.hass.states["light.desk"].state), "off");
+  await sim.getByRole("button", { name: "Done" }).tap();
+  assert.deepEqual(await page.evaluate(() => [calls, actions, errors]), [[], [], []]);
+  await page.close();
+});

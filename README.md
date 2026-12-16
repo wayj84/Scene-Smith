@@ -51,6 +51,10 @@ Photoshop-style editor that fills the window:
 
 ![The full-window editor: a living-room photo with glass status pills placed on the fan, TV, wall light and door, a control panel on the floor, and the layers panel and settings on the right](https://raw.githubusercontent.com/wayj84/layer-card/main/docs/images/editor.jpg)
 
+- **Simulate** opens a separate, read-only preview from the bottom bar or **View → Simulate entities**. Try switching a light on, moving its brightness slider or setting a media player to `playing`. Watch visibility rules, text and automatic scenes respond. Type any state, including `unavailable`. Use **Add entity** for missing IDs or **Attributes** for a JSON object such as `{"temperature": 22}`.
+- **Use live values** removes one override. **Reset all** clears all overrides. Untouched fields continue to follow live updates. Closing the simulator discards the session without changing YAML, drafts or history. Server-rendered templates can only show cached live results. Cards that require a backend connection may have limited functionality. The regular **Preview** remains interactive and can operate real devices.
+- **Find commands and settings** in **View**, or press **Ctrl+K** (**⌘K** on Mac) outside a text field. Search for a menu command or card setting. Select a layer first to find settings such as opacity, motion or tap actions. Use the arrow keys and Enter to choose, or Esc to close.
+
 - **Tools bar (left):** Move (V), Hand (H) and Zoom (Z, Alt zooms out). Hold Space to pan with any tool.
 - **Options bar (top):** undo and redo, zoom out and in, Fit (Ctrl+0) and 100% (Ctrl+1). Ctrl+wheel zooms around the pointer; the wheel scrolls.
 - **Canvas:** the chosen screen size is outlined and labelled. Anything outside it shows dimmed on the pasteboard, and on the dashboard only what is inside the frame shows. Only the selected layer shows handles: drag to move, corners and edges resize (Shift keeps the shape), the round handle rotates (Shift snaps to 15°), Alt resizes from the centre, Ctrl turns snapping off, Delete removes the selected layers, arrow keys nudge.

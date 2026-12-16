@@ -1,3 +1,4 @@
+import type { Command } from "./workspace-tools";
 import { CardDrafts, type Draft } from "./drafts";
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { bus, emit, type PatchDetail } from "./bus";
@@ -532,6 +533,7 @@ export class LayerCardEditor extends LitElement {
   }
 
   private _onKey = (e: KeyboardEvent): void => {
+    if (e.composedPath().some(n => n instanceof HTMLElement && n.classList.contains("lc-tool"))) return;
     if (e.key === "Escape" && (this._modal || this._menu)) {
       e.preventDefault();
       e.stopPropagation();
@@ -3390,6 +3392,47 @@ export class LayerCardEditor extends LitElement {
     </div>`;
   }
 
+  /** Searchable destinations in the current workspace. */
+  settingCommands(): Command[] {
+    const views = [
+      ["size", "Size and devices", "canvas width height layout responsive"],
+      ["background", "Card background", "picture color gradient video"],
+      ["movement", "Movement", "scroll pages map swipe"],
+      ["weight", "Performance", "low power optimise tablet"],
+    ];
+    const commands = views.map(([id, label, keywords]) => ({
+      section: "Card settings", label, keywords, run: () => this._openView(id),
+    }));
+    const layer = this._layers[this._selected];
+    if (!layer || layer.folder || layer.share || this._popped("settings")) return commands;
+    const add = (tab: typeof this._sub, id: string, keywords: string) => {
+      if (this._popped("sec:" + id)) return;
+      commands.push({
+        section: "Layer settings", label: LayerCardEditor.SECTIONS[id] ?? ({ appearance: "Rotation and opacity", background: "Layer background", actions: "Actions" } as Record<string, string>)[id], keywords,
+        run: () => {
+          this._panel = "settings";
+          this._sub = tab;
+          void this.updateComplete.then(() => {
+            const body = this.renderRoot.querySelector(".panel.settings .tab-body");
+            const target = body?.querySelector<HTMLElement>(`[data-setting="${id}"]`) ?? body;
+            target?.querySelector("details")?.setAttribute("open", "");
+            target?.scrollIntoView({ block: "nearest" });
+          });
+        },
+      });
+    };
+    add("layer", "position", "width height x y dimensions");
+    add("layer", "appearance", "rotate transparency angle pivot origin");
+    add("layer", "background", "colour color picture video gradient");
+    add("layer", "transform", "scale skew flip");
+    add("layer", "motion", "animation transition loop");
+    add("effects", "effects", "shadow glow blur gradient");
+    add("when", "visibility", "when hide show");
+    add("when", "overrides", "when override rules");
+    if (!layer.adjust) add("actions", "actions", "tap hold double toggle");
+    return commands;
+  }
+
   private _openView(sec: string): void {
     this._viewSec = sec;
     this._openModal({ kind: "view", index: -1 });
@@ -3457,7 +3500,7 @@ export class LayerCardEditor extends LitElement {
     if (this._popped(key))
       return html`<div class="sec-out">↗ ${LayerCardEditor.SECTIONS[id]} is in its own window
         <button @click=${() => this._dock(key)}>⤡ Pop in</button></div>`;
-    return html`<div class="popable">${this._popBtn(key)}${this._secBody(id, i, l)}</div>`;
+    return html`<div class="popable" data-setting=${id}>${this._popBtn(key)}${this._secBody(id, i, l)}</div>`;
   }
 
   private _popped(id: string): boolean {
@@ -4919,7 +4962,7 @@ export class LayerCardEditor extends LitElement {
         ? html`<div class="layout-note">Editing the <b>${this._config?.layouts?.find((x) => x.id === bus().layout)?.name ?? bus().layout}</b> layout: position, size, rotation and hiding apply to it only.</div>`
         : nothing}
       ${this._sec("position", i, l)}
-      <div class="section">
+      <div class="section" data-setting="appearance">
         ${isBinding(l.rotation)
           ? this._bindingEditor(i, "rotation", "Rotation", l.rotation)
           : html`<div class="with-link">${this._range("Rotation", Number(l.rotation ?? 0), -180, 180, 1, "°", (n) => this._patchLayer(i, { rotation: n || undefined }))}${this._linkBtn(i, "rotation")}</div>`}
@@ -4928,7 +4971,7 @@ export class LayerCardEditor extends LitElement {
           ? this._bindingEditor(i, "opacity", "Opacity", l.opacity)
           : html`<div class="with-link">${this._range("Opacity", Number(l.opacity ?? 1), 0, 1, 0.01, "", (n) => this._patchLayer(i, { opacity: n === 1 ? undefined : n }))}${this._linkBtn(i, "opacity")}</div>`}
       </div>
-      <div class="section">
+      <div class="section" data-setting="background">
         ${isBinding(l.background) ? this._bindingEditor(i, "background", "Background", l.background) : html`
         <div class="with-link"><div><label>Background
           <select @change=${(e: Event) => {

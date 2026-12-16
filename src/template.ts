@@ -76,7 +76,7 @@ const remote = new Map<string, string | undefined>();
 export const REMOTE_TEMPLATE_EVENT = "layer-card-template";
 
 function viaHa(tpl: string, hass: Hass | undefined): string {
-  if (!remote.has(tpl)) {
+  if (!hass?.layerCardSimulation && !remote.has(tpl)) {
     remote.set(tpl, undefined);
     const conn = (hass as { connection?: { subscribeMessage?: (cb: (m: { result?: unknown }) => void, msg: unknown) => Promise<unknown> } } | undefined)
       ?.connection;

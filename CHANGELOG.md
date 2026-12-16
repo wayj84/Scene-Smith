@@ -2,6 +2,11 @@
 
 All notable changes to Layer Card. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.12.0
+
+- Simulate entity states, brightness and attributes in a separate read-only workspace preview.
+- Search commands and card or layer settings from the View menu or with Ctrl+K / ⌘K.
+
 ## 1.11.0
 
 - Cancel interrupted presses and pending taps when leaving the dashboard.

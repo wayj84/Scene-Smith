@@ -146,7 +146,7 @@ function truthy(v: unknown): boolean {
 function checkTemplate(c: Condition, hass: Hass): boolean {
   const tpl = String(c.value_template ?? "");
   if (!tpl) return false;
-  if (!templates.has(tpl)) {
+  if (!hass.layerCardSimulation && !templates.has(tpl)) {
     templates.set(tpl, undefined);
     const conn = (hass as { connection?: { subscribeMessage?: (cb: (m: { result?: unknown }) => void, msg: unknown) => Promise<unknown> } }).connection;
     conn
