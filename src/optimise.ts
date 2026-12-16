@@ -4,7 +4,7 @@
  */
 import type { LayerCardConfig, LayerConfig } from "./types";
 
-export type FixKind = "shrink" | "low_power" | "no_hidden_streams" | "blur" | "still";
+export type FixKind = "timeline" | "shrink" | "low_power" | "no_hidden_streams" | "blur" | "still";
 
 export interface Fix {
   /** Unique within one plan. */
@@ -80,6 +80,10 @@ export function planOptimise(config: LayerCardConfig, pics: (url: string) => Pic
   };
   layers.forEach((l, i) => {
     const name = l.name ?? `Layer ${i + 1}`;
+    if (l.timeline?.loop && !l.instance) fixes.push({
+      id: "timeline-" + i, kind: "timeline", index:i, on:false,
+      label: "Play " + name + " once", detail:"Keep the keyframes and trigger, stop continuous playback.",
+    });
     const w = lengthPx(l.width, W) ?? W;
     const h = lengthPx(l.height, H) ?? H;
     if (l.picture?.url) shrink(i, "picture", l.picture.url, w, h, name);
@@ -140,6 +144,9 @@ export function applyFixes(config: LayerCardConfig, fixes: Fix[], urls: Record<s
   for (const f of fixes) {
     const l = f.index >= 0 ? layers[f.index] : undefined;
     switch (f.kind) {
+      case "timeline":
+        if (l?.timeline) l.timeline = { ...l.timeline, loop:false };
+        break;
       case "shrink": {
         const url = urls[f.id];
         if (!url || !f.picture) break;

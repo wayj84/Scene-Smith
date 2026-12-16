@@ -2214,3 +2214,35 @@ test("studio adds and edits a keyframe and pressed state", async () => {
   assert.deepEqual(await page.evaluate(()=>errors),[]);
   await page.close();
 });
+
+test("studio snapshots survive reopening and preserve a restore checkpoint", async () => {
+  const page = await mount({layers:[{name:"Initial", shape:{type:"rectangle"}}]},[]);
+  const {ws,panel} = await studio(page);
+  await panel.getByText("Snapshots",{exact:true}).click();
+  await panel.getByLabel("Snapshot name").fill("First");
+  await panel.getByText("Save snapshot").click();
+  const ed = ws.locator("layer-card-editor");
+  await ed.evaluate(e => e._patchLayer(0,{name:"Later"}));
+  await panel.getByText("Review restore").click();
+  await panel.getByText("Restore snapshot").click();
+  assert.equal((await wsConfig(ws)).layers[0].name,"Initial");
+  await panel.getByText("Before restoring First").waitFor();
+  await ed.evaluate(e=>e.undo());
+  assert.equal((await wsConfig(ws)).layers[0].name,"Later");
+  await page.reload();
+  const stored = await page.evaluate(()=>JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k=>k.startsWith("layer-card-versions:")))));
+  assert.deepEqual(stored.map(s=>s.name),["Before restoring First","First"]);
+  await page.close();
+});
+
+test("performance inspector samples frames and offers optional timeline optimisation", async () => {
+  const page = await mount({layers:[{name:"Pulse",shape:{type:"ellipse"},timeline:{loop:true,frames:[{at:0,opacity:0},{at:100,opacity:1}]}}]},[]);
+  page.setDefaultTimeout(5000);
+  const ws = await openWorkspace(page);
+  await ws.locator("button.perf").click();
+  await ws.getByText("Measure frame rate").click();
+  await ws.getByText(/frames\/s · longest gap/).waitFor();
+  await ws.locator(".opt-open").click();
+  await ws.getByText("Play Pulse once").first().waitFor();
+  await page.close();
+});

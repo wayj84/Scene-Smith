@@ -2,6 +2,10 @@
 
 All notable changes to Layer Card. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.16.0
+
+- Add named recovery snapshots, live frame sampling and optional timeline optimisation.
+
 ## 1.15.0
 
 - Add keyframes, a scrubber, motion triggers and interaction styles.

@@ -1,3 +1,4 @@
+import { Inspector } from "./inspector";
 import { Studio } from "./studio";
 import { resolveComponents } from "./components";
 import type { Command } from "./workspace-tools";
@@ -631,6 +632,7 @@ export class LayerCardEditor extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._inspector.stop();
     window.clearTimeout(this._trail);
     window.clearTimeout(this._hassTimer);
     this._trail = this._hassTimer = undefined;
@@ -703,6 +705,7 @@ export class LayerCardEditor extends LitElement {
   private _anchorStart?: { i: number; origin?: string; x: LayerConfig["x"]; y: LayerConfig["y"] };
 
   private _openModal(m: LayerCardEditor["_modal"]): void {
+    this._inspector.stop();
     this._modal = m;
     this._menu = undefined;
     this._cp = undefined;
@@ -2500,7 +2503,7 @@ export class LayerCardEditor extends LitElement {
         this._optPics.set(u, size ? { ...size, bytes: pictureBytes(u) } : null);
       }),
     ).then(make);
-    return this._opt?.fixes;
+    return undefined;
   }
 
   private _ticked(f: Fix): boolean {
@@ -2574,6 +2577,7 @@ export class LayerCardEditor extends LitElement {
     </div>`;
   }
 
+  private _inspector = new Inspector();
   private _renderPerf(): TemplateResult {
     const p = analysePerformance(this._config!);
     const fixes = this._optPlan();
@@ -2581,6 +2585,7 @@ export class LayerCardEditor extends LitElement {
     const pct = Math.min(100, (p.score / 120) * 100);
     const word = p.level === "light" ? "Light" : p.level === "medium" ? "Medium" : "Heavy";
     return html`<div class="vsec">
+      ${this._inspector.render(this._config!, workspaceCard()?.shadowRoot ?? null, () => this.requestUpdate())}
       <div class="perf-bar"><span class=${p.level} style="width:${pct}%"></span></div>
       <p><b>${word}.</b> ${p.level === "light"
         ? "A wall tablet shows this card easily."
@@ -5648,7 +5653,7 @@ export class LayerCardEditor extends LitElement {
     if (m.kind === "studio") {
       title = "Design studio";
       body = this._studio.render({
-        config: this._config!, index: this._selected,
+        config: this._config!, index: this._selected, user: this._hass?.user?.id ?? "",
         commit: config => this._commit(config),
         select: index => { this._setMulti([]); this._select(index); },
         redraw: () => this.requestUpdate(),
@@ -7932,6 +7937,8 @@ export class LayerCardEditor extends LitElement {
       box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
       overflow: hidden;
     }
+    .snapshot { border:1px solid var(--divider-color,#8886); padding:14px; border-radius:10px; margin-bottom:12px; }
+    .snapshot button { margin:6px 6px 0 0; }
     .timeline { display:grid; gap:14px; min-width:0; }
     .timeline .track-demo { display:grid; place-items:center; height:130px; overflow:hidden; border-radius:10px;
       background:radial-gradient(#ffffff25 1px,transparent 1px) 0 0 / 14px 14px,#162636; }

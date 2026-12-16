@@ -33,6 +33,11 @@ function layerCost(l: LayerConfig, rests = false): { cost: number; why: string[]
   let cost = 1;
   const why: string[] = [];
   let tip: string | undefined;
+  if (l.timeline?.loop) {
+    why.push("looping timeline");
+    cost += rests ? 1 : 4;
+    tip = "Play once or trigger on an entity change.";
+  }
   const fx = Array.isArray(l.effects) ? l.effects : [];
   const blurs = fx.filter((e) => e && e.type === "backdrop_blur").length + (/backdrop-filter/.test(String(l.css ?? "")) ? 1 : 0);
   if (blurs) {
