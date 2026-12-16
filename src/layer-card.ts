@@ -1,3 +1,4 @@
+import { resolveComponents } from "./components";
 import { LocalVisibility } from "./local-visibility";
 import { LayerGestures } from "./gestures";
 import { LitElement, css, html, nothing, render as litRender, svg, type PropertyValues } from "lit";
@@ -70,7 +71,7 @@ export function paraStyle(t: NonNullable<LayerConfig["text"]>, columns = true): 
   ].filter(Boolean).join(";");
 }
 
-export const CARD_VERSION = "1.12.0";
+export const CARD_VERSION = "1.13.0";
 
 interface CardHelpers {
   createCardElement(config: unknown): LovelaceCard;
@@ -327,9 +328,9 @@ export class LayerCard extends LitElement {
   setConfig(config: unknown): void {
     const c = validateConfig(config);
     this._gestures.cancel();
-    this._config = c;
+    this._config = resolveComponents(c);
     this._configJson = JSON.stringify(c);
-    this._deps = this._collectDeps(c);
+    this._deps = this._collectDeps(this._config);
     this._checkEditing();
     this._syncSlots();
     this._watchPower();

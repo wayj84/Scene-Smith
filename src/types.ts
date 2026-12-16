@@ -417,6 +417,8 @@ export interface ControlConfig {
 }
 
 export interface LayerConfig extends LayerSettings {
+  instance?: import("./components").Instance;
+  links?: Partial<Record<import("./components").Field, string>>;
   name?: string;
   /** Clipping mask: show this layer only inside the shape, text or picture of the layer below it. */
   clip_to_below?: boolean;
@@ -480,6 +482,7 @@ export interface MapConfig {
 }
 
 export interface LayerCardConfig {
+  variables?: import("./components").Variables;
   /** Distinguishes otherwise identical cards for local draft recovery. */
   draft_id?: string;
   /** The global light: angle (0 = from the right, 90 = from above) and altitude, for effects that use it. */

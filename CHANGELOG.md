@@ -2,6 +2,10 @@
 
 All notable changes to Layer Card. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.13.0
+
+- Add reusable linked layer instances and card-wide variables to Design studio.
+
 ## 1.12.0
 
 - Simulate entity states, brightness and attributes in a separate read-only workspace preview.

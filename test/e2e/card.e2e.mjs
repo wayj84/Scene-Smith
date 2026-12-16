@@ -2128,3 +2128,34 @@ test("simulation stays in reach on a phone with a wider dashboard", async () => 
   assert.deepEqual(await page.evaluate(() => [calls, actions, errors]), [[], [], []]);
   await page.close();
 });
+
+async function studio(page) {
+  page.setDefaultTimeout(5000);
+  const ws = await openWorkspace(page);
+  await ws.locator('[data-menu="view"] > button').click();
+  await ws.locator('.menubar [data-a="studio"]').click();
+  const panel = ws.locator(".studio");
+  await panel.getByLabel("Selected layer").selectOption("0");
+  return { ws, panel };
+}
+
+test("studio makes a linked instance and binds the source to a card variable", async () => {
+  const page = await mount({ layers: [{ name:"Tile", shape:{ type:"rectangle" }, width:30, height:30 }] }, []);
+  const { ws, panel } = await studio(page);
+  await panel.getByText("Create linked instance").click();
+  await panel.getByText("Select source").click();
+  await panel.getByText("Variables",{exact:true}).click();
+  await panel.getByLabel("Variable name").fill("accent");
+  await panel.getByLabel("Initial value").fill("#11aaff");
+  await panel.getByText("Add variable").click();
+  await panel.getByLabel("Field").selectOption("fill");
+  await panel.locator("select").last().selectOption("accent");
+  const config = await wsConfig(ws);
+  assert.equal(config.layers[1].instance.source,config.layers[0].id);
+  assert.equal(config.layers[1].shape.fill,"#11aaff");
+  await panel.getByLabel("accent",{exact:true}).fill("#aa0000");
+  await panel.getByLabel("accent",{exact:true}).blur();
+  assert.equal((await wsConfig(ws)).layers[1].shape.fill,"#aa0000");
+  assert.deepEqual(await page.evaluate(() => errors),[]);
+  await page.close();
+});

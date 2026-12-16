@@ -1,3 +1,5 @@
+import { Studio } from "./studio";
+import { resolveComponents } from "./components";
 import type { Command } from "./workspace-tools";
 import { CardDrafts, type Draft } from "./drafts";
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
@@ -223,7 +225,8 @@ export class LayerCardEditor extends LitElement {
   };
   /** Photoshop / Figma import. */
   private _imp?: { file: File; result?: ImportResult; busy?: string; error?: string; canvas: boolean; folder: boolean; text: boolean };
-  private _modal?: { kind: "new" | "ai" | "import-layers" | "card" | "add" | "change" | "share" | "designs" | "design" | "export" | "view" | "perf" | "tips" | "yaml" | "save-design" | "swap" | "repeat" | "bg-remove" | "history"; index: number };
+  private _studio = new Studio();
+  private _modal?: { kind: "studio" | "new" | "ai" | "import-layers" | "card" | "add" | "change" | "share" | "designs" | "design" | "export" | "view" | "perf" | "tips" | "yaml" | "save-design" | "swap" | "repeat" | "bg-remove" | "history"; index: number };
   /** The design being opened (starter design or file), with the entities and pictures picked for it. */
   private _design?: { file: DesignFile; map: Record<string, string>; pics: Record<string, File>; busy?: string; error?: string };
   private _templates: DesignFile[] = BUILTIN_TEMPLATES;
@@ -1318,9 +1321,9 @@ export class LayerCardEditor extends LitElement {
   }
 
   private _commit(config: LayerCardConfig, fireEvent = true): void {
-    this._config = config;
+    this._config = resolveComponents(config);
     this._publish();
-    if (fireEvent) this._fireChanged(config);
+    if (fireEvent) this._fireChanged(this._config);
   }
 
   private _setLayers(layers: LayerConfig[], fireEvent = true): void {
@@ -1775,6 +1778,7 @@ export class LayerCardEditor extends LitElement {
     const b = bus();
     switch (a) {
       case "crop-trim": return void this._cropToContent(this._selected);
+      case "studio": return this._openModal({ kind: "studio", index: -1 });
       case "gallery": return this._openGallery();
       case "ai": return this._openModal({ kind: "ai", index: -1 });
       case "new": return this._openModal({ kind: "new", index: -1 });
@@ -5641,7 +5645,16 @@ export class LayerCardEditor extends LitElement {
     const l = this._layers[m.index];
     let title = "";
     let body: TemplateResult | typeof nothing = nothing;
-    if (m.kind === "card" && l?.card) {
+    if (m.kind === "studio") {
+      title = "Design studio";
+      body = this._studio.render({
+        config: this._config!, index: this._selected,
+        commit: config => this._commit(config),
+        select: index => { this._setMulti([]); this._select(index); },
+        redraw: () => this.requestUpdate(),
+        menu: command => this._onMenu(new CustomEvent("menu", { detail: command })),
+      });
+    } else if (m.kind === "card" && l?.card) {
       title = `Edit card: ${l.name ?? l.card.type}`;
       const r = bus().rects[m.index];
       const w = Math.round(r?.width || 400);
@@ -7918,6 +7931,21 @@ export class LayerCardEditor extends LitElement {
       border-radius: 12px;
       box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
       overflow: hidden;
+    }
+    .studio { display:grid; grid-template-columns:170px minmax(0,1fr); gap:22px; }
+    .studio nav { display:flex; flex-direction:column; gap:6px; }
+    .studio nav button { text-align:left; min-height:40px; }
+    .studio button[aria-pressed=true] { color:white; background:#12667b; }
+    .studio section { display:grid; align-content:start; gap:14px; min-width:0; }
+    .studio p, .studio h3 { margin:0; line-height:1.5; }
+    .studio label { display:grid; gap:5px; min-width:0; }
+    .studio-row, .studio-tags { display:flex; flex-wrap:wrap; align-items:end; gap:10px; }
+    .studio-row > :is(input,label) { flex:1; min-width:96px; }
+    .studio-tags label { display:flex; align-items:center; padding:6px; }
+    @media(max-width:700px) {
+      .studio { grid-template-columns:minmax(0,1fr); gap:12px; }
+      .studio nav { flex-direction:row; overflow:auto; }
+      .studio button { min-height:42px; }
     }
     .gallery {
       display: flex;

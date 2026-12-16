@@ -239,6 +239,7 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
           <hr><button data-a="history">History…</button>
         </div></div>
         <div class="m" data-menu="view"><button>View</button><div class="menu">
+          <button data-a="studio">Design studio…</button>
           <button data-a="commands">Find commands and settings <span class="k">Ctrl K</span></button>
           <button data-a="simulate">Simulate entities…</button>
           <hr><button data-a="view-page">This card's view settings…</button>
