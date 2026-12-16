@@ -1,7 +1,7 @@
 {
   "name": "layer-card",
-  "version": "2.1.0-beta.2",
-  "description": "Home Assistant card that layers other cards on top of each other, with per-layer effects and conditions",
+  "version": "1.0.0",
+  "description": "SceneSmith visual dashboard editor for Home Assistant, formerly Layer Card",
   "author": "wayj84",
   "homepage": "https://github.com/wayj84/layer-card#readme",
   "repository": {

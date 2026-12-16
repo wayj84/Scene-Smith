@@ -1,3 +1,5 @@
+import logo from "../docs/images/scenesmith.svg";
+
 const preference = "layer-card-workspace-theme";
 
 export function workspaceTheme(dialog: HTMLDialogElement, toggle = false) {
@@ -45,8 +47,7 @@ export const WORKSPACE_THEME = `
 .lc-ws .opts .title,.lc-ws .nav-head { color:var(--ink); font-weight:650; }
 .lc-ws .nav-head button,.lc-ws .nav-zoom,.lc-ws .status .st-hint,.lc-ws .opts .ver,.lc-ws .opts .k {color:var(--muted);}
 .lc-ws .opts .title { display:flex; align-items:center; gap:10px; }
-.lc-ws .opts .title::before { content:""; width:15px; height:11px; background:#39c4ce; border-radius:2px;
-  transform:skewY(-15deg); box-shadow:3px 4px 0 #237b9c,6px 8px 0 #465da1; margin:0 5px 6px 0; }
+.lc-ws .opts .title::before { content:""; width:24px; height:24px; background:center/contain no-repeat url("${logo}"); border-radius:5px; }
 .lc-ws .opts button:focus-visible, .lc-ws .tools button:focus-visible { outline:2px solid #24accb; }
 .lc-ws .status { gap:10px; }
 .lc-ws .status button { min-height:28px; }

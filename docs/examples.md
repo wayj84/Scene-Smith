@@ -1,4 +1,4 @@
-# Layer Card examples
+# SceneSmith examples
 
 Each example is a complete card. Paste it in the card's YAML editor, then change the entities to your own.
 
@@ -7,7 +7,7 @@ Each example is a complete card. Paste it in the card's YAML editor, then change
 Designed at the iPad size, so it fills the tablet and keeps its layout on a phone.
 
 ```yaml
-type: custom:layer-card
+type: custom:scene-smith
 design: { preset: ipad_11, orientation: landscape, width: 1180, height: 820 }
 fit: screen
 background: transparent
@@ -53,7 +53,7 @@ layers:
 ## 2. Floor plan with lights that glow when on
 
 ```yaml
-type: custom:layer-card
+type: custom:scene-smith
 aspect_ratio: 16:10
 layers:
   - name: Plan
@@ -84,7 +84,7 @@ layers:
 ## 3. Wind compass: a needle that turns with the wind
 
 ```yaml
-type: custom:layer-card
+type: custom:scene-smith
 design: { width: 400, height: 400 }
 layers:
   - name: Dial
@@ -114,7 +114,7 @@ layers:
 ## 4. A fan icon that spins only while the fan is on
 
 ```yaml
-type: custom:layer-card
+type: custom:scene-smith
 aspect_ratio: 1
 layers:
   - name: Fan
@@ -132,7 +132,7 @@ layers:
 ## 5. Alert that pulses when a door is left open
 
 ```yaml
-type: custom:layer-card
+type: custom:scene-smith
 aspect_ratio: 3:1
 layers:
   - name: Garage
@@ -158,7 +158,7 @@ layers:
 ## 6. Battery level as a filling bar
 
 ```yaml
-type: custom:layer-card
+type: custom:scene-smith
 aspect_ratio: 6:1
 layers:
   - name: Track

@@ -1,6 +1,17 @@
 # Changelog
 
-All notable changes to Layer Card. Versions follow [semantic versioning](https://semver.org/).
+SceneSmith release notes and Layer Card history. Versions follow [semantic versioning](https://semver.org/).
+
+## 1.0.0
+
+**SceneSmith replaces Layer Card.** This stable release includes both 2.1 beta updates. Existing dashboards, design files and the HACS repository continue to work.
+
+- Open **File → AI Studio** to create, edit, enhance or diagnose a design. Review proposals before applying them. Enhance accepts more AI Task response formats and keeps your existing layers. [AI Studio guide](https://github.com/wayj84/layer-card/blob/main/docs/ai-studio.md)
+- Decorative layers now pass taps through to controls below. For a backdrop that should block taps, select **Capture taps**.
+- Look for **SceneSmith** in the card picker. New cards use `custom:scene-smith`. Keep `custom:layer-card` in existing dashboards.
+- The version sequence restarts at 1.0.0. If HACS does not offer the update, use **Redownload** and select **1.0.0** without a leading v. The older v1.0.0 belongs to Layer Card.
+
+AI Task testing used simulated responses. Live provider and reference image compatibility may vary.
 
 ## 2.1.0-beta.2
 
@@ -243,7 +254,7 @@ A new phone editor, rebuilt from scratch. The desktop workspace is unchanged.
 
 - **File › New**: starts the card again from a pop-up with options, like Photoshop's New Document. Pick a screen by kind of device (phone, tablet, wall panel and TV, computer, dashboard card sizes) or type a size, turn it portrait or landscape, choose how it fills the dashboard, its movement (static, scroll down, swipe across or map, with pages, snapping and page dots), a background (theme, transparent, dark, white, five gradients or any colour), the editing grid, and what to start with: blank, a starter design, ✨ Describe it, a Photoshop or Figma file, a picture or pasted YAML. Undo brings the old card back.
 
-## 1.0.0
+## Layer Card 1.0.0
 
 Layer Card 1.0: the editor on a phone, building from a sentence or from Photoshop and Figma, and scenes that move.
 

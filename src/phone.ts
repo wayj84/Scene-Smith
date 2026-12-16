@@ -110,7 +110,7 @@ export const PHONE_CSS = `
 `;
 
 export const PHONE_TOP = `<button class="pm-btn" data-p="menu" title="Menu">⋯</button>`;
-export const PHONE_TITLE = `<span class="p-title">Layer Card</span><button class="p-prev" data-a="preview" title="Preview">▶</button>`;
+export const PHONE_TITLE = `<span class="p-title">SceneSmith</span><button class="p-prev" data-a="preview" title="Preview">▶</button>`;
 export const PHONE_HEAD = `<div class="p-head"><button data-p="back">‹ Canvas</button><span class="p-ht"></span></div>`;
 export const PHONE_HTML = `
   <div class="pbar">
@@ -422,7 +422,7 @@ export function setupPhone(h: PhoneHost): () => void {
     const sel = b.selected >= 0;
     dialog.classList.toggle("has-sel", sel && isPhone());
     const l = layer();
-    title.textContent = sel ? l?.name ?? "Layer" : "Layer Card";
+    title.textContent = sel ? l?.name ?? "Layer" : "SceneSmith";
     const lock = dialog.querySelector('.p-acts [data-p="lock"]') as HTMLElement | null;
     lock?.classList.toggle("on", !!l?.locked);
     if (lock) lock.lastChild!.textContent = l?.locked ? "Locked" : "Lock";

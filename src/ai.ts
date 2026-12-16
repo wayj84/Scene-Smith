@@ -63,12 +63,12 @@ export function aiEntities(hass: Hass | undefined, areaId?: string, limit = 150,
   return out.slice(0, limit).map(({ rank: _r, ...e }) => e);
 }
 
-/** The instructions sent to the AI: what Layer Card can draw, the canvas, the entities and the request. */
+/** The instructions sent to the AI: what SceneSmith can draw, the canvas, the entities and the request. */
 export function aiPrompt(description: string, ents: AiEntity[], size: { width: number; height: number }): string {
   const list = ents
     .map((e) => `${e.id} | ${e.name} | ${e.state}${e.unit ? ` ${e.unit}` : ""}${e.area ? ` | ${e.area}` : ""} | features ${e.features ?? "-"} | ${e.attributes?.join(",") ?? ""}`)
     .join("\n");
-  return `You design a Home Assistant dashboard card for "Layer Card", a canvas of layers placed in percent.
+  return `You design a Home Assistant dashboard card for "SceneSmith", a canvas of layers placed in percent.
 Canvas: ${size.width} x ${size.height} px. Return ONLY one JSON object, no prose, no code fences:
 {"name":"Example","summary":"Dim the first layer","layers":[],"edits":[{"index":0,"set":{"opacity":0.8}}]}
 Use empty arrays for unused lists. New layers are listed bottom first. Every layer has "name", and "x", "y", "width", "height" as numbers in percent of the canvas
@@ -130,7 +130,7 @@ const num = (v: unknown, lo: number, hi: number, d: number): number => {
 };
 
 /**
- * Turns the AI's answer into Layer Card config: only known settings, positions on the canvas, and only
+ * Turns the AI's answer into SceneSmith config: only known settings, positions on the canvas, and only
  * entities that exist. Layers that refer to a missing entity are dropped, with a note.
  */
 export function cleanAiDesign(answer: unknown, hass: Hass | undefined): { name: string; config: Pick<LayerCardConfig, "background" | "layers">; notes: string[] } {
@@ -182,7 +182,7 @@ export function cleanAiDesign(answer: unknown, hass: Hass | undefined): { name: 
     if (tap && (typeof tap !== "object" || (tap.entity !== undefined && !known(tap.entity)))) delete out.tap_action;
     layers.push(out as LayerConfig);
   }
-  if (!layers.length) throw new Error("The AI's design had no layers Layer Card can use. Try describing it in more detail.");
+  if (!layers.length) throw new Error("The AI's design had no layers SceneSmith can use. Try describing it in more detail.");
   const bg = typeof raw.background === "string" && raw.background.length < 300 ? raw.background : undefined;
   return { name: typeof raw.name === "string" ? raw.name.slice(0, 60) : "AI design", config: { ...(bg ? { background: bg } : {}), layers }, notes };
 }
@@ -203,7 +203,7 @@ export async function runAiTask(hass: Hass | undefined, instructions: string, en
     domain: "ai_task",
     service: "generate_data",
     service_data: {
-      task_name: "Layer Card AI Studio", instructions, ...(entityId ? { entity_id: entityId } : {}),
+      task_name: "SceneSmith AI Studio", instructions, ...(entityId ? { entity_id: entityId } : {}),
       ...(reference ? { attachments: [{ media_content_id: reference, media_content_type: "image" }] } : {}),
     },
     return_response: true,

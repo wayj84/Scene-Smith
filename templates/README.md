@@ -1,6 +1,6 @@
 # Starter designs
 
-Each file here is a Layer Card design file (the same format as **⤓ Export design** in the editor). The
+Each file here is a SceneSmith design file (the same format as **⤓ Export design** in the editor). The
 editor's **✨ Starter designs** gallery reads `index.json` through jsDelivr, so a design added here appears
 for everyone without a card update (jsDelivr can take up to 12 hours to pick up changes).
 

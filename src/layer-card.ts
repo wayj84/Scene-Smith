@@ -73,7 +73,7 @@ export function paraStyle(t: NonNullable<LayerConfig["text"]>, columns = true): 
   ].filter(Boolean).join(";");
 }
 
-export const CARD_VERSION = "2.1.0-beta.2";
+export const CARD_VERSION = "1.0.0";
 
 interface CardHelpers {
   createCardElement(config: unknown): LovelaceCard;
@@ -284,9 +284,9 @@ export class LayerCard extends LitElement {
   private _media: { mql: MediaQueryList; fn: () => void }[] = [];
   private _clockTimer?: number;
   private _matcher: MediaMatcher = (q) => window.matchMedia(q).matches;
-  /** True when this is the preview beside an open Layer Card editor: shows drag handles. */
+  /** True when this is the preview beside an open SceneSmith editor: shows drag handles. */
   private _editing = false;
-  /** This is the preview beside an open Layer Card editor (Home Assistant's, or the workspace's). */
+  /** This is the preview beside an open SceneSmith editor (Home Assistant's, or the workspace's). */
   private _inEditor = false;
   private _selected = -1;
   private _multi: number[] = [];
@@ -443,7 +443,7 @@ export class LayerCard extends LitElement {
     return { columns: 12, rows, min_columns: 3, min_rows: 1 };
   }
 
-  /** Camera streams stop while any Layer Card editor is open, and while the card is off screen or the tab is hidden. */
+  /** Camera streams stop while any SceneSmith editor is open, and while the card is off screen or the tab is hidden. */
   private _editorOpen = false;
   private _showAll = bus().showAll;
   /** Children are in preview mode (which shows all their conditional cards) only while the editor's conditions switch is off. */
@@ -3103,15 +3103,17 @@ export class LayerCard extends LitElement {
 
 if (!customElements.get("layer-card")) {
   customElements.define("layer-card", LayerCard);
+  // Browser element names require a hyphen. Keep the original registration for saved dashboards.
+  if (!customElements.get("scene-smith")) customElements.define("scene-smith", class extends LayerCard {});
   installTransformedPointer();
   window.customCards = window.customCards ?? [];
   window.customCards.push({
-    type: "layer-card",
-    name: "Layer Card",
-    description: "Stack cards on top of each other as layers, with opacity, shadow, blur, rotation and conditions.",
+    type: "scene-smith",
+    name: "SceneSmith",
+    description: "Design dashboards with layers, live controls and animation. Formerly Layer Card.",
     preview: true,
     documentationURL: "https://github.com/wayj84/layer-card",
   });
   (window as unknown as { __layerCardVersion?: string }).__layerCardVersion = CARD_VERSION;
-  console.info(`%c LAYER-CARD %c ${CARD_VERSION} `, "color: white; background: #3b6ee8; font-weight: 700", "color: #3b6ee8");
+  console.info(`%c SceneSmith %c ${CARD_VERSION} `, "color: white; background: #3b6ee8; font-weight: 700", "color: #3b6ee8");
 }

@@ -812,7 +812,7 @@ export class LayerCardEditor extends LitElement {
     return this._multi.length ? this._multi : this._selected >= 0 ? [this._selected] : [];
   }
 
-  /** Copies the selected layers; they can be pasted into this or any other Layer Card in this browser. */
+  /** Copies the selected layers; they can be pasted into this or any other SceneSmith in this browser. */
   private _copyLayers(): void {
     const layers = this._selection().map((i) => this._layers[i]).filter(Boolean);
     if (!layers.length) return;
@@ -909,7 +909,7 @@ export class LayerCardEditor extends LitElement {
     this._setLayers(layers);
   }
 
-  /** Copies the selected layer's look; it can be pasted in any Layer Card in this browser. */
+  /** Copies the selected layer's look; it can be pasted in any SceneSmith in this browser. */
   private _copyStyle(): void {
     const l = this._layers[this._selected];
     if (!l) return;
@@ -980,7 +980,7 @@ export class LayerCardEditor extends LitElement {
               </span>`,
             )}
           </div>`
-        : html`<div class="muted">Saved styles are kept in this browser and work in every Layer Card.</div>`}
+        : html`<div class="muted">Saved styles are kept in this browser and work in every SceneSmith.</div>`}
     </details>`;
   }
 
@@ -1806,7 +1806,7 @@ export class LayerCardEditor extends LitElement {
       case "export": return this._openModal({ kind: "export", index: -1 });
       case "save-design": return this._openModal({ kind: "save-design", index: -1 });
       case "copy-yaml": {
-        const text = `type: custom:layer-card\n${toYaml(Object.fromEntries(Object.entries(this._config ?? {}).filter(([k]) => k !== "type")))}\n`;
+        const text = `type: ${this._config?.type ?? "custom:scene-smith"}\n${toYaml(Object.fromEntries(Object.entries(this._config ?? {}).filter(([k]) => k !== "type")))}\n`;
         navigator.clipboard?.writeText(text).then(
           () => (this._note = "Card YAML copied"),
           () => (this._note = "The browser blocked the clipboard"),
@@ -5942,7 +5942,7 @@ export class LayerCardEditor extends LitElement {
       const bg = n.background === "custom" ? n.color : n.background;
       const grad = NEW_GRADIENTS.find((g) => g[0] === bg);
       const cfg = clean({
-        type: this._config?.type ?? "custom:layer-card",
+        type: this._config?.type ?? "custom:scene-smith",
         design,
         fit: n.fit === "screen" ? "screen" : undefined,
         movement: n.movement === "static" ? undefined : n.movement,
@@ -6315,7 +6315,7 @@ export class LayerCardEditor extends LitElement {
           });
         }
       }
-      // Folders come before their contents in the file; Layer Card lists bottom first, as the file does.
+      // Folders come before their contents in the file; SceneSmith lists bottom first, as the file does.
       let cfg: LayerCardConfig = { ...this._config, layers: [...this._layers, ...out] };
       if (imp.canvas) cfg = { ...cfg, design: { ...(this._config.design ?? {}), width: r.width, height: r.height, preset: undefined, orientation: undefined } as LayerCardConfig["design"] };
       this._commit(clean(cfg));
@@ -6787,14 +6787,14 @@ export class LayerCardEditor extends LitElement {
       ["sensor", "Sensor"], ["history-graph", "History graph"], ["picture", "Picture"], ["picture-entity", "Picture entity"],
       ["markdown", "Markdown"], ["clock", "Clock"], ["weather-forecast", "Weather"], ["thermostat", "Thermostat"], ["light", "Light"],
       ["media-control", "Media"], ["map", "Map"], ["iframe", "Web page"], ["vertical-stack", "Vertical stack"], ["horizontal-stack", "Horizontal stack"],
-      ["grid", "Grid"], ["custom:layer-card", "Layer Card"],
+      ["grid", "Grid"], ["custom:scene-smith", "SceneSmith"],
     ];
     const pick = (type: string) => {
       const t = type.trim();
       if (!t) return;
       const ents = Object.keys(this._hass?.states ?? {});
       const base: Record<string, unknown> = { type: t };
-      if (t === "custom:layer-card") base.layers = [];
+      if (t === "custom:scene-smith" || t === "custom:layer-card") base.layers = [];
       else if (t === "markdown") base.content = "New layer";
       else if (["vertical-stack", "horizontal-stack", "grid"].includes(t)) base.cards = [];
       else if (["tile", "entity", "button", "gauge", "sensor", "light", "thermostat", "media-control", "picture-entity", "weather-forecast"].includes(t) && ents.length) {
@@ -7119,7 +7119,7 @@ export class LayerCardEditor extends LitElement {
     const setType = (type: string) => {
       const t = type.trim();
       if (!t) return;
-      const card = t === "custom:layer-card" ? { type: t, layers: [] } : { type: t };
+      const card = t === "custom:scene-smith" || t === "custom:layer-card" ? { type: t, layers: [] } : { type: t };
       this._patchLayer(i, { card: card as LayerConfig["card"] });
       this._panel = "card";
     };

@@ -1,4 +1,4 @@
-# Layer Card 2.0 Studio guide
+# SceneSmith Studio guide
 
 Existing cards can keep their current YAML. Export a design before trying the new settings, especially if you plan to switch back to an older card bundle.
 
@@ -9,7 +9,7 @@ Open the visual editor, choose **Edit**, then **Studio** or **View → Design st
 Paste this example in a manual card. Replace the two light IDs with your own.
 
 ```yaml
-type: custom:layer-card
+type: custom:scene-smith
 design: { width: 400, height: 200 }
 draft_id: hall-lights
 variables:

@@ -1,11 +1,19 @@
-# Layer Card
+<p align="center">
+  <img src="https://raw.githubusercontent.com/wayj84/layer-card/main/docs/images/scenesmith.svg" width="136" height="136" alt="SceneSmith anvil and hammer">
+</p>
+<h1 align="center">SceneSmith</h1>
+<p align="center"><em>Forge your vision.</em></p>
 
 [![Release](https://img.shields.io/github/v/release/wayj84/layer-card)](https://github.com/wayj84/layer-card/releases)
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories)
 [![CI](https://github.com/wayj84/layer-card/actions/workflows/ci.yml/badge.svg)](https://github.com/wayj84/layer-card/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-A Home Assistant dashboard card that stacks other cards on top of each other as layers. Each layer has its own position, size, rotation, opacity, background, drop shadow and blur, and every setting can change with conditions.
+Build Home Assistant dashboards by arranging live controls, cards, text, pictures and video on a canvas. Link a record to your media player so it spins during playback, or turn a floor plan into a lighting remote.
+
+**Upgrading from Layer Card?** SceneSmith replaces Layer Card in the same HACS repository. Keep your existing `custom:layer-card` YAML, design files and `layer-card.js` resource. New dashboards use `custom:scene-smith`.
+
+The version sequence restarts at **1.0.0**. If HACS shows no update, open the existing Layer Card entry, choose **Redownload** and select **1.0.0**. The older **v1.0.0** with a leading v belongs to Layer Card.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/wayj84/layer-card/main/docs/images/music-1.jpg" alt="A now-playing dashboard: album art hangs on the wall of a living-room photo, with volume and transport controls placed on the speaker and amplifier" width="49%">
@@ -27,7 +35,11 @@ A Home Assistant dashboard card that stacks other cards on top of each other as 
 
 > Configure it with the visual editor or YAML. See [docs/examples.md](docs/examples.md) for ready-made recipes: a wall tablet layout, a floor plan with glowing lights, a wind compass, a spinning fan, a pulsing alert and a battery bar. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
-## New in 2.0
+## New in SceneSmith 1.0
+
+Open **File → AI Studio** to preview design changes, refine them and apply them in a single undoable step. [Explore AI Studio](docs/ai-studio.md).
+
+Decorative layers now let taps reach controls underneath. Choose **Capture taps** for a popup backdrop that needs to block touches.
 
 Open **Studio** in the visual editor to link layers, share colours, pin elements to edges, animate state changes and save recovery snapshots. [Try the two-light example and explore the Studio guide](docs/studio.md).
 
@@ -39,17 +51,17 @@ Or add it by hand:
 
 1. Open HACS (the Marketplace in Home Assistant 2026.11 and later), open the ⋮ menu and choose **Custom repositories**.
 2. Add `https://github.com/wayj84/layer-card` with the type **Dashboard**.
-3. Find **Layer Card**, download it, and refresh the browser when asked.
+3. Find **SceneSmith**, download it, and refresh the browser when asked.
 
 ## Install manually
 
 1. Copy `dist/layer-card.js` to `/config/www/layer-card.js`.
 2. In Home Assistant go to **Settings → Dashboards → ⋮ → Resources → Add resource**, enter `/local/layer-card.js?v=1` and choose **JavaScript module**. Bump `?v=` each time you replace the file.
-3. Refresh the browser, then add a card with `type: custom:layer-card`.
+3. Refresh the browser, then add a card with `type: custom:scene-smith`.
 
 ## Visual editor
 
-Add the card from the card picker (search for **Layer Card**). Home Assistant's card editor shows the card as it will
+Add the card from the card picker (search for **SceneSmith**). Home Assistant's card editor shows the card as it will
 look on the dashboard, with the canvas outlined, and a single **Edit** button. **Edit** opens the workspace, a
 Photoshop-style editor that fills the window:
 
@@ -96,7 +108,7 @@ your numbers, lamps light, switches flip and the alarm's arm switch has a red co
 
 <img src="https://raw.githubusercontent.com/wayj84/layer-card/main/docs/images/coldwar-climate.jpg" width="49%"> <img src="https://raw.githubusercontent.com/wayj84/layer-card/main/docs/images/coldwar-radar.jpg" width="49%">
 
-**Design files:** **⤓ Export design** in the Card tab saves the whole card in one file, with the pictures and videos you uploaded to Home Assistant packed inside. **⤒ Import design** opens one on any Home Assistant: it asks which entities to use and uploads the pictures again. A plain Layer Card YAML-as-JSON config opens too.
+**Design files:** **⤓ Export design** in the Card tab saves the whole card in one file, with the pictures and videos you uploaded to Home Assistant packed inside. **⤒ Import design** opens one on any Home Assistant: it asks which entities to use and uploads the pictures again. A plain SceneSmith YAML-as-JSON config opens too.
 
 **Video:** **+ Add › Video** plays a file or link (MP4, WebM, transparent WebM too), a video you upload to Home Assistant's media, YouTube, a camera entity (Home Assistant's own stream, which is how RTSP cameras get in: browsers can't play `rtsp://`) or a WebRTC/go2rtc page. Loop or play once, sound, controls, tap to play or pause, play only while conditions pass, trim, speed, fit and a poster. **Green screen** makes green, blue or red see-through. Videos pause off screen. The card and any layer can have a video background too.
 
@@ -122,14 +134,14 @@ Colours, thickness, direction, arc and a value label are settable.
 
 **Grid and rulers:** turn on a grid (5 to 50 px) and rulers above the preview. Layers snap to the grid while it shows, and a readout shows the position, size or angle while you drag. These are saved in your browser, not in the card.
 
-**Copy and paste:** Copy and Paste (Ctrl+C, Ctrl+V) move layers within a card or into another Layer Card. Ctrl+D duplicates. **Styles** copies a layer's look (opacity, background, colour, effects, radius, blend mode, mask and motion) onto other layers, and saved styles stay in your browser for every Layer Card.
+**Copy and paste:** Copy and Paste (Ctrl+C, Ctrl+V) move layers within a card or into another SceneSmith. Ctrl+D duplicates. **Styles** copies a layer's look (opacity, background, colour, effects, radius, blend mode, mask and motion) onto other layers, and saved styles stay in your browser for every SceneSmith.
 
 **Undo** and **Redo** buttons (or Ctrl+Z, and Ctrl+Shift+Z or Ctrl+Y) step back and forward through your changes. A whole drag counts as one step.
 
 ## Example
 
 ```yaml
-type: custom:layer-card
+type: custom:scene-smith
 aspect_ratio: 16:9
 layers:
   - name: Floor plan
@@ -173,7 +185,7 @@ layers:
 | `fit` | `width` | With `design`: `width` scales to the card's width, `screen` also keeps the whole card on screen. |
 | `show_outside` | `false` | `true` lets layers show past the frame on the dashboard; by default they are cut off at the edge. |
 | `design.pages` | `1` | Scrolling pages: the canvas is this many screens tall (`design.height` is one screen). Set per device layout too. In the editor: ＋ Add page under the canvas. |
-| `background` | `default` | The layer card's own background: `default`, `transparent` or a CSS colour. |
+| `background` | `default` | The canvas background: `default`, `transparent` or a CSS colour. |
 | `background_gradient` | | A gradient behind the whole card (see the layer option). |
 | `background_image` | | A picture behind the whole card: `{ url, fit, position, refresh }` (see the layer option). |
 | `background_opacity` | `1` | Fades the card's own background only. |
@@ -230,7 +242,7 @@ Lengths: a bare number or `NN%` is a percentage of the canvas; `NNpx` is pixels.
 | `bleed` | | Set by a finished crop: how far the content reaches past each edge of the box, hidden (`{ top, right, bottom, left }` in % of the box). Opening Crop again shows it all. |
 | `tap_action`, `hold_action`, `double_tap_action` | | Home Assistant actions (toggle, more-info, navigate, url, perform-action, assist) that make any layer a button. They take over from the card's own taps. `entity` sets the entity they use. `action: layer-card` works inside the card instead (see [Popups, tabs and pages](#popups-tabs-and-pages)). |
 | `lock_scale` | | `{ width, height }` base size in px. The card is laid out at that size and zoomed to fill the layer, so resizing makes its contents bigger or smaller. Toggle it with ⤡ in the layers panel. |
-| `live_in_editor` | `false` | Camera cards (built-in, WebRTC, Frigate) show a still snapshot while any Layer Card editor is open, and every camera layer pauses while the card is off screen or the tab is hidden. `true` keeps the live video in the editor. |
+| `live_in_editor` | `false` | Camera cards (built-in, WebRTC, Frigate) show a still snapshot while any SceneSmith editor is open, and every camera layer pauses while the card is off screen or the tab is hidden. `true` keeps the live video in the editor. |
 | `interactive` | Automatic | Omit for automatic handling. Set `true` to capture taps or `false` to pass them through to layers below. |
 | `overflow` | `visible` | When the card inside is bigger than the layer (say a calendar on a busy week): `visible` lets it spill out, `scroll` scrolls inside the layer, `clip` cuts it off. |
 | `hidden` | `false` | Hides the layer. |
@@ -414,7 +426,7 @@ publishes a GitHub release with `layer-card.js` attached and the changelog secti
 ## Contributing and support
 
 Bug reports and ideas are welcome in [Issues](https://github.com/wayj84/layer-card/issues): please include your card
-YAML, Layer Card and Home Assistant versions, and any browser console errors. Pull requests are welcome too; run
+YAML, SceneSmith and Home Assistant versions, and any browser console errors. Pull requests are welcome too; run
 `npm run typecheck && npm test` first.
 
 ## License

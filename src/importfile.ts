@@ -1,6 +1,6 @@
 /**
  * Layered file import: a Photoshop file (PSD) or an SVG exported from Figma, Sketch, Illustrator or
- * Inkscape becomes one Layer Card layer per layer of the file, in the same places.
+ * Inkscape becomes one SceneSmith layer per layer of the file, in the same places.
  */
 
 export interface ImportRect {
@@ -155,7 +155,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 export async function readSvgFile(source: string): Promise<ImportResult> {
   const doc = new DOMParser().parseFromString(source, "image/svg+xml");
   const root = doc.documentElement as unknown as SVGSVGElement;
-  if (root.nodeName !== "svg" || doc.querySelector("parsererror")) throw new Error("This isn't an SVG file Layer Card can read.");
+  if (root.nodeName !== "svg" || doc.querySelector("parsererror")) throw new Error("This isn't an SVG file SceneSmith can read.");
   const vb = (root.getAttribute("viewBox") ?? "").split(/[\s,]+/).map(Number);
   const width = vb.length === 4 && vb[2] > 0 ? vb[2] : parseFloat(root.getAttribute("width") ?? "") || 1000;
   const height = vb.length === 4 && vb[3] > 0 ? vb[3] : parseFloat(root.getAttribute("height") ?? "") || 1000;

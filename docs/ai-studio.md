@@ -1,6 +1,6 @@
 # AI Studio
 
-Open **File → AI Studio** in the Layer Card workspace. Set up a Home Assistant [AI Task](https://www.home-assistant.io/integrations/ai_task/) to send a request. Choose a task in the panel or use Home Assistant's default. The local checks in **Diagnose** also run without a provider.
+Open **File → AI Studio** in the SceneSmith workspace. Set up a Home Assistant [AI Task](https://www.home-assistant.io/integrations/ai_task/) to send a request. Choose a task in the panel or use Home Assistant's default. The local checks in **Diagnose** also run without a provider.
 
 ![AI Studio comparing the current lamp colour with a proposed change](images/ai-studio.png)
 

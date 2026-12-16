@@ -2458,3 +2458,18 @@ test("AI Studio Enhance accepts a list of spacing and contrast edits without rep
   assert.equal(after.layers[1].x,5);
   await page.close();
 });
+
+test("SceneSmith has one picker entry and renders alongside existing Layer Card dashboards", async () => {
+  const page = await mount({layers:[{height:50,text:{content:"Legacy dashboard"}}]}, []);
+  const entries = await page.evaluate(() => {
+    const next = document.createElement("scene-smith");
+    next.setConfig({type:"custom:scene-smith", layers:[{height:50,text:{content:"New dashboard"}}]});
+    next.hass = window.card._hass;
+    document.getElementById("host").appendChild(next);
+    return window.customCards.filter(c=>["layer-card","scene-smith"].includes(c.type)).map(c=>[c.name,c.type]);
+  });
+  assert.deepEqual(entries,[["SceneSmith","scene-smith"]]);
+  await page.locator("scene-smith").getByText("New dashboard").waitFor({timeout:4000});
+  await page.locator("layer-card").getByText("Legacy dashboard").waitFor({timeout:4000});
+  await page.close();
+});

@@ -53,7 +53,7 @@ export function studioRequest(config: LayerCardConfig, hass: Hass, area: string,
     animation:l.animation && {type:l.animation.type}, timeline:l.timeline?.trigger, tap:l.tap_action?.action,
     entities:entitiesIn(l).filter(id => allowed.has(id)),
   }));
-  const instructions = (mode === "Enhance" ? `Improve this existing Layer Card design on a ${size.width} x ${size.height} canvas.
+  const instructions = (mode === "Enhance" ? `Improve this existing SceneSmith design on a ${size.width} x ${size.height} canvas.
 Request: ${request}
 Return only a JSON object with a short summary and edits. Example:
 {"summary":"Increased label contrast and aligned the left edge","edits":[{"index":0,"set":{"x":5,"text":{"color":"#ffffff"}}}]}

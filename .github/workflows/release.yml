@@ -27,7 +27,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
-          TAG="${RELEASE_TAG:-v$(node -p "require('./package.json').version")}"
+          TAG="${RELEASE_TAG:-$(node -p "require('./package.json').version")}"
           if [[ "$TAG" == *-* ]]; then
             echo "Prereleases are published separately with an explicit prerelease flag."
             exit 0
@@ -42,8 +42,8 @@ jobs:
             # Use this version's section of CHANGELOG.md as the notes, if there is one.
             awk -v v="## ${TAG#v}" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md
             if [ -s notes.md ]; then
-              gh release create "$TAG" dist/layer-card.js --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md
+              gh release create "$TAG" dist/layer-card.js --target "$GITHUB_SHA" --latest --title "SceneSmith v${TAG#v}" --notes-file notes.md
             else
-              gh release create "$TAG" dist/layer-card.js --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+              gh release create "$TAG" dist/layer-card.js --target "$GITHUB_SHA" --latest --title "SceneSmith v${TAG#v}" --generate-notes
             fi
           fi

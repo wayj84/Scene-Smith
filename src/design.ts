@@ -192,18 +192,18 @@ export function isDesignFile(v: unknown): v is DesignFile {
   return !!d && typeof d === "object" && d.layer_card_design === 1 && !!d.config && Array.isArray(d.config.layers);
 }
 
-/** Reads a file people chose: a design file, or a plain Layer Card config in JSON. */
+/** Reads a file people chose: a design file, or a plain SceneSmith config in JSON. */
 export function parseDesign(text: string, hass?: Hass): DesignFile {
   let v: unknown;
   try {
     v = JSON.parse(text);
   } catch {
-    throw new Error("That file isn't a Layer Card design (not JSON)");
+    throw new Error("That file isn't a SceneSmith design (not JSON)");
   }
   if (isDesignFile(v)) return { ...v, slots: v.slots ?? [], assets: v.assets ?? {} };
   const c = v as LayerCardConfig;
   if (c && Array.isArray(c.layers)) return { layer_card_design: 1, name: "Imported card", config: c, slots: slotsFor(c, hass), assets: {} };
-  throw new Error("That file isn't a Layer Card design");
+  throw new Error("That file isn't a SceneSmith design");
 }
 
 export function slotsFor(config: unknown, hass?: Hass): DesignSlot[] {

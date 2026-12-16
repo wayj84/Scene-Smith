@@ -206,7 +206,7 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
   dialog.innerHTML = `<style>${STYLE}</style><div class="ws">
     <div class="opts">
       ${PHONE_TOP}
-      <span class="title">Layer Card</span>
+      <span class="title">SceneSmith</span>
       <div class="menubar">
         <div class="m" data-menu="file"><button>File</button><div class="menu">
           <button data-a="new">New…</button>

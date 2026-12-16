@@ -54,7 +54,7 @@ export class Library {
     const id = keyOf(t);
     const favourite = this.favourites.has(id);
     return html`<div class="library-actions">
-      <small>${t.author || (this.remote.has(id) ? "Community" : t.id?.startsWith("my-") ? "My designs" : "Layer Card")}</small>
+      <small>${t.author || (this.remote.has(id) ? "Community" : t.id?.startsWith("my-") ? "My designs" : "SceneSmith")}</small>
       <button aria-label=${"Favourite " + t.name} aria-pressed=${favourite} @click=${()=>{
         if (favourite) this.favourites.delete(id); else this.favourites.add(id);
         try { localStorage.setItem(this.key,JSON.stringify([...this.favourites])); }
