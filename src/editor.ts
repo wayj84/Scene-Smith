@@ -1,3 +1,5 @@
+import { Library } from "./library";
+import { mergeVariables } from "./components";
 import { Inspector } from "./inspector";
 import { Studio } from "./studio";
 import { resolveComponents } from "./components";
@@ -36,7 +38,7 @@ import { fetchPicture, isLocal, localPath, mayHoldPicture, nameFrom, pictureSize
 import { aiEntities, aiPrompt, aiTaskEntities, cleanAiDesign, runAiTask } from "./ai";
 import { describeChange } from "./history";
 import { areaOf, assetFile, fetchLocal, designConfig, designFileName, entitiesIn, exportDesign, parseDesign, renameIds, replaceEntities, slotsFor, suggestEntities, type DesignFile } from "./design";
-import { BUILTIN_TEMPLATES, mergeTemplates, remoteTemplates, searchDesigns, templatePacks } from "./templates";
+import { BUILTIN_TEMPLATES, mergeTemplates, remoteTemplates, templatePacks } from "./templates";
 import { BLENDABLE, BLEND_MODES, CONTOURS, DEFAULT_LIGHT, OUTER_FX, EFFECTS, LIT, flag, layerEffects, newEffect, overlayGradient, param, upgradeEffect, type Effect, type EffectType, type ParamDef } from "./effects";
 
 const fire = (el: HTMLElement, type: string, detail: unknown) =>
@@ -282,7 +284,7 @@ export class LayerCardEditor extends LitElement {
   }
 
   setConfig(config: LayerCardConfig): void {
-    this._config = { ...config, layers: [...(config.layers ?? [])] };
+    this._config = resolveComponents({ ...config, layers: [...(config.layers ?? [])] });
     if (this._origJson === undefined) this._origJson = JSON.stringify(config);
     if (this._selected >= this._config.layers.length) this._selected = this._config.layers.length - 1;
     // A change made outside this form (YAML mode, another editor) becomes an undo step too.
@@ -1563,7 +1565,10 @@ export class LayerCardEditor extends LitElement {
       fresh(c);
       return c;
     });
-    for (const c of kids) if (c.parent && ids.has(c.parent)) c.parent = ids.get(c.parent);
+    for (const c of kids) {
+      if (c.parent && ids.has(c.parent)) c.parent = ids.get(c.parent);
+      if (c.instance && ids.has(c.instance.source)) c.instance.source = ids.get(c.instance.source)!;
+    }
     layers.splice(i + 1, 0, ...kids, copy);
     this._setLayers(layers);
     this._select(i + 1 + kids.length);
@@ -2084,6 +2089,7 @@ export class LayerCardEditor extends LitElement {
     try {
       const r = (await conn?.sendMessagePromise?.({ type: "frontend/get_user_data", key: "layer_card_designs" })) as { value?: DesignFile[] } | undefined;
       if (Array.isArray(r?.value)) this._myDesigns = r!.value;
+      else this._myDesigns = JSON.parse(localStorage.getItem("layer-card-designs") ?? "[]");
     } catch {
       try {
         this._myDesigns = JSON.parse(localStorage.getItem("layer-card-designs") ?? "[]");
@@ -2124,7 +2130,8 @@ export class LayerCardEditor extends LitElement {
         const layers = JSON.parse(JSON.stringify(picked.map((i) => this._layers[i]))) as LayerConfig[];
         const ids = new Set(layers.map((l) => l.id).filter(Boolean));
         for (const l of layers) if (l.parent && !ids.has(l.parent)) delete l.parent;
-        const config = whole ? { ...this._config!, layers } : { type: "custom:layer-card", design: this._config!.design, layers };
+        for (const l of layers) if (l.instance && !ids.has(l.instance.source)) delete l.instance;
+        const config = whole ? { ...this._config!, layers } : { type: "custom:layer-card", design: this._config!.design, variables:this._config!.variables, layers };
         const { type: _t, ...rest } = config;
         const file: DesignFile = { layer_card_design: 1, id: `my-${Date.now().toString(36)}`, name, description: desc || undefined, config: rest as DesignFile["config"], slots: slotsFor(rest, this._hass), assets: {} };
         this._storeMyDesigns([file, ...this._myDesigns.filter((x) => x.name !== name)]);
@@ -5735,17 +5742,18 @@ export class LayerCardEditor extends LitElement {
 
   // ---------- design files and starter designs ----------
 
+  private _library = new Library();
   private _galleryQuery = "";
 
   private _openGallery(): void {
+    this._library.open(this._hass?.user?.id ?? "");
     this._galleryQuery = "";
     this._openModal({ kind: "designs", index: -1 });
     void this._loadMyDesigns();
     remoteTemplates().then((r) => {
-      if (r.length) {
-        this._templates = mergeTemplates(r);
-        this.requestUpdate();
-      }
+      this._library.loaded(r);
+      this._templates = mergeTemplates(r);
+      this.requestUpdate();
     });
   }
 
@@ -5802,8 +5810,8 @@ export class LayerCardEditor extends LitElement {
   }
 
   private _renderGallery(): TemplateResult {
-    const mine = searchDesigns(this._myDesigns, this._galleryQuery);
-    const starters = searchDesigns(this._templates, this._galleryQuery);
+    const mine = this._library.filter(this._myDesigns, true, this._galleryQuery);
+    const starters = this._library.filter(this._templates, false, this._galleryQuery);
     const count = mine.length + starters.length;
     const tile = (t: DesignFile, key: string, mine: boolean) => html`<div class="design-tile-wrap">
         <button class="design-tile" @click=${() => this._openDesign(t)}>
@@ -5812,11 +5820,13 @@ export class LayerCardEditor extends LitElement {
           <span class="muted">${t.slots.length ? [...new Set(t.slots.map(s => s.domain))].join(" · ") : "No entities needed"}</span>
           ${t.description ? html`<span class="muted">${t.description}</span>` : nothing}
         </button>
+        ${this._library.actions(t, () => this.requestUpdate())}
         ${mine ? html`<button class="tile-del" title="Remove from my designs" @click=${() => this._storeMyDesigns(this._myDesigns.filter((x) => x !== t))}>✕</button>` : nothing}
       </div>`;
     return html`<div class="gallery">
       <button class="ai-start" @click=${() => this._openModal({ kind: "ai", index: -1 })}>✨ <b>Describe it</b> <span class="muted">and the AI builds it with your entities</span></button>
       <div class="muted">Pick a design, match your entities, then check the preview. You can add it as a folder or replace the current card.</div>
+      ${this._library.header([...this._templates, ...this._myDesigns], () => this.requestUpdate())}
       <label>Search designs
         <input type="search" placeholder="Try room, camera or media_player" .value=${this._galleryQuery}
           @input=${(e: Event) => {
@@ -6380,13 +6390,14 @@ export class LayerCardEditor extends LitElement {
       }
       const cfg = designConfig(d.file, d.map, urls);
       if (mode === "replace") {
-        this._commit(clean({ ...cfg, type: this._config.type }));
+        this._commit(clean({ ...cfg, type: this._config.type, draft_id: this._config.draft_id }));
         this._select(-1);
       } else {
         const taken = new Set(this._layers.map((l) => l.id).filter((x): x is string => !!x));
         const folder: LayerConfig = { name: d.file.name, id: newId("folder"), folder: {} };
-        const added = renameIds(cfg.layers, taken).map((l) => (l.parent ? l : { ...l, parent: folder.id }));
-        this._setLayers([...this._layers, folder, ...added]);
+        const imported = mergeVariables(this._config, cfg);
+        const added = renameIds(imported.layers, taken).map((l) => (l.parent ? l : { ...l, parent: folder.id }));
+        this._commit({ ...this._config, variables: imported.variables, layers: [...this._layers, folder, ...added] });
         this._select(this._layers.length - added.length - 1);
       }
       this._design = undefined;
@@ -7945,7 +7956,7 @@ export class LayerCardEditor extends LitElement {
     .timeline .sample { background:#166b86; color:white; padding:12px 20px; border-radius:8px; }
     .timeline .track { position:relative; margin:15px; height:4px; background:var(--divider-color,#aaa); }
     .timeline .track button { position:absolute; top:50%; translate:-50% -50%; min-width:28px; padding:5px; }
-    .studio { display:grid; grid-template-columns:170px minmax(0,1fr); gap:22px; }
+    .studio:not(.modal) { display:grid; grid-template-columns:170px minmax(0,1fr); gap:22px; }
     .studio nav { display:flex; flex-direction:column; gap:6px; }
     .studio nav button { text-align:left; min-height:40px; }
     .studio button[aria-pressed=true] { color:white; background:#12667b; }
@@ -7956,7 +7967,7 @@ export class LayerCardEditor extends LitElement {
     .studio-row > :is(input,label) { flex:1; min-width:96px; }
     .studio-tags label { display:flex; align-items:center; padding:6px; }
     @media(max-width:700px) {
-      .studio { grid-template-columns:minmax(0,1fr); gap:12px; }
+      .studio:not(.modal) { grid-template-columns:minmax(0,1fr); gap:12px; }
       .studio nav { flex-direction:row; overflow:auto; }
       .studio button { min-height:42px; }
     }
@@ -9148,7 +9159,16 @@ export class LayerCardEditor extends LitElement {
       background: var(--primary-color, #03a9f4);
       color: #fff;
     }
+    .library-nav, .library-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+    .library-actions small { flex:1; color:var(--secondary-text-color); overflow-wrap:anywhere; }
+    .library-nav select { width:auto; }
+    .library-nav a { margin-left:auto; color:var(--lc-accent); }
+    .library-nav button[aria-pressed=true], .library-actions button[aria-pressed=true] { background:#12667b; color:#fff; }
+    .library-actions { padding:8px; }
     .design-tile-wrap {
+      flex-direction:column;
+      border:1px solid var(--divider-color,#8885);
+      border-radius:14px;
       position: relative;
       display: flex;
     }

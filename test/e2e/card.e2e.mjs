@@ -2246,3 +2246,61 @@ test("performance inspector samples frames and offers optional timeline optimisa
   await ws.getByText("Play Pulse once").first().waitFor();
   await page.close();
 });
+
+test("community catalog supports pack filters, favourites, download and entity mapping", async () => {
+  const page = await mount({layers:[{name:"First",shape:{type:"rectangle"}}]},[]);
+  page.setDefaultTimeout(5000);
+  await page.route(/https:.*templates/,route=>{
+    const file = new URL(route.request().url()).pathname.split("/").pop();
+    if (file==="index.json") return route.fulfill({headers:{"access-control-allow-origin":"*"},json:{templates:["studio-pulse.json","studio-grid.json"]}});
+    if (["studio-grid.json","studio-pulse.json"].includes(file)) return route.fulfill({headers:{"access-control-allow-origin":"*"},path:path.join(root,"templates",file)});
+    return route.abort();
+  });
+  const ws = await openWorkspace(page);
+  const ed = ws.locator("layer-card-editor");
+  await ed.evaluate(el=>el._openGallery());
+  const gallery = ed.locator(".gallery");
+  await gallery.getByText(/2 designs from the community/).waitFor();
+  await gallery.getByText("Community",{exact:true}).first().click();
+  await gallery.getByLabel("Design pack").selectOption("Studio essentials");
+  assert.equal(await gallery.locator(".design-tile").count(),2);
+  await gallery.getByLabel("Favourite Stereo pulse").click();
+  await gallery.getByText("Favourites",{exact:true}).click();
+  assert.equal(await gallery.locator(".design-tile").count(),1);
+  const download = page.waitForEvent("download");
+  await gallery.getByLabel("Download Stereo pulse").click();
+  const file = await download;
+  assert.equal(JSON.parse(fs.readFileSync(await file.path(),"utf8")).id,"studio-pulse");
+  await gallery.getByText("Stereo pulse",{exact:true}).click();
+  await ed.locator(".design-form").waitFor();
+  assert.deepEqual(await page.evaluate(()=>errors),[]);
+  await page.close();
+});
+
+test("workspace theme persists independently of the dashboard and Studio opens from the toolbar", async () => {
+  const page = await mount({layers:[{shape:{type:"rectangle"}}]},[]);
+  page.setDefaultTimeout(5000);
+  const ws = await openWorkspace(page);
+  const original = await wsConfig(ws);
+  await ws.locator(".theme-link").click();
+  assert.equal(await ws.evaluate(el=>el.classList.contains("day")),true);
+  assert.equal(await page.evaluate(()=>localStorage.getItem("layer-card-workspace-theme")),"light");
+  await ws.locator(".studio-link").click();
+  await ws.locator(".modal.studio").waitFor();
+  assert.deepEqual(await wsConfig(ws),original);
+  await page.close();
+});
+
+test("a YAML instance inherits its shape before validation and keeps compact source JSON", async () => {
+  const page = await mount({ layers: [
+    { id: "lamp", shape: { type: "ellipse" }, entity: "light.hall" },
+    { x: 60, instance: { source: "lamp", entities: { "light.hall": "light.landing" } } },
+  ] }, [["light.hall", "on", {}], ["light.landing", "off", {}]]);
+  const [copy, saved] = await page.evaluate(() => [
+    window.card._config.layers[1], JSON.parse(window.card.configJson).layers[1],
+  ]);
+  assert.equal(copy.shape.type, "ellipse");
+  assert.equal(copy.entity, "light.landing");
+  assert.equal(saved.shape, undefined);
+  await page.close();
+});

@@ -13,7 +13,7 @@ To add one:
    instead of `data`, e.g. `"room": { "prompt": "Photo of the room" }`, and `lc-asset:room` in the config.
 4. Add the file name to `index.json` and open a pull request.
 
-Designs with the same `"pack"` name show together under that heading in the gallery.
+Add an `author` name for gallery credit. Designs with the same `"pack"` name show together under that heading in the gallery.
 
 The **Cold War control panel** pack (`coldwar-*.json`) is generated: its artwork is drawn in code by
 `tools/coldwar/art.mjs` and laid out by `tools/coldwar/build.mjs`. To change it, edit those and run

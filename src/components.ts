@@ -1,3 +1,4 @@
+import { toCssLength } from "./units";
 import type { LayerCardConfig, LayerConfig } from "./types";
 import { replaceEntities } from "./design";
 
@@ -21,6 +22,11 @@ function bind(layer: LayerConfig, variables: Variables): LayerConfig {
     const name = layer.links[field];
     if (!name || !Object.prototype.hasOwnProperty.call(variables, name)) continue;
     const value = variables[name];
+    if (typeof value !== "string" && typeof value !== "number") continue;
+    if (["x", "y", "width", "height"].includes(field)) {
+      // An incompatible variable should leave the layer's original dimensions intact.
+      try { toCssLength(value); } catch { continue; }
+    }
     if (field === "fill") {
       if (result.shape) result.shape = { ...result.shape, fill: String(value) };
     } else if (field === "rotation" || field === "opacity") {
@@ -49,4 +55,21 @@ export function resolveComponents(config: LayerCardConfig): LayerCardConfig {
     return bind(merged, variables);
   });
   return { ...config, layers };
+}
+
+/** Adding a pack must not change the receiving card's palette. */
+export function mergeVariables(base: LayerCardConfig, incoming: LayerCardConfig): LayerCardConfig {
+  if (!incoming.variables) return { ...incoming, variables: base.variables };
+  const variables = { ...base.variables };
+  const remap = new Map<string,string>();
+  for (const [key, value] of Object.entries(incoming.variables)) {
+    let name = key, suffix = 2;
+    while (Object.prototype.hasOwnProperty.call(variables, name) && variables[name] !== value) name = key + "-" + suffix++;
+    variables[name] = value;
+    remap.set(key,name);
+  }
+  const layers = incoming.layers.map(l => !l.links ? l : {
+    ...l, links:Object.fromEntries(Object.entries(l.links).map(([k,v]) => [k,remap.get(v) ?? v])),
+  });
+  return { ...incoming, layers, variables };
 }

@@ -9,6 +9,8 @@
     "coldwar-lighting.json",
     "coldwar-security.json",
     "coldwar-radar.json",
-    "coldwar-power.json"
+    "coldwar-power.json",
+    "studio-grid.json",
+    "studio-pulse.json"
   ]
 }

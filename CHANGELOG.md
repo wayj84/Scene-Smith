@@ -2,6 +2,15 @@
 
 All notable changes to Layer Card. Versions follow [semantic versioning](https://semver.org/).
 
+## 2.0.0
+
+- Open Studio from the workspace toolbar. Switch between light and dark editing themes without changing your dashboard.
+- Filter community designs by pack, save browser-local favourites and download individual designs. Try Stereo pulse and Room switches in Studio essentials.
+- Keep component references, entity mappings and variables independent when importing multiple copies of a design.
+- Let hand-written instances inherit their source shape or card without repeating it in YAML. Ignore incompatible variable bindings for layer dimensions.
+
+See the [Studio guide](docs/studio.md) for a working example and the features developed through the 1.12–1.16 milestones.
+
 ## 1.16.0
 
 - Add named recovery snapshots, live frame sampling and optional timeline optimisation.

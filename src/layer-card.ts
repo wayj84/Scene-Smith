@@ -73,7 +73,7 @@ export function paraStyle(t: NonNullable<LayerConfig["text"]>, columns = true): 
   ].filter(Boolean).join(";");
 }
 
-export const CARD_VERSION = "1.16.0";
+export const CARD_VERSION = "2.0.0";
 
 interface CardHelpers {
   createCardElement(config: unknown): LovelaceCard;
@@ -100,6 +100,9 @@ export function validateConfig(config: unknown): LayerCardConfig {
   if (!Array.isArray(c.layers)) throw new Error("layer-card needs a `layers` list");
   c.layers.forEach((l: LayerConfig, i: number) => {
     if (!l || typeof l !== "object") throw new Error(`Layer ${i + 1} is not an object`);
+  });
+  const resolved = resolveComponents(c);
+  resolved.layers.forEach((l, i) => {
     if (l.shape) {
       if (typeof l.shape !== "object" || !l.shape.type) throw new Error(`Layer ${i + 1}: \`shape\` needs a \`type\``);
     } else if (l.folder || l.share || l.adjust || l.text || l.picture || l.video || l.control) {
@@ -111,7 +114,7 @@ export function validateConfig(config: unknown): LayerCardConfig {
   });
   toAspectRatio(c.aspect_ratio);
   toCssLength(c.height);
-  return c;
+  return resolved;
 }
 
 let fxCounter = 0;
@@ -334,11 +337,11 @@ export class LayerCard extends LitElement {
     const c = validateConfig(config);
     this._gestures.cancel();
     this._motion.clear();
-    this._config = resolveComponents(c);
+    this._config = c;
     const animated = this._config.layers.filter(l => l.timeline || l.interactions);
     this._animated = animated.length > 0;
     this._motionIds = animated.map(motionEntity).filter(Boolean);
-    this._configJson = JSON.stringify(c);
+    this._configJson = JSON.stringify(config);
     this._deps = this._collectDeps(this._config);
     this._checkEditing();
     this._syncSlots();

@@ -1,0 +1,191 @@
+{
+  "layer_card_design": 1,
+  "id": "studio-grid",
+  "name": "Room switches",
+  "description": "A responsive grid of four lights with press feedback. Try changing the minimum cell width in Studio.",
+  "author": "Layer Card",
+  "pack": "Studio essentials",
+  "slots": [
+    {
+      "id": "light.desk",
+      "label": "Desk",
+      "domain": "light"
+    },
+    {
+      "id": "light.bedside",
+      "label": "Bedside",
+      "domain": "light"
+    },
+    {
+      "id": "light.kitchen",
+      "label": "Kitchen",
+      "domain": "light"
+    },
+    {
+      "id": "light.porch",
+      "label": "Porch",
+      "domain": "light"
+    }
+  ],
+  "assets": {},
+  "config": {
+    "design": {
+      "width": 520,
+      "height": 270
+    },
+    "variables": {
+      "accent": "#63e3c5"
+    },
+    "background_gradient": {
+      "type": "linear",
+      "angle": 145,
+      "colors": [
+        "#203c4b",
+        "#101a2c"
+      ]
+    },
+    "layers": [
+      {
+        "name": "Heading",
+        "text": {
+          "content": "Room switches",
+          "size": 22,
+          "weight": 650,
+          "align": "left",
+          "valign": "middle",
+          "color": "#effaff"
+        },
+        "x": 6,
+        "y": 7,
+        "width": 90,
+        "height": 15,
+        "interactive": false
+      },
+      {
+        "id": "grid",
+        "name": "Lights",
+        "x": 5,
+        "y": 27,
+        "width": 90,
+        "height": 64,
+        "share": {
+          "arrange": "grid",
+          "gap": 10,
+          "min_cell": 172
+        }
+      },
+      {
+        "name": "Desk",
+        "entity": "light.desk",
+        "background": "#17303e",
+        "radius": 14,
+        "text": {
+          "content": "Desk \u00b7 {{ light.desk }}",
+          "size": 20,
+          "align": "center",
+          "valign": "middle",
+          "color": "#f6ffff"
+        },
+        "tap_action": {
+          "action": "toggle"
+        },
+        "interactions": {
+          "active": {
+            "color": "#126556"
+          },
+          "pressed": {
+            "scale": 0.93
+          },
+          "hover": {
+            "scale": 1.02
+          }
+        },
+        "parent": "grid"
+      },
+      {
+        "name": "Bedside",
+        "entity": "light.bedside",
+        "background": "#17303e",
+        "radius": 14,
+        "text": {
+          "content": "Bedside \u00b7 {{ light.bedside }}",
+          "size": 20,
+          "align": "center",
+          "valign": "middle",
+          "color": "#f6ffff"
+        },
+        "tap_action": {
+          "action": "toggle"
+        },
+        "interactions": {
+          "active": {
+            "color": "#126556"
+          },
+          "pressed": {
+            "scale": 0.93
+          },
+          "hover": {
+            "scale": 1.02
+          }
+        },
+        "parent": "grid"
+      },
+      {
+        "name": "Kitchen",
+        "entity": "light.kitchen",
+        "background": "#17303e",
+        "radius": 14,
+        "text": {
+          "content": "Kitchen \u00b7 {{ light.kitchen }}",
+          "size": 20,
+          "align": "center",
+          "valign": "middle",
+          "color": "#f6ffff"
+        },
+        "tap_action": {
+          "action": "toggle"
+        },
+        "interactions": {
+          "active": {
+            "color": "#126556"
+          },
+          "pressed": {
+            "scale": 0.93
+          },
+          "hover": {
+            "scale": 1.02
+          }
+        },
+        "parent": "grid"
+      },
+      {
+        "name": "Porch",
+        "entity": "light.porch",
+        "background": "#17303e",
+        "radius": 14,
+        "text": {
+          "content": "Porch \u00b7 {{ light.porch }}",
+          "size": 20,
+          "align": "center",
+          "valign": "middle",
+          "color": "#f6ffff"
+        },
+        "tap_action": {
+          "action": "toggle"
+        },
+        "interactions": {
+          "active": {
+            "color": "#126556"
+          },
+          "pressed": {
+            "scale": 0.93
+          },
+          "hover": {
+            "scale": 1.02
+          }
+        },
+        "parent": "grid"
+      }
+    ]
+  }
+}

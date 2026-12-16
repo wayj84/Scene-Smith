@@ -99,15 +99,22 @@ export function replaceAssets<T>(config: T, urls: Record<string, string>): T {
 
 /** Makes layer ids unique against the ones already on the card, so a design can be added on top. */
 export function renameIds(layers: LayerConfig[], taken: Set<string>): LayerConfig[] {
-  const map: Record<string, string> = {};
+  const map: Record<string, string> = Object.create(null);
+  const existing = new Set(taken);
+  for (const l of layers) if (l.id) taken.add(l.id);
   for (const l of layers) {
-    if (!l.id || !taken.has(l.id)) continue;
+    if (!l.id || !existing.has(l.id)) continue;
     let n = 2;
     while (taken.has(`${l.id}-${n}`)) n++;
     map[l.id] = `${l.id}-${n}`;
     taken.add(map[l.id]);
   }
-  return layers.map((l) => ({ ...l, ...(l.id && map[l.id] ? { id: map[l.id] } : {}), ...(l.parent && map[l.parent] ? { parent: map[l.parent] } : {}) }));
+  return layers.map(l => ({
+    ...l,
+    ...(l.id && map[l.id] ? { id: map[l.id] } : {}),
+    ...(l.parent && map[l.parent] ? { parent: map[l.parent] } : {}),
+    ...(l.instance && map[l.instance.source] ? { instance:{ ...l.instance, source:map[l.instance.source] } } : {}),
+  }));
 }
 
 const words = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !DOMAINS.includes(w));
@@ -171,7 +178,12 @@ export function designConfig(file: DesignFile, map: Record<string, string>, urls
     ...urls,
   });
   const cfg = replaceEntities(withFiles, map) as LayerCardConfig;
-  return { ...cfg, type: "custom:layer-card", layers: cfg.layers ?? [] };
+  const layers = (cfg.layers ?? []).map(l => {
+    if (!l.instance?.entities) return l;
+    const entities = Object.fromEntries(Object.entries(l.instance.entities).map(([id,v]) => [map[id] || id,v]));
+    return { ...l, instance:{ ...l.instance, entities } };
+  });
+  return { ...cfg, type: "custom:layer-card", layers };
 }
 
 /** Checks that a parsed file is a design file. */
@@ -233,7 +245,7 @@ export async function fetchLocal(url: string, hass: Fetcher): Promise<Blob> {
  * entities it uses are listed so they can be swapped on import. Returns the files it could not pack.
  */
 export async function exportDesign(config: LayerCardConfig, hass: Hass | undefined, name: string): Promise<{ file: DesignFile; skipped: string[] }> {
-  const { type: _t, ...rest } = config;
+  const { type: _t, draft_id: _draft, ...rest } = config;
   const found = new Map<string, string>();
   mapStrings(rest, (s) => {
     if (LOCAL_FILE.test(s) && !s.includes("{{") && !found.has(s)) found.set(s, `${found.size + 1}`);

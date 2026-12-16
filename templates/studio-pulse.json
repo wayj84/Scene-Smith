@@ -1,0 +1,155 @@
+{
+  "layer_card_design": 1,
+  "id": "studio-pulse",
+  "name": "Stereo pulse",
+  "description": "A pair of linked indicators responds to playback state changes. Edit accent in Studio to recolour both.",
+  "author": "Layer Card",
+  "pack": "Studio essentials",
+  "slots": [
+    {
+      "id": "media_player.deck",
+      "domain": "media_player",
+      "label": "Music player"
+    }
+  ],
+  "assets": {},
+  "config": {
+    "design": {
+      "width": 520,
+      "height": 270
+    },
+    "variables": {
+      "accent": "#63e3c5"
+    },
+    "background_gradient": {
+      "type": "linear",
+      "angle": 145,
+      "colors": [
+        "#203c4b",
+        "#101a2c"
+      ]
+    },
+    "layers": [
+      {
+        "name": "Heading",
+        "text": {
+          "content": "Now playing",
+          "size": 22,
+          "weight": 650,
+          "align": "left",
+          "valign": "middle",
+          "color": "#effaff"
+        },
+        "x": 6,
+        "y": 7,
+        "width": 90,
+        "height": 15,
+        "interactive": false
+      },
+      {
+        "name": "Pulse",
+        "id": "pulse",
+        "x": 7,
+        "y": 39,
+        "width": 5,
+        "height": 13,
+        "shape": {
+          "type": "ellipse",
+          "fill": "#63e3c5"
+        },
+        "links": {
+          "fill": "accent"
+        },
+        "timeline": {
+          "trigger": "entity",
+          "entity": "media_player.deck",
+          "duration": 800,
+          "frames": [
+            {
+              "at": 0,
+              "scale": 1
+            },
+            {
+              "at": 40,
+              "scale": 1.5
+            },
+            {
+              "at": 100,
+              "scale": 1
+            }
+          ]
+        }
+      },
+      {
+        "name": "Echo",
+        "id": "echo",
+        "x": 15,
+        "y": 39,
+        "width": 5,
+        "height": 13,
+        "shape": {
+          "type": "ellipse",
+          "fill": "#63e3c5"
+        },
+        "links": {
+          "fill": "accent"
+        },
+        "timeline": {
+          "trigger": "entity",
+          "entity": "media_player.deck",
+          "duration": 800,
+          "frames": [
+            {
+              "at": 0,
+              "scale": 1
+            },
+            {
+              "at": 40,
+              "scale": 1.5
+            },
+            {
+              "at": 100,
+              "scale": 1
+            }
+          ]
+        },
+        "instance": {
+          "source": "pulse"
+        }
+      },
+      {
+        "name": "Playback",
+        "text": {
+          "content": "{{ media_player.deck }}",
+          "align": "left",
+          "valign": "middle",
+          "size": 20,
+          "color": "#63e3c5"
+        },
+        "x": 25,
+        "y": 35,
+        "width": 70,
+        "height": 20
+      },
+      {
+        "name": "Title",
+        "text": {
+          "content": "{{ media_player.deck.media_title }}",
+          "align": "left",
+          "valign": "middle",
+          "size": 26,
+          "weight": 650,
+          "color": "#fff"
+        },
+        "x": 6,
+        "y": 62,
+        "width": 88,
+        "height": 24,
+        "entity": "media_player.deck",
+        "tap_action": {
+          "action": "more-info"
+        }
+      }
+    ]
+  }
+}

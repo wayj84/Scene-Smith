@@ -1,3 +1,4 @@
+import { WORKSPACE_THEME, workspaceTheme } from "./workspace-theme";
 import { openPalette, openSimulation, type Command } from "./workspace-tools";
 import { bus, emit } from "./bus";
 import { mayHoldPicture, readTransfer, type Dropped } from "./dropimport";
@@ -79,34 +80,34 @@ const STYLE = `
 .lc-ws .view.zoom, .lc-ws .view.zoom * { cursor: zoom-in !important; }
 .lc-ws .view.zoom.out, .lc-ws .view.zoom.out * { cursor: zoom-out !important; }
 .lc-ws .side { grid-row: 2; grid-column: 3; overflow: hidden; display: flex; flex-direction: column; min-height: 0;
-  background: #2b2b2b; color: #ddd; border-left: 1px solid #1a1a1a;
-  --card-background-color: #2b2b2b; --primary-text-color: #e0e0e0; --secondary-text-color: #9e9e9e; --divider-color: #3a3a3a;
-  --primary-background-color: #1f1f1f; --secondary-background-color: #252525; --input-fill-color: #1f1f1f;
-  --mdc-text-field-fill-color: #1f1f1f; --mdc-select-fill-color: #1f1f1f; --mdc-text-field-ink-color: #e0e0e0;
-  --mdc-text-field-label-ink-color: #9e9e9e; --mdc-select-ink-color: #e0e0e0; --mdc-select-label-ink-color: #9e9e9e;
-  --code-editor-background-color: #1f1f1f; --sidebar-background-color: #252525; --ha-card-background: #2b2b2b;
+  background: var(--surface); color: var(--ink); border-left: 1px solid var(--line);
+  --card-background-color: var(--surface); --primary-text-color: var(--ink); --secondary-text-color: var(--muted); --divider-color: var(--line);
+  --primary-background-color: var(--desk); --secondary-background-color: var(--button); --input-fill-color: var(--desk);
+  --mdc-text-field-fill-color: var(--desk); --mdc-select-fill-color: var(--desk); --mdc-text-field-ink-color: var(--ink);
+  --mdc-text-field-label-ink-color: var(--muted); --mdc-select-ink-color: var(--ink); --mdc-select-label-ink-color: var(--muted);
+  --code-editor-background-color: var(--desk); --sidebar-background-color: var(--button); --ha-card-background: var(--surface);
   color-scheme: dark;
   /* Home Assistant's own pickers and menus: dark surfaces to go with the light text, whatever the HA theme. */
-  --mdc-theme-surface: #2b2b2b; --mdc-theme-on-surface: #e0e0e0; --mdc-theme-text-primary-on-background: #e0e0e0;
-  --mdc-theme-text-secondary-on-background: #9e9e9e; --mdc-theme-text-hint-on-background: #8a8a8a; --mdc-theme-text-icon-on-background: #bdbdbd;
-  --mdc-theme-background: #1f1f1f; --mdc-ripple-color: #fff; --paper-item-icon-color: #bdbdbd; --state-icon-color: #bdbdbd;
-  --ha-color-surface-default: #2b2b2b; --ha-color-surface-low: #252525; --ha-color-surface-lower: #1f1f1f;
-  --ha-color-text-primary: #e0e0e0; --ha-color-text-secondary: #9e9e9e; --ha-color-text-disabled: #6e6e6e;
-  --ha-color-on-neutral-quiet: #e0e0e0; --ha-color-on-neutral-normal: #e0e0e0; --ha-color-on-neutral-loud: #fff;
-  --ha-color-fill-neutral-quiet-resting: #333; --ha-color-fill-neutral-quiet-hover: #3d3d3d; --ha-color-fill-neutral-quiet-active: #474747;
-  --ha-color-fill-neutral-normal-resting: #3a3a3a; --ha-color-fill-neutral-normal-hover: #444; --ha-color-fill-neutral-normal-active: #4e4e4e;
-  --ha-color-fill-neutral-loud-resting: #5a5a5a; --ha-color-fill-neutral-loud-hover: #646464; --ha-color-fill-neutral-loud-active: #6e6e6e;
-  --ha-color-border-neutral-quiet: #3a3a3a; --ha-color-border-neutral-normal: #4a4a4a; --ha-color-border-neutral-loud: #6a6a6a;
-  --wa-color-surface-default: #2b2b2b; --wa-color-surface-raised: #333; --wa-color-surface-lowered: #1f1f1f; --wa-color-surface-border: #4a4a4a;
-  --wa-color-text-normal: #e0e0e0; --wa-color-text-quiet: #9e9e9e;
-  --wa-color-neutral-fill-quiet: #333; --wa-color-neutral-fill-normal: #3a3a3a; --wa-color-neutral-on-quiet: #e0e0e0; --wa-color-neutral-on-normal: #e0e0e0;
-  --wa-color-neutral-border-quiet: #3a3a3a; --wa-color-neutral-border-normal: #4a4a4a;
+  --mdc-theme-surface: var(--surface); --mdc-theme-on-surface: var(--ink); --mdc-theme-text-primary-on-background: var(--ink);
+  --mdc-theme-text-secondary-on-background: var(--muted); --mdc-theme-text-hint-on-background: var(--muted); --mdc-theme-text-icon-on-background: var(--muted);
+  --mdc-theme-background: var(--desk); --mdc-ripple-color: var(--ink); --paper-item-icon-color: var(--muted); --state-icon-color: var(--muted);
+  --ha-color-surface-default: var(--surface); --ha-color-surface-low: var(--button); --ha-color-surface-lower: var(--desk);
+  --ha-color-text-primary: var(--ink); --ha-color-text-secondary: var(--muted); --ha-color-text-disabled: var(--hover);
+  --ha-color-on-neutral-quiet: var(--ink); --ha-color-on-neutral-normal: var(--ink); --ha-color-on-neutral-loud: var(--ink);
+  --ha-color-fill-neutral-quiet-resting: var(--button); --ha-color-fill-neutral-quiet-hover: var(--hover); --ha-color-fill-neutral-quiet-active: var(--hover);
+  --ha-color-fill-neutral-normal-resting: var(--line); --ha-color-fill-neutral-normal-hover: var(--hover); --ha-color-fill-neutral-normal-active: var(--hover);
+  --ha-color-fill-neutral-loud-resting: var(--line); --ha-color-fill-neutral-loud-hover: var(--hover); --ha-color-fill-neutral-loud-active: var(--hover);
+  --ha-color-border-neutral-quiet: var(--line); --ha-color-border-neutral-normal: var(--line); --ha-color-border-neutral-loud: var(--line);
+  --wa-color-surface-default: var(--surface); --wa-color-surface-raised: var(--button); --wa-color-surface-lowered: var(--desk); --wa-color-surface-border: var(--line);
+  --wa-color-text-normal: var(--ink); --wa-color-text-quiet: var(--muted);
+  --wa-color-neutral-fill-quiet: var(--button); --wa-color-neutral-fill-normal: var(--line); --wa-color-neutral-on-quiet: var(--ink); --wa-color-neutral-on-normal: var(--ink);
+  --wa-color-neutral-border-quiet: var(--line); --wa-color-neutral-border-normal: var(--line);
   /* Form fields: HA's picker fields (entity, icon, device…) and inputs read these for their filled background. */
-  --ha-color-form-background: #1f1f1f; --ha-color-form-background-hover: #262626; --ha-color-form-background-disabled: #2a2a2a;
-  --ha-dialog-surface-background: #2b2b2b; --input-ink-color: #e0e0e0; --input-label-ink-color: #9e9e9e;
-  --input-idle-line-color: #5a5a5a; --input-hover-line-color: #8a8a8a; --input-disabled-fill-color: #2a2a2a;
-  --wa-form-control-background-color: #1f1f1f; --wa-form-control-value-color: #e0e0e0; --wa-form-control-label-color: #9e9e9e;
-  --wa-form-control-placeholder-color: #8a8a8a; --wa-form-control-border-color: #4a4a4a; }
+  --ha-color-form-background: var(--desk); --ha-color-form-background-hover: var(--button); --ha-color-form-background-disabled: var(--desk);
+  --ha-dialog-surface-background: var(--surface); --input-ink-color: var(--ink); --input-label-ink-color: var(--muted);
+  --input-idle-line-color: var(--line); --input-hover-line-color: var(--muted); --input-disabled-fill-color: var(--desk);
+  --wa-form-control-background-color: var(--desk); --wa-form-control-value-color: var(--ink); --wa-form-control-label-color: var(--muted);
+  --wa-form-control-placeholder-color: var(--muted); --wa-form-control-border-color: var(--line); }
 .lc-ws select option, .lc-ws select optgroup { background: #2b2b2b; color: #e0e0e0; }
 .lc-ws .side-ed { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .lc-ws .side-ed > layer-card-editor { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -169,6 +170,7 @@ const STYLE = `
 .lc-ws .status .spacer { flex: 1; }
 
 ${PHONE_CSS}
+${WORKSPACE_THEME}
 `;
 
 /** The card on the workspace canvas, while the workspace is open. */
@@ -239,6 +241,7 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
           <hr><button data-a="history">History…</button>
         </div></div>
         <div class="m" data-menu="view"><button>View</button><div class="menu">
+          <button data-a="theme">Light workspace</button>
           <button data-a="studio">Design studio…</button>
           <button data-a="commands">Find commands and settings <span class="k">Ctrl K</span></button>
           <button data-a="simulate">Simulate entities…</button>
@@ -273,6 +276,9 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
       <button data-a="fit" title="Fit on screen (Ctrl 0)">Fit</button>
       <button data-a="100" title="Actual pixels (Ctrl 1)">100%</button>
       <span class="spacer"></span>
+      <button class="studio-link" data-a="studio">Studio</button>
+      <button class="find-link" data-a="commands" title="Commands and settings (Ctrl+K)">Find</button>
+      <button class="theme-link" data-a="theme" aria-label="Light workspace">◐</button>
       ${PHONE_TITLE}
       <span class="ver"></span>
       <button data-a="done" class="primary">Done</button>
@@ -287,7 +293,7 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
     </div>
     <div class="view"><div class="cond-toggle" title="On: layers show or hide by their conditions, as on the dashboard. Off: every layer shows, so you can edit them all."><span class="cond-text"></span><span class="sw"></span></div><div class="mode-bar"><span class="mode-text"></span><button data-a="crop-trim" class="crop-only" title="Crop away a picture's see-through edges">✂ Crop to content</button><button data-a="mode-reset">Reset</button><button data-a="mode-cancel" class="anchor-only" title="Put the anchor back where it was (Esc)">✕ Cancel</button><button data-a="mode-done" class="primary">✓ Done (Enter)</button></div>
       <div class="keys"><div class="sheet"><h3>Keyboard shortcuts</h3><div class="cols">${[
-        ["Move tool", "V"], ["Hand tool", "H, or hold Space"], ["Zoom tool", "Z (Alt zooms out)"], ["Free Transform", "T or Ctrl+T"],
+        ["Find commands and settings", "Ctrl K"], ["Move tool", "V"], ["Hand tool", "H, or hold Space"], ["Zoom tool", "Z (Alt zooms out)"], ["Free Transform", "T or Ctrl+T"],
         ["Crop", "C"], ["Finish transform or crop", "Enter or Esc"], ["Zoom in / out", "Ctrl + / Ctrl −"], ["Fit on screen", "Ctrl 0"],
         ["Actual pixels", "Ctrl 1"], ["Zoom at the pointer", "Ctrl + wheel"], ["Scroll", "Wheel, Shift + wheel"],
         ["Undo / redo", "Ctrl Z / Ctrl Shift Z"], ["Copy / paste layers", "Ctrl C / Ctrl V"], ["Duplicate layer", "Ctrl D"],
@@ -597,6 +603,7 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
     else if (a === "redo") b.dispatchEvent(new CustomEvent("redo"));
     else if (a === "done") dialog?.close();
     else if (a === "keys") keys.classList.toggle("on");
+    else if (a === "theme" && dialog) workspaceTheme(dialog, true);
     else if (a === "commands" && dialog && editor) {
       closeMenus();
       const commands = editor.settingCommands();
@@ -859,6 +866,8 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
     flags: () => ({ grid: b.grid > 0, rulers: b.rulers, navigator: navOn, conditions: !b.showAll }),
     tool: () => tool,
   });
+
+  workspaceTheme(dialog);
 
   // ---------- keyboard ----------
   const typing = (e: KeyboardEvent) => {

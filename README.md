@@ -27,6 +27,10 @@ A Home Assistant dashboard card that stacks other cards on top of each other as 
 
 > Configure it with the visual editor or YAML. See [docs/examples.md](docs/examples.md) for ready-made recipes: a wall tablet layout, a floor plan with glowing lights, a wind compass, a spinning fan, a pulsing alert and a battery bar. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
+## New in 2.0
+
+Open **Studio** in the visual editor to link layers, share colours, pin elements to edges, animate state changes and save recovery snapshots. [Try the two-light example and explore the Studio guide](docs/studio.md).
+
 ## Install with HACS
 
 [![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=wayj84&repository=layer-card&category=plugin)
