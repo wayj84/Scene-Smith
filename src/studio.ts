@@ -1,3 +1,4 @@
+import { TimelinePanel } from "./timeline-panel";
 import { responsivePanel } from "./responsive";
 import { html, nothing, type TemplateResult } from "lit";
 import { entitiesIn } from "./design";
@@ -15,10 +16,11 @@ export interface StudioHost {
 }
 export const value = (e: Event) => (e.target as HTMLInputElement).value;
 const scalar = (s: string) => s.trim() !== "" && Number.isFinite(Number(s)) ? Number(s) : s;
-const tabs = ["Components", "Variables", "Layout"] as const;
+const tabs = ["Components", "Variables", "Layout", "Timeline"] as const;
 
 export class Studio {
   tab: typeof tabs[number] = "Components";
+  private timeline = new TimelinePanel();
   private field: Field = "background";
   private warning = "";
 
@@ -107,7 +109,7 @@ export class Studio {
         <option value="-1" .selected=${!l}>Choose a layer</option>
         ${c.layers.map((x,j) => html`<option value=${j} .selected=${i === j}>${j + 1} · ${x.name || x.card?.type || x.shape?.type || "Layer"}</option>`)}
       </select></label>
-      ${this.tab === "Components" ? components() : this.tab === "Layout" ? responsivePanel(host) : vars()}</section>
+      ${this.tab === "Components" ? components() : this.tab === "Layout" ? responsivePanel(host) : this.tab === "Timeline" ? this.timeline.render(host) : vars()}</section>
     </div>`;
   }
 }

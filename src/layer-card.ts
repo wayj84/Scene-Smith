@@ -1,3 +1,4 @@
+import { MotionPlayer, motionEntity } from "./motion";
 import { constraintStyle } from "./responsive";
 import { resolveComponents } from "./components";
 import { LocalVisibility } from "./local-visibility";
@@ -72,7 +73,7 @@ export function paraStyle(t: NonNullable<LayerConfig["text"]>, columns = true): 
   ].filter(Boolean).join(";");
 }
 
-export const CARD_VERSION = "1.14.0";
+export const CARD_VERSION = "1.15.0";
 
 interface CardHelpers {
   createCardElement(config: unknown): LovelaceCard;
@@ -267,6 +268,9 @@ export class LayerCard extends LitElement {
   private _morph?: { until: number; shown: Set<number>; timer: number };
   private _config?: LayerCardConfig;
   private _hass?: Hass;
+  private _motion = new MotionPlayer();
+  private _motionIds: string[] = [];
+  private _animated = false;
   private _views: LayerView[] = [];
   private _viewKey = "";
   private _slots: ChildSlot[] = [];
@@ -329,7 +333,11 @@ export class LayerCard extends LitElement {
   setConfig(config: unknown): void {
     const c = validateConfig(config);
     this._gestures.cancel();
+    this._motion.clear();
     this._config = resolveComponents(c);
+    const animated = this._config.layers.filter(l => l.timeline || l.interactions);
+    this._animated = animated.length > 0;
+    this._motionIds = animated.map(motionEntity).filter(Boolean);
     this._configJson = JSON.stringify(c);
     this._deps = this._collectDeps(this._config);
     this._checkEditing();
@@ -349,6 +357,7 @@ export class LayerCard extends LitElement {
       if (el && this._views[i]?.visible !== false) el.hass = hass;
     }
     if (this._depsChanged(prev, hass)) this._recompute(false);
+    if (this._animated && this._motionIds.some(id => prev?.states[id] !== hass.states[id])) this.requestUpdate();
     this._scheduleTweaks();
   }
 
@@ -453,6 +462,7 @@ export class LayerCard extends LitElement {
     if (v) this._gestures.cancel();
     if (v === this._offscreen) return;
     this._offscreen = v;
+    this._motion.pause(v || this.hasAttribute("low-power"));
     if (this._config?.layers.some((l) => cameraOf(l))) this.requestUpdate();
   }
 
@@ -470,6 +480,7 @@ export class LayerCard extends LitElement {
   /** Low-power mode (wall tablets): resting pauses animations, videos and blurs. Never while editing. */
   private _lowPower = new LowPower((rest) => {
     this.toggleAttribute("low-power", rest);
+    this._motion.pause(rest || this._offscreen);
     if (rest) this._resumeVideos = pauseVideos(this.renderRoot);
     else {
       this._resumeVideos?.();
@@ -485,6 +496,7 @@ export class LayerCard extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     this._local.resume();
+    if (this._animated) this.requestUpdate();
     window.addEventListener("blur", this._gestures.cancel);
     queueMicrotask(() => this._watchPower());
     this.addEventListener("lc-video-blocked", this._onVideoBlocked);
@@ -537,6 +549,7 @@ export class LayerCard extends LitElement {
     super.disconnectedCallback();
     window.removeEventListener("blur", this._gestures.cancel);
     this._local.pause();
+    this._motion.clear();
     window.cancelAnimationFrame(this._roFrame);
     this._gestures.cancel();
     window.clearTimeout(this._tweakTimer);
@@ -1341,6 +1354,7 @@ export class LayerCard extends LitElement {
       const scene = this._sceneId();
       // Magic Move: the scene changed, so every layer glides to its new place.
       if (this._scene !== null && (this._scene ?? undefined) !== scene && this._views.length) this._startMorph();
+      if (this._animated && this._scene !== scene) this.requestUpdate();
       this._scene = scene ?? undefined;
       const fading = this._morph && now < this._morph.until ? this._morph.shown : undefined;
       const re = this._ruleEdit();
@@ -1560,6 +1574,8 @@ export class LayerCard extends LitElement {
   }
 
   protected updated(changed: PropertyValues): void {
+    if (this._animated && this._config && this.isConnected && !this._editing)
+      this._motion.sync(this.renderRoot, this._config.layers, this._hass, this._scene ?? undefined);
     this._scheduleTweaks();
     const vert = this._moveMode() === "vertical" && !!(this._config?.page_dots && this._config.page_dots !== "none" || this._config?.pages_snap);
     const pins = !!this._config?.layers.some((l) => l.pinned);
@@ -2620,6 +2636,15 @@ export class LayerCard extends LitElement {
       position: relative;
       width: 100%;
     }
+    .layer[data-lc-state-scale] { scale: var(--lc-state-scale) !important; }
+    .layer[data-lc-state-opacity] { opacity: var(--lc-state-opacity) !important; }
+    .layer[data-lc-state-color] { background-color: var(--lc-state-color) !important; }
+    .layer[data-lc-hover-scale]:hover { scale: var(--lc-hover-scale) !important; }
+    .layer[data-lc-hover-opacity]:hover { opacity: var(--lc-hover-opacity) !important; }
+    .layer[data-lc-hover-color]:hover { background-color: var(--lc-hover-color) !important; }
+    .layer[data-lc-pressed-scale]:active { scale: var(--lc-pressed-scale) !important; }
+    .layer[data-lc-pressed-opacity]:active { opacity: var(--lc-pressed-opacity) !important; }
+    .layer[data-lc-pressed-color]:active { background-color: var(--lc-pressed-color) !important; }
     .layer {
       position: absolute;
       box-sizing: border-box;

@@ -418,6 +418,8 @@ export interface ControlConfig {
 }
 
 export interface LayerConfig extends LayerSettings {
+  timeline?: import("./motion").Timeline;
+  interactions?: import("./motion").Responses;
   constraints?: import("./responsive").Constraints;
   instance?: import("./components").Instance;
   links?: Partial<Record<import("./components").Field, string>>;

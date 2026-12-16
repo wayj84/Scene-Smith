@@ -7932,6 +7932,12 @@ export class LayerCardEditor extends LitElement {
       box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
       overflow: hidden;
     }
+    .timeline { display:grid; gap:14px; min-width:0; }
+    .timeline .track-demo { display:grid; place-items:center; height:130px; overflow:hidden; border-radius:10px;
+      background:radial-gradient(#ffffff25 1px,transparent 1px) 0 0 / 14px 14px,#162636; }
+    .timeline .sample { background:#166b86; color:white; padding:12px 20px; border-radius:8px; }
+    .timeline .track { position:relative; margin:15px; height:4px; background:var(--divider-color,#aaa); }
+    .timeline .track button { position:absolute; top:50%; translate:-50% -50%; min-width:28px; padding:5px; }
     .studio { display:grid; grid-template-columns:170px minmax(0,1fr); gap:22px; }
     .studio nav { display:flex; flex-direction:column; gap:6px; }
     .studio nav button { text-align:left; min-height:40px; }

@@ -2177,3 +2177,40 @@ test("responsive anchors keep screen margins and grids reflow on resize", async 
   }
   await page.close();
 });
+
+test("timeline triggers and entity styles follow changes and respect reduced motion", async () => {
+  const cfg = { design:{width:800,height:400}, layers:[{ entity:"light.test", shape:{type:"rectangle"},width:50,height:50,
+    timeline:{trigger:"entity",duration:2000,frames:[{at:0,x:10},{at:100,x:0}]},
+    interactions:{active:{opacity:0.4},hover:{scale:1.2}} }] };
+  const page = await mount(cfg,[["light.test","off"]]);
+  const layer = page.locator("layer-card .layer").first();
+  await setState(page,"light.test","on");
+  assert.equal(await layer.evaluate(el=>getComputedStyle(el).opacity),"0.4");
+  assert.equal(await layer.evaluate(el=>el.getAnimations().some(a=>a.effect.getTiming().duration===2000)),true);
+  await layer.hover({timeout:3000,force:true});
+  assert.equal(await layer.evaluate(el=>getComputedStyle(el).scale),"1.2");
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.evaluate(()=>card.setConfig(JSON.parse(card.configJson)));
+  await setState(page,"light.test","off");
+  assert.ok(await layer.evaluate(el=>el.getAnimations().every(a=>a instanceof CSSTransition && a.effect.getTiming().duration <= 1)));
+  await page.close();
+});
+
+test("studio adds and edits a keyframe and pressed state", async () => {
+  const page = await mount({layers:[{shape:{type:"rectangle"}}]},[]);
+  const {ws,panel} = await studio(page);
+  await panel.getByText("Timeline",{exact:true}).click();
+  await panel.getByText("Add timeline").click();
+  await panel.getByLabel("Timeline position").fill("50");
+  await panel.getByText("Add keyframe").click();
+  await panel.getByLabel("Move X").fill("42");
+  await panel.getByLabel("Move X").blur();
+  await panel.getByText("Play sample").click();
+  await panel.getByRole("combobox",{name:"State",exact:true}).selectOption("pressed");
+  await panel.getByText("Add state").click();
+  const l = (await wsConfig(ws)).layers[0];
+  assert.equal(l.timeline.frames[1].x,42);
+  assert.equal(l.interactions.pressed.opacity,0.7);
+  assert.deepEqual(await page.evaluate(()=>errors),[]);
+  await page.close();
+});

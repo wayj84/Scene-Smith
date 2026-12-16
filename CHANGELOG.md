@@ -2,6 +2,10 @@
 
 All notable changes to Layer Card. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.15.0
+
+- Add keyframes, a scrubber, motion triggers and interaction styles.
+
 ## 1.14.0
 
 - Add pixel insets, edge and centre anchors, aspect ratios and adaptive grid columns.
