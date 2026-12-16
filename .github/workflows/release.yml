@@ -28,6 +28,10 @@ jobs:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           TAG="${RELEASE_TAG:-v$(node -p "require('./package.json').version")}"
+          if [[ "$TAG" == *-* ]]; then
+            echo "Prereleases are published separately with an explicit prerelease flag."
+            exit 0
+          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             if [ -n "$RELEASE_TAG" ]; then
               gh release upload "$TAG" dist/layer-card.js --clobber

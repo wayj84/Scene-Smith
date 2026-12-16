@@ -2,6 +2,16 @@
 
 All notable changes to Layer Card. Versions follow [semantic versioning](https://semver.org/).
 
+## 2.1.0-beta.1
+
+This is a public test build. Install it through HACS on a test instance or back up your dashboard first. Installing it replaces the Layer Card version for that Home Assistant instance.
+
+- Open **File → AI Studio** to create, edit, enhance or diagnose a design. Compare previews and refine a proposal before applying it. [Read the AI Studio guide](https://github.com/wayj84/layer-card/blob/v2.1.0-beta.1/docs/ai-studio.md).
+- Decorative pictures, text and shapes now let taps reach controls underneath. Choose **Capture taps** for overlays that should block touches.
+- AI Task calls were tested with simulated responses. Provider compatibility and optional reference images still need live testing. Sending a reference saves it in Home Assistant Media and shares it with the selected provider.
+
+To roll back, redownload v2.0.0 in HACS and refresh the browser.
+
 ## 2.0.0
 
 - Open Studio from the workspace toolbar. Switch between light and dark editing themes without changing your dashboard.
