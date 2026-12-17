@@ -2,6 +2,11 @@
 
 SceneSmith release notes and Layer Card history. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.0.1
+
+- Updated the HACS install link, documentation, template gallery and icon downloads to use [wayj84/Scene-Smith](https://github.com/wayj84/Scene-Smith).
+- Existing dashboard YAML and the `layer-card.js` filename remain unchanged.
+
 ## 1.0.0
 
 **SceneSmith replaces Layer Card.** This stable release includes both 2.1 beta updates. Existing dashboards, design files and the HACS repository continue to work.
