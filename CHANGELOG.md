@@ -2,6 +2,11 @@
 
 SceneSmith release notes and Layer Card history. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.0.4
+
+- Fixed a workspace issue where raised canvas elements could intercept clicks on top menu items.
+- Added [upgrade and recovery instructions](https://github.com/wayj84/Scene-Smith#scenesmith-missing-from-add-card-after-upgrading) for missing or duplicate dashboard resources after the Layer Card rename. Existing dashboard YAML can stay as it is.
+
 ## 1.0.3
 
 - Keep Home Assistant's shared custom-card registry intact while registering SceneSmith.
