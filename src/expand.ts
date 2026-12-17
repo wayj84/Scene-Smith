@@ -63,7 +63,8 @@ const STYLE = `
   align-items: center; padding-top: 8px; gap: 4px; }
 .lc-ws .tools button { width: 32px; height: 32px; padding: 0; font-size: 16px; background: transparent; border-color: transparent; }
 .lc-ws .tools button.on { background: #555; border-color: #666; }
-.lc-ws .view { position: relative; overflow: hidden; background: #262626; }
+/* Keep raised layers and handles below workspace menus. */
+.lc-ws .view { position: relative; isolation: isolate; overflow: hidden; background: #262626; }
 .lc-ws .view > layer-card { position: absolute; inset: 0; color: var(--primary-text-color, #212121); font-size: 14px; }
 .lc-ws .drop-hint { position: absolute; inset: 8px; z-index: 50; display: none; align-items: center; justify-content: center; pointer-events: none;
   border: 2px dashed #4aa3ff; border-radius: 10px; background: rgba(40,110,200,.18); }

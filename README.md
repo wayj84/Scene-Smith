@@ -13,7 +13,7 @@ Build Home Assistant dashboards by arranging live controls, cards, text, picture
 
 **Upgrading from Layer Card?** SceneSmith replaces Layer Card in the same HACS repository. Keep your existing `custom:layer-card` YAML and design files. The download is still called `layer-card.js`. If you manage HACS resources manually, check the installed folder after the repository rename and keep only one resource entry. New dashboards use `custom:scene-smith`.
 
-The version sequence restarts at **1.0.0**. If HACS shows no update, open the existing Layer Card entry, choose **Redownload** and select **1.0.0**. The older **v1.0.0** with a leading v belongs to Layer Card.
+The version sequence restarts at **1.0.0**. If HACS shows no update, open the existing Layer Card entry, choose **Redownload** and select the latest SceneSmith release (1.0.3 or later). The older **v1.0.0** with a leading v belongs to Layer Card.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/wayj84/Scene-Smith/main/docs/images/music-1.jpg" alt="A now-playing dashboard: album art hangs on the wall of a living-room photo, with volume and transport controls placed on the speaker and amplifier" width="49%">
@@ -52,6 +52,21 @@ Or add it by hand:
 1. Open HACS (the Marketplace in Home Assistant 2026.11 and later), open the ⋮ menu and choose **Custom repositories**.
 2. Add `https://github.com/wayj84/Scene-Smith` with the type **Dashboard**.
 3. Find **SceneSmith**, download it, and refresh the browser when asked.
+
+### SceneSmith missing from Add Card after upgrading?
+
+The repository changed from `layer-card` to `Scene-Smith`. HACS can leave an old dashboard resource behind after uninstalling, especially if the folder name changed or you edited the URL manually. **Keep your dashboard cards and YAML.**
+
+1. In HACS, download SceneSmith **1.0.3 or later**. Version 1.0.2 could hide the picker entry even when manual cards worked.
+2. Open **Settings → Dashboards → ⋮ → Resources** and search for `layer-card.js`. Copy the existing URLs before changing them.
+3. Keep one working **JavaScript module** for SceneSmith. Prefer the HACS entry if it loads. Open its URL on your Home Assistant server in a new tab to verify that it returns JavaScript. Remove only stale or duplicate entries for this card.
+4. If the URL returns 404, check the folder containing `layer-card.js` under `www/community/`. For example, if the file is in `www/community/layer-card/`, the corresponding local URL is `/local/community/layer-card/layer-card.js`. Match the folder's exact spelling and case. Changing only `?v=` refreshes the browser cache and does not install a new version.
+5. Hard-refresh the dashboard (Ctrl+Shift+R or Cmd+Shift+R) and search **Add Card** for **SceneSmith**. If needed, use **Manual** to test the card without saving.
+
+```yaml
+type: custom:scene-smith
+layers: []
+```
 
 ## Install manually
 

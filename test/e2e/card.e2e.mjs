@@ -2490,3 +2490,29 @@ test("SceneSmith registers when the legacy card element is already defined", asy
   assert.equal(await page.evaluate(() => window.cardPickerCards.some((c) => c.type === "scene-smith")), true);
   await page.close();
 });
+
+test("workspace menus accept clicks above a selected canvas layer", async () => {
+  const page = await mount({aspect_ratio:"1:1", layers:[
+    {shape:{type:"rectangle"}, x:0, y:0, width:100, height:100},
+  ]}, []);
+  try {
+    page.setDefaultTimeout(3000);
+    const ws = await openWorkspace(page);
+    await page.mouse.click(...await boxCentre(ws, 0));
+    // Simulate a raised card in the canvas, above the dropdown's own z-index.
+    await ws.locator(".view > layer-card").evaluate(el => el.style.zIndex = "10000");
+    const menu = ws.locator('[data-menu="view"]');
+    await menu.locator(":scope > button").click();
+    const grid = menu.locator('[data-a="grid"]');
+    const box = await ws.locator('layer-card-overlay .box[data-i="0"]').boundingBox();
+    const b = await grid.boundingBox();
+    const x = b.x + b.width / 2, y = b.y + b.height / 2;
+    assert.ok(x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height);
+    const before = await page.evaluate(() => window.__layerCardBus.grid);
+    await grid.click();
+    assert.notEqual(await page.evaluate(() => window.__layerCardBus.grid), before);
+    assert.equal(await grid.isVisible(), false);
+  } finally {
+    await page.close();
+  }
+});
