@@ -2473,3 +2473,17 @@ test("SceneSmith has one picker entry and renders alongside existing Layer Card 
   await page.locator("layer-card").getByText("Legacy dashboard").waitFor({timeout:4000});
   await page.close();
 });
+
+test("SceneSmith registers when the legacy card element is already defined", async () => {
+  const page = await browser.newPage();
+  await page.addInitScript(() => {
+    customElements.define("layer-card", class extends HTMLElement {});
+    window.customCards = [{ type: "layer-card", name: "Layer Card" }];
+    window.__layerCardVersion = "1.0.1";
+  });
+  await page.goto(base);
+  await page.waitForFunction(() => customElements.get("scene-smith") && window.customCards.some((c) => c.type === "scene-smith"));
+  const entries = await page.evaluate(() => window.customCards.filter((c) => ["layer-card", "scene-smith"].includes(c.type)).map((c) => c.type));
+  assert.deepEqual(entries, ["scene-smith"]);
+  await page.close();
+});

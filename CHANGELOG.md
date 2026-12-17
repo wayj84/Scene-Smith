@@ -2,6 +2,10 @@
 
 SceneSmith release notes and Layer Card history. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.0.2
+
+- Fix SceneSmith registration in the card picker when the legacy Layer Card element is already loaded.
+
 ## 1.0.1
 
 - Updated the HACS install link, documentation, template gallery and icon downloads to use [wayj84/Scene-Smith](https://github.com/wayj84/Scene-Smith).

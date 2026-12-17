@@ -73,7 +73,7 @@ export function paraStyle(t: NonNullable<LayerConfig["text"]>, columns = true): 
   ].filter(Boolean).join(";");
 }
 
-export const CARD_VERSION = "1.0.1";
+export const CARD_VERSION = "1.0.2";
 
 interface CardHelpers {
   createCardElement(config: unknown): LovelaceCard;
@@ -3101,12 +3101,18 @@ export class LayerCard extends LitElement {
   `;
 }
 
-if (!customElements.get("layer-card")) {
-  customElements.define("layer-card", LayerCard);
-  // Browser element names require a hyphen. Keep the original registration for saved dashboards.
-  if (!customElements.get("scene-smith")) customElements.define("scene-smith", class extends LayerCard {});
-  installTransformedPointer();
-  window.customCards = window.customCards ?? [];
+if (!customElements.get("layer-card")) customElements.define("layer-card", LayerCard);
+
+// Browser element names require a hyphen. Keep the original registration for saved dashboards.
+if (!customElements.get("scene-smith")) {
+  const RegisteredLayerCard = customElements.get("layer-card");
+  if (RegisteredLayerCard) customElements.define("scene-smith", class extends RegisteredLayerCard {});
+}
+
+installTransformedPointer();
+window.customCards = window.customCards ?? [];
+window.customCards = window.customCards.filter((card) => String(card.type) !== "layer-card");
+if (!window.customCards.some((card) => String(card.type) === "scene-smith")) {
   window.customCards.push({
     type: "scene-smith",
     name: "SceneSmith",
@@ -3114,6 +3120,9 @@ if (!customElements.get("layer-card")) {
     preview: true,
     documentationURL: "https://github.com/wayj84/Scene-Smith",
   });
-  (window as unknown as { __layerCardVersion?: string }).__layerCardVersion = CARD_VERSION;
+}
+(window as unknown as { __layerCardVersion?: string }).__layerCardVersion = CARD_VERSION;
+if (!((window as unknown as { __sceneSmithRegistered?: boolean }).__sceneSmithRegistered)) {
+  (window as unknown as { __sceneSmithRegistered?: boolean }).__sceneSmithRegistered = true;
   console.info(`%c SceneSmith %c ${CARD_VERSION} `, "color: white; background: #3b6ee8; font-weight: 700", "color: #3b6ee8");
 }
