@@ -5,12 +5,12 @@ import { isDesignFile } from "./design";
  * Starter designs. The gallery shows these straight away and also reads templates/index.json from the
  * repository (through jsDelivr), so new designs appear without updating the card.
  */
-export const TEMPLATE_INDEX = "https://cdn.jsdelivr.net/gh/wayj84/layer-card@main/templates/index.json";
+export const TEMPLATE_INDEX = "https://cdn.jsdelivr.net/gh/wayj84/Scene-Smith@main/templates/index.json";
 /**
  * Where the starter designs are read from, in order. GitHub's own copy is fresh within minutes of a release;
  * jsDelivr can keep an old list for up to 12 hours, so it is the fallback.
  */
-export const TEMPLATE_BASES = ["https://raw.githubusercontent.com/wayj84/layer-card/main/templates/", TEMPLATE_INDEX.replace(/index\.json$/, "")];
+export const TEMPLATE_BASES = ["https://raw.githubusercontent.com/wayj84/Scene-Smith/main/templates/", TEMPLATE_INDEX.replace(/index\.json$/, "")];
 
 const pill = (bg = "rgba(255,255,255,0.16)") => ({
   shape: { type: "rectangle" as const, fill: bg, radius: 999 },

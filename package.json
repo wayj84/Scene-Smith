@@ -3,13 +3,13 @@
   "version": "1.0.0",
   "description": "SceneSmith visual dashboard editor for Home Assistant, formerly Layer Card",
   "author": "wayj84",
-  "homepage": "https://github.com/wayj84/layer-card#readme",
+  "homepage": "https://github.com/wayj84/Scene-Smith#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/wayj84/layer-card.git"
+    "url": "git+https://github.com/wayj84/Scene-Smith.git"
   },
   "bugs": {
-    "url": "https://github.com/wayj84/layer-card/issues"
+    "url": "https://github.com/wayj84/Scene-Smith/issues"
   },
   "keywords": [
     "home-assistant",

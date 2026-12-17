@@ -1,27 +1,27 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/wayj84/layer-card/main/docs/images/scenesmith.svg" width="136" height="136" alt="SceneSmith anvil and hammer">
+  <img src="https://raw.githubusercontent.com/wayj84/Scene-Smith/main/docs/images/scenesmith.svg" width="136" height="136" alt="SceneSmith anvil and hammer">
 </p>
 <h1 align="center">SceneSmith</h1>
 <p align="center"><em>Forge your vision.</em></p>
 
-[![Release](https://img.shields.io/github/v/release/wayj84/layer-card)](https://github.com/wayj84/layer-card/releases)
+[![Release](https://img.shields.io/github/v/release/wayj84/Scene-Smith)](https://github.com/wayj84/Scene-Smith/releases)
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories)
-[![CI](https://github.com/wayj84/layer-card/actions/workflows/ci.yml/badge.svg)](https://github.com/wayj84/layer-card/actions/workflows/ci.yml)
+[![CI](https://github.com/wayj84/Scene-Smith/actions/workflows/ci.yml/badge.svg)](https://github.com/wayj84/Scene-Smith/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 Build Home Assistant dashboards by arranging live controls, cards, text, pictures and video on a canvas. Link a record to your media player so it spins during playback, or turn a floor plan into a lighting remote.
 
-**Upgrading from Layer Card?** SceneSmith replaces Layer Card in the same HACS repository. Keep your existing `custom:layer-card` YAML, design files and `layer-card.js` resource. New dashboards use `custom:scene-smith`.
+**Upgrading from Layer Card?** SceneSmith replaces Layer Card in the same HACS repository. Keep your existing `custom:layer-card` YAML and design files. The download is still called `layer-card.js`. If you manage HACS resources manually, check the installed folder after the repository rename and keep only one resource entry. New dashboards use `custom:scene-smith`.
 
 The version sequence restarts at **1.0.0**. If HACS shows no update, open the existing Layer Card entry, choose **Redownload** and select **1.0.0**. The older **v1.0.0** with a leading v belongs to Layer Card.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/wayj84/layer-card/main/docs/images/music-1.jpg" alt="A now-playing dashboard: album art hangs on the wall of a living-room photo, with volume and transport controls placed on the speaker and amplifier" width="49%">
-  <img src="https://raw.githubusercontent.com/wayj84/layer-card/main/docs/images/camera.jpg" alt="A wall-tablet dashboard over a live security camera: clock, weather forecast, thermostat and toggles floating on the video" width="49%">
+  <img src="https://raw.githubusercontent.com/wayj84/Scene-Smith/main/docs/images/music-1.jpg" alt="A now-playing dashboard: album art hangs on the wall of a living-room photo, with volume and transport controls placed on the speaker and amplifier" width="49%">
+  <img src="https://raw.githubusercontent.com/wayj84/Scene-Smith/main/docs/images/camera.jpg" alt="A wall-tablet dashboard over a live security camera: clock, weather forecast, thermostat and toggles floating on the video" width="49%">
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/wayj84/layer-card/main/docs/images/record-desk.jpg" alt="Building a record-player dashboard in the workspace: a top-down desk with a turntable whose tone arm follows the music, lyrics in an open book, a brass Now Playing plaque, and the Navigator and Layers panels on the right" width="98%">
+  <img src="https://raw.githubusercontent.com/wayj84/Scene-Smith/main/docs/images/record-desk.jpg" alt="Building a record-player dashboard in the workspace: a top-down desk with a turntable whose tone arm follows the music, lyrics in an open book, a brass Now Playing plaque, and the Navigator and Layers panels on the right" width="98%">
 </p>
 
 **Highlights**
@@ -45,12 +45,12 @@ Open **Studio** in the visual editor to link layers, share colours, pin elements
 
 ## Install with HACS
 
-[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=wayj84&repository=layer-card&category=plugin)
+[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=wayj84&repository=Scene-Smith&category=plugin)
 
 Or add it by hand:
 
 1. Open HACS (the Marketplace in Home Assistant 2026.11 and later), open the ⋮ menu and choose **Custom repositories**.
-2. Add `https://github.com/wayj84/layer-card` with the type **Dashboard**.
+2. Add `https://github.com/wayj84/Scene-Smith` with the type **Dashboard**.
 3. Find **SceneSmith**, download it, and refresh the browser when asked.
 
 ## Install manually
@@ -65,7 +65,7 @@ Add the card from the card picker (search for **SceneSmith**). Home Assistant's 
 look on the dashboard, with the canvas outlined, and a single **Edit** button. **Edit** opens the workspace, a
 Photoshop-style editor that fills the window:
 
-![The full-window editor: a living-room photo with glass status pills placed on the fan, TV, wall light and door, a control panel on the floor, and the layers panel and settings on the right](https://raw.githubusercontent.com/wayj84/layer-card/main/docs/images/editor.jpg)
+![The full-window editor: a living-room photo with glass status pills placed on the fan, TV, wall light and door, a control panel on the floor, and the layers panel and settings on the right](https://raw.githubusercontent.com/wayj84/Scene-Smith/main/docs/images/editor.jpg)
 
 - **Simulate** opens a separate, read-only preview from the bottom bar or **View → Simulate entities**. Try switching a light on, moving its brightness slider or setting a media player to `playing`. Watch visibility rules, text and automatic scenes respond. Type any state, including `unavailable`. Use **Add entity** for missing IDs or **Attributes** for a JSON object such as `{"temperature": 22}`.
 - **Use live values** removes one override. **Reset all** clears all overrides. Untouched fields continue to follow live updates. Closing the simulator discards the session without changing YAML, drafts or history. Server-rendered templates can only show cached live results. Cards that require a backend connection may have limited functionality. The regular **Preview** remains interactive and can operate real devices.
@@ -106,7 +106,7 @@ Photoshop-style editor that fills the window:
 a perimeter annunciator, a presence radar and a power console. Needles follow your sensors, nixie tubes glow with
 your numbers, lamps light, switches flip and the alarm's arm switch has a red cover to lift first.
 
-<img src="https://raw.githubusercontent.com/wayj84/layer-card/main/docs/images/coldwar-climate.jpg" width="49%"> <img src="https://raw.githubusercontent.com/wayj84/layer-card/main/docs/images/coldwar-radar.jpg" width="49%">
+<img src="https://raw.githubusercontent.com/wayj84/Scene-Smith/main/docs/images/coldwar-climate.jpg" width="49%"> <img src="https://raw.githubusercontent.com/wayj84/Scene-Smith/main/docs/images/coldwar-radar.jpg" width="49%">
 
 **Design files:** **⤓ Export design** in the Card tab saves the whole card in one file, with the pictures and videos you uploaded to Home Assistant packed inside. **⤒ Import design** opens one on any Home Assistant: it asks which entities to use and uploads the pictures again. A plain SceneSmith YAML-as-JSON config opens too.
 
@@ -425,7 +425,7 @@ publishes a GitHub release with `layer-card.js` attached and the changelog secti
 
 ## Contributing and support
 
-Bug reports and ideas are welcome in [Issues](https://github.com/wayj84/layer-card/issues): please include your card
+Bug reports and ideas are welcome in [Issues](https://github.com/wayj84/Scene-Smith/issues): please include your card
 YAML, SceneSmith and Home Assistant versions, and any browser console errors. Pull requests are welcome too; run
 `npm run typecheck && npm test` first.
 

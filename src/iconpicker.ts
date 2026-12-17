@@ -4,7 +4,7 @@ import { LitElement, css, html, nothing } from "lit";
  * A graphical icon picker: a searchable grid of every Material Design icon (the mdi: icons Home Assistant
  * uses) and a tab of emoji. Icon names come from the @mdi/svg package's list on jsDelivr, loaded once.
  */
-const LIST = "https://cdn.jsdelivr.net/gh/wayj84/layer-card@main/templates/mdi-icons.txt";
+const LIST = "https://cdn.jsdelivr.net/gh/wayj84/Scene-Smith@main/templates/mdi-icons.txt";
 const META = "https://cdn.jsdelivr.net/npm/@mdi/svg@7/meta.json";
 
 interface MdiIcon {

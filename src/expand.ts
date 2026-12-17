@@ -641,7 +641,7 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
       paintMenus();
       drawNav();
     } else if (a === "conditions") cond.click();
-    else if (a === "guide") window.open("https://github.com/wayj84/layer-card#readme", "_blank", "noopener");
+    else if (a === "guide") window.open("https://github.com/wayj84/Scene-Smith#readme", "_blank", "noopener");
     // Everything else (File, Edit, View settings, Config, grid, rulers, performance) is the editor's.
     else b.dispatchEvent(new CustomEvent("menu", { detail: a }));
     paintMenus();

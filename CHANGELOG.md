@@ -6,7 +6,7 @@ SceneSmith release notes and Layer Card history. Versions follow [semantic versi
 
 **SceneSmith replaces Layer Card.** This stable release includes both 2.1 beta updates. Existing dashboards, design files and the HACS repository continue to work.
 
-- Open **File → AI Studio** to create, edit, enhance or diagnose a design. Review proposals before applying them. Enhance accepts more AI Task response formats and keeps your existing layers. [AI Studio guide](https://github.com/wayj84/layer-card/blob/main/docs/ai-studio.md)
+- Open **File → AI Studio** to create, edit, enhance or diagnose a design. Review proposals before applying them. Enhance accepts more AI Task response formats and keeps your existing layers. [AI Studio guide](https://github.com/wayj84/Scene-Smith/blob/main/docs/ai-studio.md)
 - Decorative layers now pass taps through to controls below. For a backdrop that should block taps, select **Capture taps**.
 - Look for **SceneSmith** in the card picker. New cards use `custom:scene-smith`. Keep `custom:layer-card` in existing dashboards.
 - The version sequence restarts at 1.0.0. If HACS does not offer the update, use **Redownload** and select **1.0.0** without a leading v. The older v1.0.0 belongs to Layer Card.
@@ -25,7 +25,7 @@ Tested with simulated AI Task replies. Live Gemini compatibility still needs con
 
 This is a public test build. Install it through HACS on a test instance or back up your dashboard first. Installing it replaces the Layer Card version for that Home Assistant instance.
 
-- Open **File → AI Studio** to create, edit, enhance or diagnose a design. Compare previews and refine a proposal before applying it. [Read the AI Studio guide](https://github.com/wayj84/layer-card/blob/v2.1.0-beta.1/docs/ai-studio.md).
+- Open **File → AI Studio** to create, edit, enhance or diagnose a design. Compare previews and refine a proposal before applying it. [Read the AI Studio guide](https://github.com/wayj84/Scene-Smith/blob/v2.1.0-beta.1/docs/ai-studio.md).
 - Decorative pictures, text and shapes now let taps reach controls underneath. Choose **Capture taps** for overlays that should block touches.
 - AI Task calls were tested with simulated responses. Provider compatibility and optional reference images still need live testing. Sending a reference saves it in Home Assistant Media and shares it with the selected provider.
 

@@ -46,7 +46,7 @@ export class Library {
         <option value="" .selected=${!this.pack}>All packs</option>
         ${packs.map(p=>html`<option .selected=${p===this.pack}>${p}</option>`)}
       </select>
-      <a href="https://github.com/wayj84/layer-card/tree/main/templates#starter-designs" target="_blank" rel="noopener">Contribute a design ↗</a>
+      <a href="https://github.com/wayj84/Scene-Smith/tree/main/templates#starter-designs" target="_blank" rel="noopener">Contribute a design ↗</a>
     </div><small>${this.status} ${this.warning}</small>`;
   }
 

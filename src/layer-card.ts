@@ -3112,7 +3112,7 @@ if (!customElements.get("layer-card")) {
     name: "SceneSmith",
     description: "Design dashboards with layers, live controls and animation. Formerly Layer Card.",
     preview: true,
-    documentationURL: "https://github.com/wayj84/layer-card",
+    documentationURL: "https://github.com/wayj84/Scene-Smith",
   });
   (window as unknown as { __layerCardVersion?: string }).__layerCardVersion = CARD_VERSION;
   console.info(`%c SceneSmith %c ${CARD_VERSION} `, "color: white; background: #3b6ee8; font-weight: 700", "color: #3b6ee8");
