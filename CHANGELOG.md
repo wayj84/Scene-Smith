@@ -2,6 +2,10 @@
 
 SceneSmith release notes and Layer Card history. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.0.3
+
+- Keep Home Assistant's shared custom-card registry intact while registering SceneSmith.
+
 ## 1.0.2
 
 - Fix SceneSmith registration in the card picker when the legacy Layer Card element is already loaded.

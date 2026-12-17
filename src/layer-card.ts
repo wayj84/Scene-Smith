@@ -73,7 +73,7 @@ export function paraStyle(t: NonNullable<LayerConfig["text"]>, columns = true): 
   ].filter(Boolean).join(";");
 }
 
-export const CARD_VERSION = "1.0.2";
+export const CARD_VERSION = "1.0.3";
 
 interface CardHelpers {
   createCardElement(config: unknown): LovelaceCard;
@@ -3111,7 +3111,9 @@ if (!customElements.get("scene-smith")) {
 
 installTransformedPointer();
 window.customCards = window.customCards ?? [];
-window.customCards = window.customCards.filter((card) => String(card.type) !== "layer-card");
+for (let i = window.customCards.length - 1; i >= 0; i--) {
+  if (String(window.customCards[i].type) === "layer-card") window.customCards.splice(i, 1);
+}
 if (!window.customCards.some((card) => String(card.type) === "scene-smith")) {
   window.customCards.push({
     type: "scene-smith",

@@ -2479,11 +2479,14 @@ test("SceneSmith registers when the legacy card element is already defined", asy
   await page.addInitScript(() => {
     customElements.define("layer-card", class extends HTMLElement {});
     window.customCards = [{ type: "layer-card", name: "Layer Card" }];
+    window.cardPickerCards = window.customCards;
     window.__layerCardVersion = "1.0.1";
   });
   await page.goto(base);
   await page.waitForFunction(() => customElements.get("scene-smith") && window.customCards.some((c) => c.type === "scene-smith"));
   const entries = await page.evaluate(() => window.customCards.filter((c) => ["layer-card", "scene-smith"].includes(c.type)).map((c) => c.type));
   assert.deepEqual(entries, ["scene-smith"]);
+  assert.equal(await page.evaluate(() => window.customCards === window.cardPickerCards), true);
+  assert.equal(await page.evaluate(() => window.cardPickerCards.some((c) => c.type === "scene-smith")), true);
   await page.close();
 });
