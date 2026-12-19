@@ -11,7 +11,7 @@ import { alignRects, convertUnit, distributeRects, fromPx, moveItem, originShift
 import { PRESETS, presetSize } from "./presets";
 import { openExpanded, workspaceCard } from "./expand";
 import { findParts, locate, type FoundPart, type PartKind, type PartTweak } from "./analyze";
-import { SHAPES, type GradientConfig, type ShapeConfig } from "./shape";
+import { DEFAULT_PATH, SHAPES, type GradientConfig, type ShapeConfig } from "./shape";
 import { ADJUST_DEFAULTS, ANIMATIONS, ANIM_EASINGS, TRANSITION_EASINGS, originOf, originValue } from "./style";
 import { containers, descendants, designFor, inLayout, inRule, inScene, keepInPlace, layerTree, newId, rescaleY, routeLayout, routeRule, routeScene } from "./layout";
 import { renderTemplate } from "./template";
@@ -1442,7 +1442,9 @@ export class LayerCardEditor extends LitElement {
       ? { type: "rectangle", gradient: { type: "linear", angle: 180, colors: ["#03a9f4", "rgba(3,169,244,0)"] } }
       : type === "line"
         ? { type, stroke: "#ffffff", stroke_width: 3 }
-        : { type, fill: "#03a9f4" };
+        : type === "path"
+          ? { type, fill: "#03a9f4", d: DEFAULT_PATH }
+          : { type, fill: "#03a9f4" };
     const full = gradient || type === "rectangle";
     const layers = [
       ...this._layers,
@@ -1530,7 +1532,45 @@ export class LayerCardEditor extends LitElement {
       ${sh.type === "polygon" || sh.type === "star"
         ? this._range(sh.type === "star" ? "Points" : "Sides", Number(sh.sides ?? (sh.type === "star" ? 5 : 6)), 3, 24, 1, "", (n) => set({ sides: n }))
         : nothing}
+      ${sh.type === "path"
+        ? html`<label>Path (SVG d)
+            <textarea rows="3" spellcheck="false" .value=${sh.d ?? ""} placeholder=${DEFAULT_PATH}
+              @change=${(e: Event) => set({ d: (e.target as HTMLTextAreaElement).value.trim() || undefined })}></textarea></label>
+          <div class="grid2">
+            <label title="minX minY width height. Leave empty to draw in 0 to 100 across and down the layer.">View box
+              <input type="text" .value=${sh.view_box ?? ""} placeholder="0 0 100 100" @change=${(e: Event) => set({ view_box: (e.target as HTMLInputElement).value.trim() || undefined })} /></label>
+            <label>Overlaps
+              <select @change=${(e: Event) => set({ fill_rule: (e.target as HTMLSelectElement).value === "evenodd" ? "evenodd" : undefined })}>
+                <option value="nonzero" ?selected=${sh.fill_rule !== "evenodd"}>Fill</option>
+                <option value="evenodd" ?selected=${sh.fill_rule === "evenodd"}>Cut holes</option>
+              </select></label>
+          </div>
+          <label class="check"><input type="checkbox" .checked=${!!sh.keep_aspect} @change=${(e: Event) => set({ keep_aspect: (e.target as HTMLInputElement).checked || undefined })} /> Keep proportions (don't stretch)</label>
+          <div class="muted">Paste the d of a path from any SVG (Inkscape, Figma, Illustrator) with its view box, or draw in 0 to 100.</div>`
+        : nothing}
     </div>`;
+  }
+
+  /**
+   * A linked copy: it shows the original's look and follows every change to it, with its own name, place and
+   * entities (Studio › Components picks which entities and fields are its own).
+   */
+  private _linkedCopy(i: number): void {
+    const ls = [...this._layers];
+    const l = ls[i];
+    if (!l || l.folder || l.share || l.adjust) return;
+    if (this._multi.length) this._setMulti([]);
+    let link = l.instance;
+    if (!link) {
+      const id = l.id || newId("component");
+      ls[i] = { ...l, id };
+      link = { source: id };
+    }
+    const base = ls[i];
+    ls.splice(i + 1, 0, { ...base, name: `${l.name || "Layer"} copy`, id: newId("instance"), instance: link.entities ? { ...link, entities: { ...link.entities } } : { ...link } });
+    this._setLayers(ls);
+    this._select(i + 1);
+    this._note = "Linked copy added: change the original and every copy follows. Studio › Components sets each copy's entities.";
   }
 
   /** Lock scale keeps the card's current size as its base size, so turning it on changes nothing until you resize. */
@@ -1795,6 +1835,13 @@ export class LayerCardEditor extends LitElement {
     const b = bus();
     switch (a) {
       case "crop-trim": return void this._cropToContent(this._selected);
+      case "flip-x":
+      case "flip-y": {
+        const k = a === "flip-x" ? "flip_x" : "flip_y";
+        const l = this._layers[this._selected];
+        if (l) this._patchLayer(this._selected, { [k]: l[k] ? undefined : true });
+        return;
+      }
       case "studio": return this._openModal({ kind: "studio", index: -1 });
       case "gallery": return this._openGallery();
       case "ai": return this._openModal({ kind: "ai", index: -1 });
@@ -1934,6 +1981,20 @@ export class LayerCardEditor extends LitElement {
         const size = await pictureSize(d.url);
         if (!size) throw new Error("not a picture");
         return { url: d.url, size, name, linked: true };
+      }
+    }
+    // SVGs stay drawings: kept in Home Assistant's media (its picture upload only takes PNG, JPEG and GIF),
+    // so they stay sharp at any size and the card's settings hold only their address.
+    const svgFile = f!.type === "image/svg+xml" || /\.svg$/i.test(f!.name);
+    if (svgFile && (this._hass as unknown as { fetchWithAuth?: unknown } | undefined)?.fetchWithAuth) {
+      try {
+        const typed = f!.type ? f! : new File([await f!.text()], f!.name, { type: "image/svg+xml" });
+        const local = URL.createObjectURL(typed);
+        const size = await pictureSize(local);
+        URL.revokeObjectURL(local);
+        return { url: await this._uploadMedia(typed), size, name, linked: false };
+      } catch {
+        // Media isn't set up, or this user can't upload there: keep a sharp PNG instead.
       }
     }
     const p = await prepareForUpload(f!, { trim: prefs().trim_import !== false });
@@ -2544,6 +2605,18 @@ export class LayerCardEditor extends LitElement {
         const file = await shrinkPicture(await r.blob(), f.picture!.side, name);
         if (file) urls[f.id] = await this._upload(file);
         else failed++;
+      } catch {
+        failed++;
+      }
+    }
+    const svgs = fixes.filter((f) => f.kind === "svg" && f.picture);
+    for (const [n, f] of svgs.entries()) {
+      this._optBusy = `Moving drawings to media (${n + 1} of ${svgs.length})…`;
+      this.requestUpdate();
+      try {
+        const blob = await (await fetch(f.picture!.url)).blob();
+        const name = (this._config!.layers?.[f.index]?.name ?? "drawing").replace(/[^\w -]+/g, "").trim() || "drawing";
+        urls[f.id] = await this._uploadMedia(new File([blob], `${name}.svg`, { type: "image/svg+xml" }));
       } catch {
         failed++;
       }
@@ -4446,6 +4519,18 @@ export class LayerCardEditor extends LitElement {
           @change=${(e: Event) => set({ fit: (e.target as HTMLInputElement).checked ? "fit" : undefined, ...((e.target as HTMLInputElement).checked ? { scroll: undefined, scroll_auto: undefined } : {}) })} /> Fit</label>
         <label>Padding (px) <input type="number" min="0" max="200" .value=${String(t.padding ?? 0)} @change=${(e: Event) => set({ padding: Number((e.target as HTMLInputElement).value) || undefined })} /></label>
       </div>
+      <div class="grid3">
+        <label class="check" title="The box is as wide as the words plus padding, so a value like -10.5 °C never overflows. Set a height, or leave it auto.">
+          <input type="checkbox" .checked=${l.width === "auto"} ?disabled=${!!t.fit} @change=${(e: Event) => {
+            const on = (e.target as HTMLInputElement).checked;
+            const r = bus().rects[i];
+            this._patchLayer(i, { width: on ? "auto" : `${Math.round(r?.width || 120)}px` });
+          }} /> Width fits text</label>
+        <label title="Left and right padding (px), over Padding">Sides <input type="number" min="0" max="200" .value=${t.padding_x === undefined ? "" : String(t.padding_x)} placeholder=${String(t.padding ?? 0)}
+          @change=${(e: Event) => { const v = (e.target as HTMLInputElement).value; set({ padding_x: v === "" ? undefined : Number(v) }); }} /></label>
+        <label title="Top and bottom padding (px), over Padding">Top/bottom <input type="number" min="0" max="200" .value=${t.padding_y === undefined ? "" : String(t.padding_y)} placeholder=${String(t.padding ?? 0)}
+          @change=${(e: Event) => { const v = (e.target as HTMLInputElement).value; set({ padding_y: v === "" ? undefined : Number(v) }); }} /></label>
+      </div>
       ${t.fit
         ? html`<div class="grid3">
             <label class="check" title="On: lines re-flow to fill the box. Off: your lines stay as typed and only scale."><input type="checkbox" .checked=${t.fit_wrap !== false}
@@ -4480,7 +4565,8 @@ export class LayerCardEditor extends LitElement {
     const raw = l[key];
     if (isBinding(raw)) return this._bindingEditor(i, key, label, raw);
     const v = raw;
-    const allowAuto = key === "height";
+    // Text can be as wide as its words (width auto), like a label or pill that never overflows.
+    const allowAuto = key === "height" || (key === "width" && !!l.text && !l.text.fit);
     const unit = unitOf(v, key === "height" ? "auto" : "%");
     const b = bus();
     const basis = key === "x" || key === "width" ? b.canvas.width : b.canvas.height;
@@ -4773,7 +4859,9 @@ export class LayerCardEditor extends LitElement {
 
   /** Writes the layer's effects list and drops the older single settings it replaces. */
   private _setEffects(i: number, effects: Effect[]): void {
-    this._patchLayer(i, { effects, shadow: undefined, blur: undefined, backdrop_blur: undefined, tint: undefined });
+    // A tint that follows an entity isn't in the list (it has no colour yet), so it stays.
+    const l = this._layers[i];
+    this._patchLayer(i, { effects, shadow: undefined, blur: undefined, backdrop_blur: undefined, tint: l && isBinding(l.tint) ? l.tint : undefined });
   }
 
   private _renderEffects(i: number, l: LayerConfig): TemplateResult {
@@ -4916,7 +5004,13 @@ export class LayerCardEditor extends LitElement {
   }
 
   /** Colour picker with an eyedropper (where the browser has one), a text box and a clear button. */
-  private _colorField(label: string, value: string | undefined, set: (v: string | undefined) => void): TemplateResult {
+  private _colorField(label: string, value0: unknown, set: (v: string | undefined) => void): TemplateResult {
+    if (isBinding(value0))
+      return html`<label>${label}
+        <span class="pair"><span class="muted">Follows ${value0.entity}${value0.thresholds ? " (steps)" : value0.min !== undefined ? " (scale)" : ""}. Change it in YAML.</span>
+          <button @click=${(e: Event) => { e.preventDefault(); set(undefined); }}>Clear</button></span>
+      </label>`;
+    const value = typeof value0 === "string" ? value0 : undefined;
     const hex = value && /^#[0-9a-f]{6}$/i.test(value) ? value : "#000000";
     const Dropper = (window as unknown as { EyeDropper?: new () => { open(): Promise<{ sRGBHex: string }> } }).EyeDropper;
     return html`<label>${label}
@@ -5224,11 +5318,15 @@ export class LayerCardEditor extends LitElement {
       this.requestUpdate();
     };
     if (folder)
-      return html`<details class="section" ?open=${!!(l.rotation || l.skew_x || l.skew_y || warped)}>
+      return html`<details class="section" ?open=${!!(l.rotation || l.skew_x || l.skew_y || warped || l.flip_x || l.flip_y)}>
         <summary>Transform</summary>
         <div class="muted">Turns, slants and adds perspective to everything in the folder as one, around the area its layers fill.</div>
         <div class="row">
           <button class=${bus().mode === "transform" ? "active-btn" : ""} @click=${() => mode("transform")}>⬚ Free Transform on canvas (T)</button>
+        </div>
+        <div class="row">
+          <button class=${l.flip_x ? "active-btn" : ""} title="Mirror left to right" @click=${() => this._patchLayer(i, { flip_x: l.flip_x ? undefined : true })}>⇋ Flip horizontal</button>
+          <button class=${l.flip_y ? "active-btn" : ""} title="Mirror top to bottom" @click=${() => this._patchLayer(i, { flip_y: l.flip_y ? undefined : true })}>⇵ Flip vertical</button>
         </div>
         ${this._range("Rotation", Number(l.rotation ?? 0), -180, 180, 1, "°", (n) => this._patchLayer(i, { rotation: n || undefined }))}
         ${this._range("Slant across", Number(l.skew_x ?? 0), -70, 70, 0.5, "°", (n) => this._patchLayer(i, { skew_x: n || undefined }))}
@@ -5238,7 +5336,7 @@ export class LayerCardEditor extends LitElement {
           ${warped ? html`<button @click=${() => this._patchLayer(i, { warp: undefined })}>Reset perspective</button>` : nothing}
         </div>
       </details>`;
-    return html`<details class="section" ?open=${!!(l.skew_x || l.skew_y || warped || l.crop)}>
+    return html`<details class="section" ?open=${!!(l.skew_x || l.skew_y || warped || l.crop || l.flip_x || l.flip_y)}>
       <summary>Transform and crop</summary>
       <div class="row">
         <button class=${bus().mode === "transform" ? "active-btn" : ""} @click=${() => mode("transform")}>⬚ Free Transform on canvas (T)</button>
@@ -5247,6 +5345,10 @@ export class LayerCardEditor extends LitElement {
           ? html`<button title="Crops away the see-through edges of the picture" @click=${() => this._cropToContent(i)}>✂ Crop to content</button>`
           : nothing}
       </div>
+      <div class="row">
+          <button class=${l.flip_x ? "active-btn" : ""} title="Mirror left to right" @click=${() => this._patchLayer(i, { flip_x: l.flip_x ? undefined : true })}>⇋ Flip horizontal</button>
+          <button class=${l.flip_y ? "active-btn" : ""} title="Mirror top to bottom" @click=${() => this._patchLayer(i, { flip_y: l.flip_y ? undefined : true })}>⇵ Flip vertical</button>
+        </div>
       ${this._range("Slant across", Number(l.skew_x ?? 0), -70, 70, 0.5, "°", (n) => this._patchLayer(i, { skew_x: n || undefined }))}
       ${this._range("Slant down", Number(l.skew_y ?? 0), -70, 70, 0.5, "°", (n) => this._patchLayer(i, { skew_y: n || undefined }))}
       <div class="row">
@@ -5639,6 +5741,7 @@ export class LayerCardEditor extends LitElement {
               ${l.share ? item("Shared space options…", () => this._openModal({ kind: "share", index: i })) : nothing}
               ${item("Rename", () => this._startRename(i))}
               ${item("Duplicate", () => this._duplicate(i))}
+              ${!l.folder && !l.share && !l.adjust ? item("Duplicate as linked copy", () => this._linkedCopy(i)) : nothing}
               ${item("Delete", () => this._delete(i))}
               ${l.clip_to_below
                 ? item("Release clipping mask", () => this._toggleClip(i))
@@ -5656,6 +5759,8 @@ export class LayerCardEditor extends LitElement {
               ${item(l.locked ? "Unlock" : "Lock", () => this._patchLayer(i, { locked: l.locked ? undefined : true }))}
               ${item(l.hidden ? "Show" : "Hide", () => this._patchLayer(i, { hidden: l.hidden ? undefined : true }))}
               ${item("Free Transform (T)", () => mode("transform"))}
+              ${item("Flip horizontal", () => this._patchLayer(i, { flip_x: l.flip_x ? undefined : true }))}
+              ${item("Flip vertical", () => this._patchLayer(i, { flip_y: l.flip_y ? undefined : true }))}
               ${!l.folder ? item("Crop (C)", () => mode("crop")) : nothing}
               <hr />
               ${item("Copy layers", () => this._copyLayers())}

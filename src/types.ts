@@ -74,6 +74,9 @@ export interface LayerSettings {
   auto_color?: boolean | "difference";
   /** A soft shadow behind text and icons so they stay readable on busy backgrounds. */
   text_shadow?: boolean;
+  /** Mirrors the layer left to right (flip_x) or top to bottom (flip_y). Works with rotation and slant. */
+  flip_x?: boolean;
+  flip_y?: boolean;
   /** Free Transform: slant in degrees. */
   skew_x?: number;
   skew_y?: number;
@@ -89,7 +92,7 @@ export interface LayerSettings {
   /** Text and icon colour, passed to the card through Home Assistant's theme variables. */
   color?: string | Binding;
   /** Recolours every visible pixel of the layer, keeping its transparency. Older form of a colour overlay effect. */
-  tint?: string;
+  tint?: string | Binding;
   /** Ordered effects stack, applied top to bottom. */
   effects?: Effect[];
   shadow?: ShadowConfig | string;
@@ -186,7 +189,8 @@ export interface MaskConfig {
 }
 
 /** Settings after bindings have been replaced by their current values. */
-export type ResolvedSettings = Omit<LayerSettings, "x" | "y" | "width" | "height" | "rotation" | "opacity" | "background" | "color"> & {
+export type ResolvedSettings = Omit<LayerSettings, "x" | "y" | "width" | "height" | "rotation" | "opacity" | "background" | "color" | "tint"> & {
+  tint?: string;
   x?: Length;
   y?: Length;
   width?: Length;
@@ -264,6 +268,9 @@ export interface TextConfig {
   transform?: "uppercase" | "lowercase" | "capitalize";
   /** px of space inside the box. */
   padding?: number;
+  /** px of space at the left and right, and at the top and bottom (each over `padding`). */
+  padding_x?: number;
+  padding_y?: number;
   /**
    * fit: the text grows or shrinks (size, line spacing and letter spacing together) to fill its box.
    * shrink (older cards): the same, but never bigger than `size`.
@@ -320,7 +327,17 @@ export interface Override {
   /** A name for the state, shown in the editor. */
   name?: string;
   conditions: Condition[];
-  set: LayerSettings;
+  set: LayerSettings & StateContent;
+}
+
+/**
+ * A state can also change a shape, text or picture layer's own settings: only the parts given change
+ * (for example `shape: { fill: red }` keeps the shape's type and outline).
+ */
+export interface StateContent {
+  shape?: Partial<ShapeConfig>;
+  text?: Partial<TextConfig>;
+  picture?: Partial<PictureConfig>;
 }
 
 export interface PictureConfig {

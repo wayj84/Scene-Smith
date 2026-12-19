@@ -49,6 +49,7 @@ export const STATE_KEYS = [
   "x", "y", "width", "height", "rotation", "opacity", "hidden", "background", "background_gradient", "background_image", "background_opacity",
   "color", "tint", "effects", "shadow", "blur", "backdrop_blur", "blend_mode", "radius", "mask", "skew_x", "skew_y", "warp", "crop",
   "transition", "animation", "origin", "font", "font_scale", "bleed", "auto_color", "text_shadow", "interactive", "overflow", "css",
+  "flip_x", "flip_y", "shape", "text", "picture",
 ] as const;
 
 /** While a layer's state is being edited, changes to what a state can hold go into that state. */
@@ -58,6 +59,15 @@ export function routeRule(l: LayerConfig | undefined, patch: Partial<LayerConfig
   const rest: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(patch)) ((STATE_KEYS as readonly string[]).includes(k) ? own : rest)[k] = v;
   if (!Object.keys(own).length) return patch;
+  // A shape, text or picture changed in a state keeps only what differs from the layer's own.
+  for (const k of ["shape", "text", "picture"] as const) {
+    const v = own[k] as Record<string, unknown> | undefined;
+    const base = l[k] as Record<string, unknown> | undefined;
+    if (!v || !base) continue;
+    const diff: Record<string, unknown> = {};
+    for (const [kk, vv] of Object.entries(v)) if (JSON.stringify(vv) !== JSON.stringify(base[kk])) diff[kk] = vv;
+    own[k] = Object.keys(diff).length ? diff : undefined;
+  }
   const set = { ...(l.overrides[rule].set ?? {}), ...own } as Record<string, unknown>;
   for (const k of Object.keys(set)) if (set[k] === undefined) delete set[k];
   const overrides = l.overrides.map((o, j) => (j === rule ? { ...o, set: set as LayerSettings } : o));
@@ -67,7 +77,12 @@ export function routeRule(l: LayerConfig | undefined, patch: Partial<LayerConfig
 /** The layer as one of its states sees it: the state's settings over the layer's own. */
 export function inRule(l: LayerConfig, rule: number | undefined): LayerConfig {
   const o = rule !== undefined && rule >= 0 ? l.overrides?.[rule] : undefined;
-  return o?.set ? ({ ...l, ...o.set } as LayerConfig) : l;
+  if (!o?.set) return l;
+  const out = { ...l, ...o.set } as LayerConfig;
+  // A state's shape, text or picture holds only what it changes.
+  for (const k of ["shape", "text", "picture"] as const)
+    if (o.set[k] && l[k]) (out as Record<string, unknown>)[k] = { ...l[k], ...o.set[k] };
+  return out;
 }
 
 /** The design size for a layout (its own, or the card's). */

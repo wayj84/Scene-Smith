@@ -739,11 +739,13 @@ export function layerEffects(s: {
   shadow?: unknown;
   blur?: Length;
   backdrop_blur?: Length;
-  tint?: string;
+  tint?: unknown;
 }): Effect[] {
-  if (Array.isArray(s.effects)) return s.effects;
-  const out: Effect[] = [];
-  if (s.tint) out.push({ type: "color_overlay", color: s.tint, opacity: 1 });
+  // A tint (a plain colour; a live one is a colour by the time it is drawn) is a colour overlay at the top of the
+  // stack, so it still shows with other effects: both used to write `filter`, and the effects list won.
+  const tint: Effect[] = typeof s.tint === "string" && s.tint ? [{ type: "color_overlay", color: s.tint, opacity: 1 }] : [];
+  if (Array.isArray(s.effects)) return tint.length ? [...tint, ...s.effects] : s.effects;
+  const out: Effect[] = [...tint];
   if (s.blur !== undefined && num(s.blur) !== 0) out.push({ type: "blur", amount: num(s.blur) });
   const sh = s.shadow as { x?: Length; y?: Length; blur?: Length; color?: string } | string | undefined;
   if (sh && sh !== "none") {

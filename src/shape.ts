@@ -2,7 +2,7 @@ import { html, svg, type TemplateResult } from "lit";
 
 /** A drawn shape instead of a card: a colour or gradient panel, an ellipse, a line, a star... */
 export interface ShapeConfig {
-  type: "rectangle" | "ellipse" | "line" | "triangle" | "polygon" | "star";
+  type: "rectangle" | "ellipse" | "line" | "triangle" | "polygon" | "star" | "path";
   /** Fill: a colour, or a gradient (overrides fill). */
   fill?: string;
   gradient?: GradientConfig;
@@ -12,6 +12,14 @@ export interface ShapeConfig {
   radius?: number;
   /** Sides for polygons, points for stars. */
   sides?: number;
+  /** Path: SVG path data, such as "M0 0 H60 V40 H100 V100 H0 Z". */
+  d?: string;
+  /** Path: the coordinates the path is drawn in, "minX minY width height" (default "0 0 100 100", % of the layer). */
+  view_box?: string;
+  /** Path: keep the drawing's proportions instead of stretching it to the layer. */
+  keep_aspect?: boolean;
+  /** Path: how overlapping parts fill ("evenodd" cuts holes). */
+  fill_rule?: "nonzero" | "evenodd";
 }
 
 export interface GradientConfig {
@@ -30,7 +38,28 @@ export const SHAPES: Record<ShapeConfig["type"], string> = {
   triangle: "Triangle",
   polygon: "Polygon",
   star: "Star",
+  path: "Path (SVG)",
 };
+
+/** An L shape, the starting drawing of a new path. */
+export const DEFAULT_PATH = "M0 0 H100 V40 H40 V100 H0 Z";
+
+/** A path's view box, checked: four numbers with a positive size, else 0 0 100 100. */
+export function viewBoxOf(s: ShapeConfig): string {
+  const n = String(s.view_box ?? "").trim().split(/[\s,]+/).map(Number);
+  return n.length === 4 && n.every(Number.isFinite) && n[2] > 0 && n[3] > 0 ? n.join(" ") : "0 0 100 100";
+}
+
+/** Path data with anything that isn't path syntax taken out (it ends up in markup and data addresses). */
+export function pathData(d: string | undefined): string {
+  return String(d ?? "").replace(/[^MmLlHhVvCcSsQqTtAaZz0-9eE.,+\-\s]/g, "").trim();
+}
+
+/** A path as a stand-alone SVG, for masks. */
+export function pathSvg(s: ShapeConfig, fill = "#000", w?: number, h?: number): string {
+  const size = w && h ? ` width='${w}' height='${h}'` : "";
+  return `<svg xmlns='http://www.w3.org/2000/svg'${size} viewBox='${viewBoxOf(s)}' preserveAspectRatio='${s.keep_aspect ? "xMidYMid meet" : "none"}'><path d='${pathData(s.d)}' fill='${fill}' fill-rule='${s.fill_rule === "evenodd" ? "evenodd" : "nonzero"}'/></svg>`;
+}
 
 /** A colour faded to an opacity (0 to 1). */
 export function fade(c: string, opacity: number | undefined): string {
@@ -76,6 +105,17 @@ export function renderShape(s: ShapeConfig): TemplateResult {
   }
   if (s.type === "line") {
     return html`<div class="shape" style="display:flex;align-items:center"><div style="width:100%;height:${Math.max(1, sw || 2)}px;background:${s.gradient ? fill : s.stroke ?? s.fill ?? "#fff"};border-radius:${Math.max(1, sw || 2)}px"></div></div>`;
+  }
+  if (s.type === "path") {
+    const par = s.keep_aspect ? "xMidYMid meet" : "none";
+    if (s.gradient) {
+      // A gradient fills the box and the path cuts it out.
+      const m = `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(pathSvg(s))}") 0 0 / 100% 100% no-repeat`;
+      return html`<div class="shape" style="background:${fill};-webkit-mask:${m};mask:${m}"></div>`;
+    }
+    return html`<svg class="shape" viewBox=${viewBoxOf(s)} preserveAspectRatio=${par} style="overflow:visible">
+      ${svg`<path d=${pathData(s.d)} fill=${fill} fill-rule=${s.fill_rule === "evenodd" ? "evenodd" : "nonzero"} stroke=${stroke} stroke-width=${sw} vector-effect="non-scaling-stroke" stroke-linejoin="round"></path>`}
+    </svg>`;
   }
   // Polygons are drawn in SVG; a gradient fill uses the layer's CSS background clipped to the shape.
   const pts = shapePoints(s);
