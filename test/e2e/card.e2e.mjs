@@ -2517,7 +2517,7 @@ test("workspace menus accept clicks above a selected canvas layer", async () => 
   }
 });
 
-test("1.0.5: text pill sizes itself, draws its background and follows temperature steps", async () => {
+test("3.0.0: text pill sizes itself, draws its background and follows temperature steps", async () => {
   const steps = [{ below: 20, value: "#3b82c4" }, { below: 26, value: "#2f9e6e" }, { value: "#d64545" }];
   const page = await mount(
     {
@@ -2554,7 +2554,7 @@ test("1.0.5: text pill sizes itself, draws its background and follows temperatur
   await page.close();
 });
 
-test("1.0.5: flip, path shapes and pictures in Home Assistant media", async () => {
+test("3.0.0: flip, path shapes and pictures in Home Assistant media", async () => {
   const page = await mount(
     {
       design: { width: 400, height: 200 },

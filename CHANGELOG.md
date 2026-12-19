@@ -2,7 +2,7 @@
 
 SceneSmith release notes and Layer Card history. Versions follow [semantic versioning](https://semver.org/).
 
-## 1.0.5
+## 3.0.0
 
 **Fixes**
 
