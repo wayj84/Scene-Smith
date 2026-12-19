@@ -2,6 +2,23 @@
 
 SceneSmith release notes and Layer Card history. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.0.5
+
+**Fixes**
+
+- A `background` on shape, text, picture, control and video layers now draws, with the layer's corner radius. Before, only cards showed it.
+- `tint` works together with `effects`. A tinted layer with a drop shadow no longer loses its tint.
+
+**New**
+
+- Thresholds and colour scales for values from entities: `thresholds: [{ below: 20, value: blue }, …]` picks a step, and `min`/`max` with colours in `from`/`to` (or `colors`) blends them for heatmaps. `tint`, a shape's `fill` and `stroke` and a text layer's `color` can now follow entities too.
+- States (overrides) can change a layer's `shape`, `text` and `picture`, giving only what changes. Editing a state on the canvas stores only the differences.
+- Text that sizes itself: `width: auto` (**Width fits text**) makes the box hug the words, with `padding_x` and `padding_y`. A pill is now one layer.
+- `flip_x` and `flip_y`, in Free Transform, the Transform section and the right-click menu.
+- Path shapes: `shape.type: path` with SVG path data `d`, an optional `view_box`, `keep_aspect` and `fill_rule`.
+- SVGs stay vectors: dropped or uploaded SVGs are kept in Home Assistant's media instead of being turned into PNGs, and pictures can use `media-source://` addresses. Optimise offers to move SVG drawings pasted into the settings to media.
+- **Duplicate as linked copy** in the layer menu makes a copy that follows the original (see [Linked copies](https://github.com/wayj84/Scene-Smith#linked-copies)).
+
 ## 1.0.4
 
 - Fixed a workspace issue where raised canvas elements could intercept clicks on top menu items.

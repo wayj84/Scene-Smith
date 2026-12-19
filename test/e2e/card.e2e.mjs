@@ -2516,3 +2516,66 @@ test("workspace menus accept clicks above a selected canvas layer", async () => 
     await page.close();
   }
 });
+
+test("1.0.5: text pill sizes itself, draws its background and follows temperature steps", async () => {
+  const steps = [{ below: 20, value: "#3b82c4" }, { below: 26, value: "#2f9e6e" }, { value: "#d64545" }];
+  const page = await mount(
+    {
+      design: { width: 400, height: 200 },
+      layers: [
+        { name: "Pill", text: { content: "{{ sensor.t }} °C", size: 16, padding_x: 12, padding_y: 4, valign: "middle" }, x: 10, y: 10, width: "auto", height: "32px", radius: 16,
+          background: { entity: "sensor.t", thresholds: steps } },
+        { name: "Box", shape: { type: "rectangle", fill: "#ffffff" }, x: 10, y: 50, width: 20, height: 20,
+          tint: { entity: "sensor.t", thresholds: steps }, effects: [{ type: "drop_shadow", x: 0, y: 2, blur: 4, color: "#000" }],
+          overrides: [{ conditions: [{ condition: "numeric_state", entity: "sensor.t", above: 25 }], set: { shape: { type: "ellipse" } } }] },
+      ],
+    },
+    [["sensor.t", "21"]],
+  );
+  const read = () => page.evaluate(() => {
+    const r = window.card.shadowRoot;
+    const pill = r.querySelector('.layer[data-layer="0"]');
+    const box = r.querySelector('.layer[data-layer="1"]');
+    return { w: pill.getBoundingClientRect().width, bg: getComputedStyle(pill).backgroundColor, filter: box.style.filter, radius: getComputedStyle(box.querySelector(".shape")).borderRadius };
+  });
+  const a = await read();
+  assert.equal(a.bg, "rgb(47, 158, 110)");
+  assert.match(a.filter, /url\("?#.+-1-0"?\) drop-shadow/, "tint stays in the filter with the drop shadow");
+  await setState(page, "sensor.t", "-10.5");
+  await page.waitForTimeout(100);
+  const b = await read();
+  assert.ok(b.w > a.w + 5, `pill grows with longer text (${a.w} → ${b.w})`);
+  assert.equal(b.bg, "rgb(59, 130, 196)");
+  await setState(page, "sensor.t", "27");
+  await page.waitForTimeout(100);
+  const c = await read();
+  assert.equal(c.radius, "50%", "a state changed the shape to an ellipse");
+  assert.equal(c.bg, "rgb(214, 69, 69)");
+  await page.close();
+});
+
+test("1.0.5: flip, path shapes and pictures in Home Assistant media", async () => {
+  const page = await mount(
+    {
+      design: { width: 400, height: 200 },
+      layers: [
+        { name: "Door", shape: { type: "path", d: "M0 0 H100 V40 H40 V100 H0 Z", fill: "#888" }, x: 0, y: 0, width: 50, height: 50, flip_x: true, rotation: 90 },
+      ],
+    },
+    [],
+  );
+  await page.evaluate(() => {
+    const h = window.card.hass;
+    window.card.hass = { ...h, callWS: async (m) => (m.type === "media_source/resolve_media" ? { url: "/media/local/plan.svg?authSig=x" } : {}) };
+    const c = JSON.parse(window.card.configJson ?? "null") ?? window.card._config;
+    window.card.setConfig({ ...c, layers: [...c.layers, { name: "Plan", picture: { url: "media-source://media_source/local/plan.svg" }, x: 50, y: 0, width: 50, height: 100 }] });
+  });
+  await page.waitForFunction(() => window.card.shadowRoot.querySelector('.layer[data-layer="1"] img')?.getAttribute("src")?.includes("authSig"));
+  const r = await page.evaluate(() => {
+    const d = window.card.shadowRoot.querySelector('.layer[data-layer="0"]');
+    return { t: d.style.transform, path: d.querySelector("path")?.getAttribute("d") };
+  });
+  assert.equal(r.t, "rotate(90deg) scale(-1, 1)");
+  assert.equal(r.path, "M0 0 H100 V40 H40 V100 H0 Z");
+  await page.close();
+});

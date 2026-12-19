@@ -4,7 +4,7 @@
  */
 import type { LayerCardConfig, LayerConfig } from "./types";
 
-export type FixKind = "timeline" | "shrink" | "low_power" | "no_hidden_streams" | "blur" | "still";
+export type FixKind = "timeline" | "shrink" | "svg" | "low_power" | "no_hidden_streams" | "blur" | "still";
 
 export interface Fix {
   /** Unique within one plan. */
@@ -87,6 +87,17 @@ export function planOptimise(config: LayerCardConfig, pics: (url: string) => Pic
     const w = lengthPx(l.width, W) ?? W;
     const h = lengthPx(l.height, H) ?? H;
     if (l.picture?.url) shrink(i, "picture", l.picture.url, w, h, name);
+    // A drawing pasted into the settings as text: Home Assistant's media keeps it as a file, still a vector.
+    if (l.picture?.url?.startsWith("data:image/svg+xml") && l.picture.url.length > 2048)
+      fixes.push({
+        id: `svg-picture-${i}`,
+        kind: "svg",
+        index: i,
+        label: `Keep ${name}'s drawing in Home Assistant media`,
+        detail: `${Math.round(l.picture.url.length / 1024)} KB of SVG text sits inside the card's settings. As a media file it stays sharp, and the settings shrink to its address.`,
+        on: true,
+        picture: { field: "picture", url: l.picture.url, side: 0 },
+      });
     if (l.background_image?.url) shrink(i, "background_image", l.background_image.url, w, h, name);
     const fx = Array.isArray(l.effects) ? l.effects : [];
     if (fx.some((e) => e?.type === "backdrop_blur" && e.enabled !== false) || Number(l.backdrop_blur))
@@ -147,6 +158,7 @@ export function applyFixes(config: LayerCardConfig, fixes: Fix[], urls: Record<s
       case "timeline":
         if (l?.timeline) l.timeline = { ...l.timeline, loop:false };
         break;
+      case "svg":
       case "shrink": {
         const url = urls[f.id];
         if (!url || !f.picture) break;

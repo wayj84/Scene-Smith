@@ -1,8 +1,8 @@
 import { checkConditions, type MediaMatcher } from "./conditions";
-import type { Hass, LayerConfig, LayerSettings, MaskConfig, ResolvedSettings, ShadowConfig } from "./types";
+import type { Hass, LayerConfig, LayerSettings, MaskConfig, ResolvedSettings, ShadowConfig, StateContent } from "./types";
 import { toCssLength } from "./units";
 import { effectFilter, isGhostFx, layerEffects, param, withLight, DEFAULT_LIGHT, type GlobalLight } from "./effects";
-import { resolveBindings } from "./bind";
+import { resolveBindings, valueOf } from "./bind";
 import { fade, gradientCss } from "./shape";
 import { renderTemplate } from "./template";
 import { isRich, sanitizeRich } from "./richtext";
@@ -12,7 +12,7 @@ const SETTING_KEYS: (keyof LayerSettings)[] = [
   "x", "y", "width", "height", "rotation", "opacity", "background", "color", "tint", "effects",
   "shadow", "blur", "backdrop_blur", "blend_mode", "radius", "mask", "background_gradient", "background_image", "background_opacity",
   "background_video", "auto_color", "text_shadow", "skew_x", "skew_y", "warp", "crop", "transition", "animation", "interactive", "overflow", "hidden", "css",
-  "origin", "font", "font_scale", "bleed",
+  "origin", "font", "font_scale", "bleed", "flip_x", "flip_y",
 ];
 
 /**
@@ -249,6 +249,8 @@ export function transformCss(s: ResolvedSettings): string {
   const t: string[] = [];
   if (s.rotation) t.push(`rotate(${Number(s.rotation)}deg)`);
   if (s.skew_x || s.skew_y) t.push(`skew(${Number(s.skew_x ?? 0)}deg, ${Number(s.skew_y ?? 0)}deg)`);
+  // Mirroring comes last, so it happens in the layer's own frame: a turned door still opens the other way.
+  if (s.flip_x || s.flip_y) t.push(`scale(${s.flip_x ? -1 : 1}, ${s.flip_y ? -1 : 1})`);
   return t.join(" ");
 }
 
@@ -356,16 +358,56 @@ export function localKey(l: LayerConfig): string | undefined {
   return (l.id as string | undefined) || l.name || undefined;
 }
 
+/**
+ * The layer with its shape, text and picture as the active state has them: a state's `shape`, `text` or
+ * `picture` is laid over the layer's own, and colours that follow an entity get their current value.
+ */
+export function withContent(layer: LayerConfig, set: StateContent, hass: Hass): LayerConfig {
+  let out = layer;
+  const put = (k: "shape" | "text" | "picture", v: unknown) => {
+    if (out === layer) out = { ...layer };
+    (out as Record<string, unknown>)[k] = v;
+  };
+  if (layer.shape) {
+    const sh = set.shape ? { ...layer.shape, ...set.shape } : layer.shape;
+    const fill = valueOf(sh.fill as unknown, "fill", hass);
+    const stroke = valueOf(sh.stroke as unknown, "stroke", hass);
+    if (sh !== layer.shape || fill !== sh.fill || stroke !== sh.stroke)
+      put("shape", { ...sh, fill: fill === undefined ? undefined : String(fill), stroke: stroke === undefined ? undefined : String(stroke) });
+  }
+  if (layer.text) {
+    const t = set.text ? { ...layer.text, ...set.text } : layer.text;
+    const color = valueOf(t.color as unknown, "color", hass);
+    if (t !== layer.text || color !== t.color) put("text", { ...t, color: color === undefined ? undefined : String(color) });
+  }
+  if (layer.picture && set.picture) put("picture", { ...layer.picture, ...set.picture });
+  return out;
+}
+
+/** A plain colour or gradient behind a shape, text, picture, control or video layer (cards use --ha-card-background). */
+export function fillOf(s: ResolvedSettings): string | undefined {
+  if (s.background_image?.url || s.background_video?.url || s.background_video?.entity) return undefined;
+  const op = typeof s.background_opacity === "number" && s.background_opacity < 1 ? Math.max(0, s.background_opacity) : undefined;
+  const grad = gradientCss(s.background_gradient, op);
+  if (grad) return grad;
+  const bg = s.background;
+  if (typeof bg !== "string" || !bg || bg === "default" || bg === "transparent" || bg === "none") return undefined;
+  return fade(bg, op);
+}
+
 export function computeLayer(
-  layer: LayerConfig,
+  layer0: LayerConfig,
   index: number,
   hass: Hass,
   matchMedia?: MediaMatcher,
   fxPrefix = "lc-fx",
   opts: { layout?: string; scene?: string; rule?: number; fadeHidden?: boolean; color?: string; now?: number; showAll?: boolean; onPicture?: () => void; shownPicture?: string; local?: Map<string, boolean>; light?: GlobalLight } = {},
 ) {
-  const visible = opts.showAll || checkConditions(layer.visibility, hass, matchMedia);
-  const settings = resolveBindings(resolveSettings(layer, hass, matchMedia, opts.layout, opts.scene, opts.rule), hass) as ResolvedSettings;
+  const visible = opts.showAll || checkConditions(layer0.visibility, hass, matchMedia);
+  const settings = resolveBindings(resolveSettings(layer0, hass, matchMedia, opts.layout, opts.scene, opts.rule), hass) as ResolvedSettings;
+  // A state's shape, text or picture changes the layer's content, not its style.
+  const layer = withContent(layer0, settings as StateContent, hass);
+  for (const k of ["shape", "text", "picture"]) delete (settings as Record<string, unknown>)[k];
   // Shown or hidden by a tap inside the card (a popup, a tab), until the page reloads.
   const key = localKey(layer);
   if (!opts.showAll && key && opts.local?.has(key)) settings.hidden = !opts.local.get(key);
@@ -402,6 +444,11 @@ export function computeLayer(
   // Shapes, text and pictures can draw outer effects as a blended copy behind themselves.
   const ghostable = !!(layer.shape || layer.text || layer.picture || layer.control);
   let style = layerStyle(settings, visible, index + 1, `${fxPrefix}-${index}`, clipInside, ghostable);
+  // Layers that aren't cards draw their own background colour or gradient (a card draws it on its ha-card).
+  if (!layer.card && !layer.folder && !layer.share && !layer.adjust) {
+    const fill = fillOf(settings);
+    if (fill) style += `; background: ${fill}`;
+  }
   if (layer.folder) {
     // A folder covers the canvas; its children keep their own positions inside it.
     // Its own rotation, slant and perspective are applied by the card around the box its contents fill.
@@ -417,6 +464,7 @@ export function computeLayer(
     style += "; pointer-events: none";
   }
   return {
+    layer,
     visible,
     settings,
     effects: layerEffects(settings),
@@ -442,6 +490,8 @@ export function computeLayer(
     rich: !!layer.text && isRich(layer.text.content),
     picture: layer.picture?.url ? refreshed(renderTemplate(layer.picture.url, hass), layer.picture.refresh, opts.now) : undefined,
     autoHeight: !layer.folder && toCssLength(settings.height, "auto") === "auto",
+    /** Text whose box grows with its words (width: auto): pills and labels that never overflow. */
+    autoWidth: !!layer.text && !layer.text.fit && toCssLength(settings.width, "100%") === "auto",
   };
 }
 

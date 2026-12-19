@@ -3,7 +3,7 @@
  * The base layer is turned into a CSS mask picture: an SVG of the shape, the picture itself, or the text drawn
  * in an SVG (with its web fonts inlined, since a mask picture can't load fonts from the page).
  */
-import { shapePoints, type ShapeConfig } from "./shape";
+import { pathSvg, shapePoints, type ShapeConfig } from "./shape";
 import { isWebFont } from "./richtext";
 import type { PictureConfig } from "./types";
 
@@ -11,6 +11,7 @@ const enc = (svg: string) => `url("data:image/svg+xml;charset=utf-8,${encodeURIC
 
 /** The mask for a shape filling a w × h box. */
 export function shapeMask(s: ShapeConfig, w: number, h: number): string {
+  if (s.type === "path") return `${enc(pathSvg(s, "#000", w, h))} 0 0 / 100% 100% no-repeat`;
   let body: string;
   if (s.type === "rectangle") body = `<rect width='${w}' height='${h}' rx='${Math.min(Number(s.radius ?? 0), w / 2, h / 2)}'/>`;
   else if (s.type === "ellipse") body = `<ellipse cx='${w / 2}' cy='${h / 2}' rx='${w / 2}' ry='${h / 2}'/>`;

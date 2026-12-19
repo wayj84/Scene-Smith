@@ -1,6 +1,7 @@
 import { MotionPlayer, motionEntity } from "./motion";
 import { constraintStyle } from "./responsive";
 import { resolveComponents } from "./components";
+import { isMediaSource, mediaUrl } from "./mediaurl";
 import { LocalVisibility } from "./local-visibility";
 import { LayerGestures } from "./gestures";
 import { LitElement, css, html, nothing, render as litRender, svg, type PropertyValues } from "lit";
@@ -51,7 +52,9 @@ function textStyle(t: NonNullable<LayerConfig["text"]>): string {
     t.line_height ? `line-height:${t.line_height}` : "",
     t.letter_spacing ? `letter-spacing:${t.letter_spacing}px` : "",
     t.transform ? `text-transform:${t.transform}` : "",
-    t.padding ? `padding:${t.padding}px;box-sizing:border-box` : "",
+    t.padding || t.padding_x !== undefined || t.padding_y !== undefined
+      ? `padding:${Number(t.padding_y ?? t.padding ?? 0)}px ${Number(t.padding_x ?? t.padding ?? 0)}px;box-sizing:border-box`
+      : "",
   ].filter(Boolean).join(";");
 }
 
@@ -73,7 +76,7 @@ export function paraStyle(t: NonNullable<LayerConfig["text"]>, columns = true): 
   ].filter(Boolean).join(";");
 }
 
-export const CARD_VERSION = "1.0.4";
+export const CARD_VERSION = "1.0.5";
 
 interface CardHelpers {
   createCardElement(config: unknown): LovelaceCard;
@@ -1375,7 +1378,8 @@ export class LayerCard extends LitElement {
       return;
     }
     this._error = undefined;
-    const key = JSON.stringify(views.map((v) => [v.visible, v.style, v.clip, v.effects, v.bg, v.text, v.picture, v.video, v.videoPlaying, v.bgVideo]));
+    const key = JSON.stringify(views.map((v, i) => [v.visible, v.style, v.clip, v.effects, v.bg, v.text, v.picture, v.video, v.videoPlaying, v.bgVideo,
+      v.layer !== this._config!.layers[i] ? [v.layer.shape, v.layer.text, v.layer.picture] : 0]));
     if (force || key !== this._viewKey) {
       this._viewKey = key;
       // Layers that just became visible get the hass they missed while hidden.
@@ -1871,10 +1875,15 @@ export class LayerCard extends LitElement {
   }
 
   /** The mask and placement for a clipped layer, or undefined when its base can't be a mask (cards) or isn't measured yet. */
+  /** A picture address the browser can load: media-source addresses become signed ones (undefined while asked for). */
+  private _served(url: string | undefined): string | undefined {
+    return url && isMediaSource(url) ? mediaUrl(url, this._hass, () => this.requestUpdate()) : url;
+  }
+
   private _clipMask(i: number) {
     const b = this._clipBase(i);
-    const base = this._config?.layers[b];
     const bv = this._views[b];
+    const base = bv?.layer ?? this._config?.layers[b];
     const box0 = this._clipBoxes.get(i);
     if (!base || !bv || !box0 || !box0.w || !box0.h) return undefined;
     // A cropped base: its content (picture, shape, text) may reach past its box (a finished crop), and only part
@@ -1889,7 +1898,10 @@ export class LayerCard extends LitElement {
       : "";
     let mask: string | undefined;
     if (base.shape) mask = shapeMask(base.shape, box.w, box.h);
-    else if (base.picture && bv.picture) mask = pictureMask(base.picture, bv.picture);
+    else if (base.picture && bv.picture) {
+      const u = this._served(bv.picture);
+      if (u) mask = pictureMask(base.picture, u);
+    }
     else if (base.text) {
       const fonts = inlineFonts(fontsIn(base.text.content, base.text.font), () => this.requestUpdate());
       mask = textMask(bv.text ?? "", textStyle(base.text), fonts, box.w, box.h);
@@ -2007,8 +2019,9 @@ export class LayerCard extends LitElement {
 
   private _renderLayer(i: number, tree: ReturnType<typeof layerTree>, member?: { arrange: string; shown: boolean }): unknown {
     const c = this._config!;
-    const l = c.layers[i];
     const v = this._views[i];
+    // The layer as its active state has it: a state can change the shape, text or picture.
+    const l = v?.layer ?? c.layers[i];
     if (!l || !v) return nothing;
     if (l.clip_to_below && this._clipping !== i && !member) {
       const m = this._clipMask(i);
@@ -2131,7 +2144,8 @@ export class LayerCard extends LitElement {
       const tint = pc.tint ? (pc.tint === "theme" ? "var(--primary-color, #03a9f4)" : pc.tint) : "";
       const mfit = fit === "fill" ? "100% 100%" : fit;
       // Nothing at all until there is a real address that loads: no placeholder, no broken-picture icon.
-      const raw = usablePicture(v.picture);
+      // Pictures kept in Home Assistant's media (SVGs stay vectors there) need a signed address first.
+      const raw = this._served(usablePicture(v.picture));
       // Crop to content: wait for the trimmed copy (a moment), or show the original if its pixels can't be read.
       // Until a new picture's copy is ready, the previous one stays up, so a song change doesn't flash empty.
       let src = raw;
@@ -2184,7 +2198,7 @@ export class LayerCard extends LitElement {
       return html`<div class="${cls} fill scale-locked" data-layer=${i} data-bw=${ls.width} data-bh=${ls.height}
           style=${style.replace(/(^|; )height: auto/, "$1height: " + ls.height + "px")}
         >${clip(html`${bg}<div class="scale-box" style="width:${ls.width}px;height:${ls.height}px">${content}</div>`)}${catcher}</div>`;
-    const main = html`<div class="${cls} ${v.autoHeight && !member ? "auto-height" : "fill"} ${l.adjust ? "adjust" : ""}" data-layer=${i} style=${style}>${clip(html`${bg}${content}`)}${catcher}</div>`;
+    const main = html`<div class="${cls} ${v.autoHeight && !member ? "auto-height" : "fill"} ${v.autoWidth && !member ? "auto-width" : ""} ${l.adjust ? "adjust" : ""}" data-layer=${i} style=${style}>${clip(html`${bg}${content}`)}${catcher}</div>`;
     if (!v.ghosts.length || !v.visible) return main;
     // Blended outer effects: a copy of the layer drawn behind it, showing only the effect, mixed with what is below.
     const base = style
@@ -2192,7 +2206,7 @@ export class LayerCard extends LitElement {
       .filter((d) => !/^\s*(filter|mix-blend-mode|backdrop-filter|-webkit-backdrop-filter)\s*:/.test(d))
       .join(";");
     const ghosts = v.ghosts.map(
-      ({ e, j }) => html`<div class="${cls} ghost ${v.autoHeight && !member ? "auto-height" : "fill"}" aria-hidden="true"
+      ({ e, j }) => html`<div class="${cls} ghost ${v.autoHeight && !member ? "auto-height" : "fill"} ${v.autoWidth && !member ? "auto-width" : ""}" aria-hidden="true"
         style="${base}; filter: url(#${this._fxPrefix}-${i}-g${j}); mix-blend-mode: ${String(e.blend)}; pointer-events: none">${clip(content)}</div>`,
     );
     return html`${ghosts}${main}`;
@@ -2949,6 +2963,29 @@ export class LayerCard extends LitElement {
     .layer.auto-height > * {
       display: block;
       width: 100%;
+    }
+    /* Text that sizes itself: the box hugs the words (plus padding) and never wraps them. */
+    .layer.auto-width {
+      white-space: pre;
+    }
+    .layer.auto-width > .clip {
+      position: relative;
+      height: 100%;
+    }
+    .layer.auto-width.fill > .text,
+    .layer.auto-width.fill > .clip > .text,
+    .layer.auto-width.auto-height > .text,
+    .layer.auto-width.auto-height > .clip > .text {
+      position: relative;
+      inset: auto;
+      display: flex;
+      width: max-content;
+      white-space: pre;
+      overflow-wrap: normal;
+    }
+    .layer.auto-width.fill > .text,
+    .layer.auto-width.fill > .clip > .text {
+      height: 100%;
     }
     ha-card.editing .layer {
       transition: none !important;

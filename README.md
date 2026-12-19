@@ -218,22 +218,22 @@ Lengths: a bare number or `NN%` is a percentage of the canvas; `NNpx` is pixels.
 | `video` | | A video layer: `{ source: url/youtube/camera/webrtc, url, entity, loop, sound, controls, tap: toggle/none, play_when, start, end, speed, fit, position, poster, chroma: { color: green/blue/red, strength } }`. `url` can be a file, a `media-source://` address or a live value. |
 | `control` | | A control layer: `{ type: slider/knob/toggle/button/stepper/select/gauge, style, entity, attribute, min, max, step, vertical, color, track, thumb, thickness, start_angle, sweep, label, text, icon, action, options }`. What it changes is picked from the entity's kind when `attribute` is left out. `style` is one of the looks listed above; `action` (buttons) is a Home Assistant action; `options` (choice) limits which options show. |
 | `clip_to_below` | `false` | Clipping mask: shows the layer only inside the shape, text or picture of the layer below it. |
-| `picture` | | A picture layer: `{ url, fit, position, fade_with }`; `fade_with` fades it in with a light's brightness (or fully when an entity is on); `url` can be a live value such as `{{ media_player.x.entity_picture }}`; `fit` is `contain` (default), `cover` or `stretch`. Transparent PNGs keep their see-through parts, so shadows, glows and strokes follow the outline. In the editor, **⤒ Upload** next to any picture field sends a picture from your device to Home Assistant and fills in its address. |
-| `text` | | A text layer: `{ content, line_height, letter_spacing }` (older `size`, `weight`, `font`, `align`, `valign` and `color` still work as defaults). `content` is plain text or a safe subset of HTML (`b`, `i`, `u`, `s`, `span` and `div` with font, size, colour and alignment styles). Google Fonts named in `font` or the content load automatically. `content` can hold live values: `{{ sensor.x }}`, `{{ light.x.brightness }}`, `{{ sensor.x.last_changed }}`, `{{ now }}`, with filters (see [Values in text](#values-in-text)), or any Home Assistant template. |
+| `picture` | | A picture layer: `{ url, fit, position, fade_with }`; `url` can also be a `media-source://` address (Home Assistant's media), where dropped or uploaded SVGs are kept so they stay sharp vectors; `fade_with` fades it in with a light's brightness (or fully when an entity is on); `url` can be a live value such as `{{ media_player.x.entity_picture }}`; `fit` is `contain` (default), `cover` or `stretch`. Transparent PNGs keep their see-through parts, so shadows, glows and strokes follow the outline. In the editor, **⤒ Upload** next to any picture field sends a picture from your device to Home Assistant and fills in its address. |
+| `text` | | A text layer: `{ content, line_height, letter_spacing, padding, padding_x, padding_y }` (`padding_x` and `padding_y` set the sides and the top and bottom over `padding`; give the layer `width: auto` and the box hugs the words, so a pill with a `background` and `radius` is one layer and a long value never overflows) (older `size`, `weight`, `font`, `align`, `valign` and `color` still work as defaults). `content` is plain text or a safe subset of HTML (`b`, `i`, `u`, `s`, `span` and `div` with font, size, colour and alignment styles). Google Fonts named in `font` or the content load automatically. `content` can hold live values: `{{ sensor.x }}`, `{{ light.x.brightness }}`, `{{ sensor.x.last_changed }}`, `{{ now }}`, with filters (see [Values in text](#values-in-text)), or any Home Assistant template. |
 | `adjust` | | An adjustment layer: `{ type, amount, color }`; `type` is `hue` (degrees), `colorize` (with `color`), `saturation`, `grayscale`, `invert`, `sepia`, `brightness` or `contrast` (%). |
 | `folder` | | Makes this layer a folder (give it an `id`). Layers with `parent: <id>` sit inside it. A folder's `rotation`, `skew_x`, `skew_y` and `warp` turn, slant and add perspective to everything inside as one, around the area its layers fill (select the folder and press T). |
 | `share` | | Makes this layer a shared space (give it an `id`): `{ arrange: row/column/grid/turns, gap, interval, align }`. Members have `parent: <id>`. |
 | `id`, `parent` | | A folder's or shared space's id, and the container a layer sits in. |
 | `name` | | Label used in the editor. |
 | `x`, `y` | `0` | Position of the top-left corner. |
-| `width` | `100%` | Layer width. |
+| `width` | `100%` | Layer width. Text layers can use `auto`: as wide as the words plus padding (**Width fits text** in the Text tab). |
 | `height` | `auto` | Layer height, or `auto` to use the card's natural height. |
 | `rotation` | `0` | Degrees, around the layer's centre. Sliders and other controls in a rotated, slanted or perspective layer follow the new direction. |
 | `opacity` | `1` | 0 to 1. |
-| `background` | `default` | `transparent` removes the child card's background, border and shadow; or any CSS colour or gradient. |
+| `background` | `default` | `transparent` removes the child card's background, border and shadow; or any CSS colour or gradient. Shape, text, picture, control and video layers draw it behind their content, with the layer's `radius`. |
 | `effects` | | Ordered list of effects, applied top to bottom. Each has a `type` and its settings, plus `enabled: false` to hide it. Types: `drop_shadow`, `inner_shadow`, `outer_glow`, `inner_glow`, `stroke`, `color_overlay`, `dominant_color`, `gradient_overlay`, `bevel_emboss`, `blur`, `backdrop_blur`, `brightness`, `contrast`, `saturation`, `hue_rotate`, `grayscale`, `invert`, `sepia`. A gradient overlay takes `gradient` (same as a shape's) and `opacity`. `dominant_color` fills the layer with the strongest colour of the picture it shows (its own picture, the biggest picture its card draws, such as album art, or its entity's picture); `fallback` is the colour until it is known. Colour and gradient overlays, inner shadow, inner glow and bevel also take a `blend` mode (multiply, screen, overlay and the rest); so do drop shadow, outer glow and stroke on shape, text, picture and control layers. Drop shadow, inner shadow, outer and inner glow and stroke take an `opacity`. |
 | `color` | | Text and icon colour, such as `"#ffd600"`. Works with cards that use Home Assistant's theme colours. |
-| `tint` | | Recolours everything visible in the layer, keeping its transparency. Best on layers with a transparent background, such as a clock. |
+| `tint` | | Recolours everything visible in the layer, keeping its transparency. Best on layers with a transparent background, such as a clock. Works with `effects` (it is applied first, as a colour overlay at the top of the stack) and can follow an entity, thresholds and colour scales included. |
 | `shadow` | | `{ x, y, blur, color }`, a CSS drop-shadow string, or `none`. Follows the card's shape. |
 | `blur` | `0` | Blurs the layer itself, in px. |
 | `backdrop_blur` | `0` | Frosted-glass blur of the layers behind, in px. |
@@ -244,7 +244,7 @@ Lengths: a bare number or `NN%` is a percentage of the canvas; `NNpx` is pixels.
 | `origin` | middle | The anchor point rotation, slant and animations (spin, pulse, wobble) turn and scale around: `top left`, `top`, `bottom right`… or `"25% 80%"` from the layer's top-left corner. In the editor, ⊕ Adjust moves it on the canvas; ✓ confirms. |
 | `animation` | | A loop: `type` is `spin`, `spin_reverse`, `pulse`, `breathe`, `float`, `bounce`, `shake`, `wobble`, `blink`, `glow`, `ring` or `move`; `duration` is seconds per loop; `x`/`y` (% distance), `scale`, `angle` (degrees), `fade` (lowest opacity), `brightness`, `glow_size`, `glow_color`, `delay` (s), `easing` (`linear`, `ease-in-out`, `spring`, `steps`…), `direction` (`reverse`, `alternate`) and `repeat` (times; empty is forever) tune it; `when` is a list of conditions it plays under (motion, the doorbell, an alarm). |
 | `group` | | Older form of grouping: layers with the same group name are selected and moved together in the editor. Folders replace it. |
-| `shape` | | Instead of `card`: a drawn shape. `type` is `rectangle`, `ellipse`, `line`, `triangle`, `polygon` or `star`; `fill` a colour, or `gradient: { type: linear/radial/conic, angle, colors: [...], stops: [...] }` (`stops` are each colour's position in %); `stroke`, `stroke_width`, `radius` (rectangle) and `sides` (polygon, star). |
+| `shape` | | Instead of `card`: a drawn shape. `type` is `rectangle`, `ellipse`, `line`, `triangle`, `polygon`, `star` or `path`; `fill` a colour (or a value that follows an entity), or `gradient: { type: linear/radial/conic, angle, colors: [...], stops: [...] }` (`stops` are each colour's position in %); `stroke`, `stroke_width`, `radius` (rectangle) and `sides` (polygon, star). A `path` draws SVG path data `d` (an L-shaped bench: `M0 0 H100 V40 H40 V100 H0 Z`) in 0 to 100 across and down the layer, or in your own `view_box` (`"0 0 400 300"`, so a `d` copied from an SVG file works as it is); `keep_aspect: true` stops it stretching and `fill_rule: evenodd` cuts holes. |
 | `background_gradient` | | Gradient behind the layer's card: `{ type: linear/radial/conic, angle, colors: [...] }`. |
 | `background_video` | | Video behind the layer's card (or the whole card, at card level): the same options as a `video` layer. |
 | `background_image` | | Picture behind the layer's card: `{ url, fit: cover/contain/stretch/tile, position, refresh }`. `refresh` loads it again every N minutes and fades to the new one, for random or changing pictures. |
@@ -252,6 +252,7 @@ Lengths: a bare number or `NN%` is a percentage of the canvas; `NNpx` is pixels.
 | `auto_color` | | `true` picks light or dark text from what is behind the layer (colours, gradients, and pictures whose server allows it). `difference` inverts the layer against what is behind it. |
 | `text_shadow` | | `true` adds a soft shadow behind text and icons for readability. |
 | `skew_x`, `skew_y` | | Free Transform slant, in degrees. |
+| `flip_x`, `flip_y` | `false` | Mirrors the layer left to right or top to bottom, in its own frame, so it works with `rotation` and slant. In the editor: Flip in Free Transform (T), the Transform section or the right-click menu. |
 | `warp` | | Free Transform perspective: corner offsets `[tlx, tly, trx, try, brx, bry, blx, bly]` in % of the layer's size. |
 | `crop` | | `{ top, right, bottom, left }` in % hidden from each edge. Effects and shadow follow the cropped edge, as in Photoshop. Finishing Crop on the canvas shrinks the layer's box to what shows and stores the rest as `bleed`; ✂ Crop to content crops a picture to its non-transparent part. |
 | `bleed` | | Set by a finished crop: how far the content reaches past each edge of the box, hidden (`{ top, right, bottom, left }` in % of the box). Opening Crop again shows it all. |
@@ -265,7 +266,7 @@ Lengths: a bare number or `NN%` is a percentage of the canvas; `NNpx` is pixels.
 | `locked` | `false` | Editor only: stops the layer being dragged, and clicks on the canvas go through it to the layers under it (pick it in the layers panel). A locked folder locks everything in it. |
 | `css` | | Extra CSS declarations for the layer wrapper. |
 | `visibility` | | Conditions that must all pass for the layer to show. |
-| `overrides` | | States: a list of `{ name, conditions, set }`. While a state's conditions pass, its `set` settings replace the layer's own; for each setting the first matching state wins. Give the state (or the layer) a `transition` and the layer animates between states; give the state an `animation` with `repeat: 1` to play it once as the state starts. In the editor, ✎ Edit on canvas shows a state so you can move, resize, turn, recolour or fade the layer into it. |
+| `overrides` | | States: a list of `{ name, conditions, set }`. While a state's conditions pass, its `set` settings replace the layer's own; for each setting the first matching state wins. A state can also change a layer's `shape`, `text` or `picture`: give only what changes, such as `shape: { fill: red }` or `text: { content: Open }`, and the rest stays. Give the state (or the layer) a `transition` and the layer animates between states; give the state an `animation` with `repeat: 1` to play it once as the state starts. In the editor, ✎ Edit on canvas shows a state so you can move, resize, turn, recolour or fade the layer into it. |
 
 ## Values in text
 
@@ -366,8 +367,9 @@ A tap can switch scene too: **Show or hide layers › Switch scene** (`tap_actio
 
 ## Values from entities
 
-`x`, `y`, `width`, `height`, `rotation`, `opacity`, `background` and `color` can follow an entity instead of
-holding a fixed value. In the editor, press 🔗 next to the setting.
+`x`, `y`, `width`, `height`, `rotation`, `opacity`, `background`, `color` and `tint` can follow an entity instead of
+holding a fixed value, and so can a shape's `fill` and `stroke` and a text layer's `color`. In the editor, press 🔗
+next to the setting.
 
 ```yaml
 # Turn a compass needle with the wind bearing
@@ -395,11 +397,37 @@ color:
     "on": "#ffc107"
     "off": "#9e9e9e"
     default: white
+# Colour by temperature in steps: the first step the value is below wins; the last has no limit
+tint:
+  entity: sensor.lounge_temperature
+  thresholds:
+    - { below: 20, value: "#3b82c4" }
+    - { below: 26, value: "#2f9e6e" }
+    - { below: 30, value: "#d9822b" }
+    - { value: "#d64545" }
+# A smooth colour scale (a heatmap): 15 °C is blue, 30 °C is red, blended in between
+background:
+  entity: sensor.lounge_temperature
+  min: 15
+  max: 30
+  from: "#3b82c4"
+  to: "#d64545"
+  # or colors: ["#3b82c4", "#2f9e6e", "#d64545"] for more than two
 ```
 
-With `min` and `max` the number is mapped onto `from`..`to` and kept inside that range. With `map` the state
-is looked up. Otherwise the value is used as it is. `default` is used while the entity is missing or not a number.
+With `thresholds` the first step whose `below` (and `above`, if given) the number fits is used. With `min` and `max`
+the number is mapped onto `from`..`to` and kept inside that range; when `from` and `to` (or `colors`) are colours
+they blend. With `map` the state is looked up. Otherwise the value is used as it is. `default` is used while the entity is missing or not a number.
 While a setting follows an entity, dragging in the preview leaves it alone.
+
+## Linked copies
+
+Right-click a layer and choose **Duplicate as linked copy** (or Studio › Components › Create linked instance). The copy
+shows the original's look and follows every change made to it, keeping its own name, position and size. In Studio ›
+Components each copy can swap the original's entities for its own (a temperature pill for every room from one
+original) and keep chosen fields, such as `text` or `width`, as its own. In YAML a copy is
+`instance: { source: <original's id>, entities: { sensor.lounge: sensor.kitchen }, local: [width] }`.
+Copies are single layers; a folder can't be an original yet.
 
 ## Conditions
 

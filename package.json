@@ -1,6 +1,6 @@
 {
   "name": "layer-card",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "SceneSmith visual dashboard editor for Home Assistant, formerly Layer Card",
   "author": "wayj84",
   "homepage": "https://github.com/wayj84/Scene-Smith#readme",

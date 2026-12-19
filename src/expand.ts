@@ -292,7 +292,7 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
       <button data-m="transform" title="Free Transform: slant and perspective (T or Ctrl+T)">⬚</button>
       <button data-m="crop" title="Crop (C)">⛶</button>
     </div>
-    <div class="view"><div class="cond-toggle" title="On: layers show or hide by their conditions, as on the dashboard. Off: every layer shows, so you can edit them all."><span class="cond-text"></span><span class="sw"></span></div><div class="mode-bar"><span class="mode-text"></span><button data-a="crop-trim" class="crop-only" title="Crop away a picture's see-through edges">✂ Crop to content</button><button data-a="mode-reset">Reset</button><button data-a="mode-cancel" class="anchor-only" title="Put the anchor back where it was (Esc)">✕ Cancel</button><button data-a="mode-done" class="primary">✓ Done (Enter)</button></div>
+    <div class="view"><div class="cond-toggle" title="On: layers show or hide by their conditions, as on the dashboard. Off: every layer shows, so you can edit them all."><span class="cond-text"></span><span class="sw"></span></div><div class="mode-bar"><span class="mode-text"></span><button data-a="crop-trim" class="crop-only" title="Crop away a picture's see-through edges">✂ Crop to content</button><button data-a="flip-x" class="tf-only" title="Mirror left to right">⇋ Flip horizontal</button><button data-a="flip-y" class="tf-only" title="Mirror top to bottom">⇵ Flip vertical</button><button data-a="mode-reset">Reset</button><button data-a="mode-cancel" class="anchor-only" title="Put the anchor back where it was (Esc)">✕ Cancel</button><button data-a="mode-done" class="primary">✓ Done (Enter)</button></div>
       <div class="keys"><div class="sheet"><h3>Keyboard shortcuts</h3><div class="cols">${[
         ["Find commands and settings", "Ctrl K"], ["Move tool", "V"], ["Hand tool", "H, or hold Space"], ["Zoom tool", "Z (Alt zooms out)"], ["Free Transform", "T or Ctrl+T"],
         ["Crop", "C"], ["Finish transform or crop", "Enter or Esc"], ["Zoom in / out", "Ctrl + / Ctrl −"], ["Fit on screen", "Ctrl 0"],
@@ -350,6 +350,7 @@ export function openExpanded(hass: Hass | undefined, host?: Node, lovelace?: unk
   const showFor = (m: string) => {
     const trim = dialog?.querySelector(".mode-bar .crop-only") as HTMLElement | null;
     if (trim) trim.style.display = m === "crop" ? "" : "none";
+    dialog?.querySelectorAll<HTMLElement>(".mode-bar .tf-only").forEach((el) => (el.style.display = m === "transform" ? "" : "none"));
     const cancel = dialog?.querySelector(".mode-bar .anchor-only") as HTMLElement | null;
     if (cancel) cancel.style.display = m === "anchor" ? "" : "none";
   };
